@@ -32,8 +32,122 @@ const SINGLE_MODES: SingleExerciseMode[] = [
   'letter_builder',
 ];
 
+const STREAK_MILESTONE_BONUS_TABLE: Record<number, number> = {
+  5: 5,
+  10: 10,
+  15: 20,
+  20: 40,
+  25: 80,
+  30: 160,
+  35: 240,
+  40: 480,
+};
+
 /**
- * Returns the active combo multiplier based on consecutive correct answers.
+ * Returns the one-time bonus awarded at exact 5-step consecutive answer streak milestones:
+ * 5->5, 10->10, 15->20, 20->40, 25->80, 30->160, 35->240, 40->480,
+ * and every subsequent 5 steps (45, 50, 55...) doubles the previous bonus (960, 1920, 3840...).
+ */
+export function getStreakMilestoneBonus(streak: number): number {
+  if (!Number.isFinite(streak) || streak < 5 || streak % 5 !== 0) {
+    return 0;
+  }
+  if (streak in STREAK_MILESTONE_BONUS_TABLE) {
+    return STREAK_MILESTONE_BONUS_TABLE[streak];
+  }
+  const stepsBeyond40 = (streak - 40) / 5;
+  return 480 * Math.pow(2, stepsBeyond40);
+}
+
+/**
+ * Returns base points per correct answer:
+ * - 2 points for typing mode ('smart_translate')
+ * - 1 point for matching / multiple choice ('speed_match', 'multiple_choice', etc.)
+ */
+export function getBasePointsForMode(mode: ExerciseMode): number {
+  return mode === 'smart_translate' ? 2 : 1;
+}
+
+export interface AnswerScoreOutcome {
+  nextStreak: number;
+  basePointsEarned: number;
+  milestoneBonus: number;
+  totalPointsEarned: number;
+  hitMilestone: number | null;
+}
+
+/**
+ * Evaluates consecutive answer streak, resets to 0 on error (unless streakShield is active),
+ * and calculates base points (+1 or +2) plus immediate one-time milestone bonus.
+ */
+export function evaluateAnswerPoints(params: {
+  basePoints: number;
+  currentStreak: number;
+  wasCorrect: boolean;
+  streakShield?: boolean;
+  ownerMultiplier?: number;
+}): AnswerScoreOutcome {
+  const {
+    basePoints,
+    currentStreak,
+    wasCorrect,
+    streakShield = false,
+    ownerMultiplier = 1,
+  } = params;
+
+  if (!wasCorrect) {
+    return {
+      nextStreak: streakShield ? currentStreak : 0,
+      basePointsEarned: 0,
+      milestoneBonus: 0,
+      totalPointsEarned: 0,
+      hitMilestone: null,
+    };
+  }
+
+  const nextStreak = currentStreak + 1;
+  const safeMult = Math.max(1, ownerMultiplier);
+  const basePointsEarned = Math.round(basePoints * safeMult);
+  const milestoneBonus = getStreakMilestoneBonus(nextStreak);
+  const hitMilestone = milestoneBonus > 0 ? nextStreak : null;
+
+  return {
+    nextStreak,
+    basePointsEarned,
+    milestoneBonus,
+    totalPointsEarned: basePointsEarned + milestoneBonus,
+    hitMilestone,
+  };
+}
+
+/**
+ * Splits vocabulary items into matching rounds of up to `batchSize` pairs without leaving a 1-item round.
+ */
+export function buildMatchRounds(
+  items: VocabItem[],
+  batchSize: number = 4
+): VocabItem[][] {
+  if (items.length === 0) return [];
+  if (items.length <= batchSize) return [items];
+
+  const rounds: VocabItem[][] = [];
+  let cursor = 0;
+  while (cursor < items.length) {
+    const remaining = items.length - cursor;
+    if (remaining === batchSize + 1 && batchSize >= 2) {
+      // Split e.g. 5 remaining into [3, 2] instead of [4, 1]
+      rounds.push(items.slice(cursor, cursor + (batchSize - 1)));
+      cursor += batchSize - 1;
+    } else {
+      rounds.push(items.slice(cursor, cursor + batchSize));
+      cursor += batchSize;
+    }
+  }
+  return rounds;
+}
+
+/**
+ * Legacy helper kept for backward-compatibility with existing imports.
  */
 export function getComboMultiplier(combo: number): number {
   if (combo >= 10) return 2.0;
@@ -43,7 +157,7 @@ export function getComboMultiplier(combo: number): number {
 }
 
 /**
- * Calculates LexiPoints earned for a single correct answer.
+ * Legacy helper kept for backward-compatibility with existing imports.
  */
 export function calculateAwardedPoints(
   basePoints: number,

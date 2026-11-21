@@ -10,6 +10,8 @@ export type ExerciseMode =
 
 export type SingleExerciseMode = Exclude<ExerciseMode, 'mixed'>;
 
+export type PracticeDifficulty = '1pt' | '2pt';
+
 export type AppView = 'dashboard' | 'practice' | 'leaderboard' | 'studio' | 'settings';
 
 export interface Profile {

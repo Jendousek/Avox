@@ -1153,8 +1153,8 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                             </div>
                             <button
                               type="button"
-                              onClick={() => speakWord(item.translation, pkg.targetLang)}
-                              aria-label={`${t.practice.pronounce} ${item.translation}`}
+                              onClick={() => speakWord(item.term, pkg.targetLang)}
+                              aria-label={`${t.practice.pronounce} ${item.term}`}
                               className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-white hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800"
                             >
                               <Volume2 className="h-3.5 w-3.5" />

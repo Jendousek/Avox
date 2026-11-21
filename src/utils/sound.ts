@@ -65,7 +65,17 @@ export function playTone(
   }
 }
 
-export function speakWord(text: string, lang: string = 'es-ES'): void {
+export function resolveTtsPayload(
+  item: { term: string; translation?: string },
+  lessonTtsLang: string = 'en-US'
+): { text: string; lang: string } {
+  return {
+    text: item.term.trim(),
+    lang: lessonTtsLang.trim() || 'en-US',
+  };
+}
+
+export function speakWord(text: string, lang: string = 'en-US'): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   const trimmed = text.trim();
   if (!trimmed) return;

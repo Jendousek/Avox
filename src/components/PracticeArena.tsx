@@ -3,7 +3,9 @@ import {
   ArrowLeft,
   Check,
   Delete,
+  Flame,
   RotateCcw,
+  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -13,6 +15,7 @@ import type { Translations } from '../i18n/translations';
 import type {
   ExerciseMode,
   OwnerStealthBoosts,
+  PracticeDifficulty,
   Profile,
   SessionCard,
   VocabItem,
@@ -21,15 +24,17 @@ import type {
 import {
   advanceAdaptiveQueue,
   buildLetterTiles,
+  buildMatchRounds,
   buildMultipleChoiceOptions,
   buildSessionQueue,
-  calculateAwardedPoints,
+  evaluateAnswerPoints,
   evaluateTranslation,
-  getComboMultiplier,
+  getBasePointsForMode,
+  getStreakMilestoneBonus,
   type TranslateCheckResult,
 } from '../utils/learningEngine';
 import { isOwnerEmail } from '../utils/roles';
-import { playTone, speakWord } from '../utils/sound';
+import { playTone, resolveTtsPayload, speakWord } from '../utils/sound';
 
 interface PracticeArenaProps {
   user: Profile;
@@ -38,6 +43,8 @@ interface PracticeArenaProps {
   packageLangMap?: Record<string, string>;
   isMistakeDrill?: boolean;
   initialMode: ExerciseMode;
+  answerStreak: number;
+  onAnswerStreakChange: (nextStreak: number) => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
   diacriticsLenient: boolean;
@@ -49,6 +56,11 @@ interface PracticeArenaProps {
     wasCorrect: boolean,
     clearOnCorrect: boolean
   ) => void;
+  onFlushPartialPoints?: (payload: {
+    packageId: string;
+    pointsEarned: number;
+    fallbackPackageId?: string;
+  }) => Promise<void>;
   onCompleteSession: (payload: {
     packageId: string;
     pointsEarned: number;
@@ -67,6 +79,12 @@ interface MatchTile {
   side: 'term' | 'translation';
 }
 
+interface MilestoneBannerState {
+  id: number;
+  streak: number;
+  bonus: number;
+}
+
 export const PracticeArena: React.FC<PracticeArenaProps> = ({
   user,
   pkg,
@@ -74,6 +92,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   packageLangMap,
   isMistakeDrill = false,
   initialMode,
+  answerStreak,
+  onAnswerStreakChange,
   soundEnabled,
   onToggleSound,
   diacriticsLenient,
@@ -81,6 +101,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   stealthBoosts,
   onOpenStealthModal,
   onRecordCardOutcome,
+  onFlushPartialPoints,
   onCompleteSession,
   onExit,
   t,
@@ -90,17 +111,25 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const effectiveAutoHint = ownerEligible && stealthBoosts.autoHint;
   const effectiveStreakShield = ownerEligible && stealthBoosts.streakShield;
 
+  const [activeMode, setActiveMode] = useState<ExerciseMode>(
+    initialMode === 'mixed' ? 'multiple_choice' : initialMode
+  );
+  const [repeatDifficulty, setRepeatDifficulty] = useState<PracticeDifficulty>(
+    initialMode === 'smart_translate' ? '2pt' : '1pt'
+  );
   const [queue, setQueue] = useState<SessionCard[]>(() =>
-    buildSessionQueue(items, initialMode)
+    buildSessionQueue(items, initialMode === 'mixed' ? 'multiple_choice' : initialMode)
   );
   const [totalMastered, setTotalMastered] = useState(0);
   const [totalAttempts, setTotalAttempts] = useState(0);
   const [correctAttempts, setCorrectAttempts] = useState(0);
   const [sessionPoints, setSessionPoints] = useState(0);
-  const [combo, setCombo] = useState(0);
-  const [maxCombo, setMaxCombo] = useState(0);
+  const [sessionBonusPoints, setSessionBonusPoints] = useState(0);
+  const [maxStreakInSession, setMaxStreakInSession] = useState(answerStreak);
   const [sessionFinished, setSessionFinished] = useState(false);
   const [savingResult, setSavingResult] = useState(false);
+  const [milestoneBanner, setMilestoneBanner] = useState<MilestoneBannerState | null>(null);
+  const [lastPointsDelta, setLastPointsDelta] = useState<number | null>(null);
 
   const [isFlipped, setIsFlipped] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
@@ -112,31 +141,54 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const [selectedTileIds, setSelectedTileIds] = useState<string[]>([]);
   const [builderFeedback, setBuilderFeedback] = useState<'correct' | 'wrong' | null>(null);
 
-  const [matchRoundItems] = useState<VocabItem[]>(() => items.slice(0, 4));
+  const matchRounds = useMemo(() => buildMatchRounds(items, 4), [items]);
+  const [matchRoundIndex, setMatchRoundIndex] = useState(0);
   const [matchedIds, setMatchedIds] = useState<Set<string>>(new Set());
+  const [matchedTotalCount, setMatchedTotalCount] = useState(0);
   const [selectedMatchTile, setSelectedMatchTile] = useState<MatchTile | null>(null);
   const [wrongMatchPair, setWrongMatchPair] = useState<[string, string] | null>(null);
 
-  const cardStartTimeRef = useRef<number>(Date.now());
+  const streakRef = useRef<number>(answerStreak);
+  const persistedPointsRef = useRef<number>(0);
+  const finalizedRef = useRef<boolean>(false);
+  const bannerTimerRef = useRef<number | null>(null);
   const clickTimestampsRef = useRef<number[]>([]);
   const pressTimerRef = useRef<number | null>(null);
   const missedInSessionRef = useRef<Set<string>>(new Set());
 
+  useEffect(() => {
+    streakRef.current = answerStreak;
+  }, [answerStreak]);
+
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current !== null) {
+        clearTimeout(bannerTimerRef.current);
+      }
+    };
+  }, []);
+
   const currentCard = queue[0] ?? null;
-  const isSpeedMatchMode = initialMode === 'speed_match' && items.length >= 2;
+  const isSpeedMatchMode = activeMode === 'speed_match' && items.length >= 2;
+  const currentMatchRoundItems = matchRounds[matchRoundIndex] ?? [];
 
   const resolveLang = (item: VocabItem): string =>
     packageLangMap?.[item.packageId] ?? pkg.targetLang;
 
+  const speakItemTerm = (item: VocabItem) => {
+    const { text, lang } = resolveTtsPayload(item, resolveLang(item));
+    speakWord(text, lang);
+  };
+
   const progressPct = useMemo(() => {
     if (isSpeedMatchMode) {
-      return matchRoundItems.length > 0
-        ? Math.round((matchedIds.size / matchRoundItems.length) * 100)
+      return items.length > 0
+        ? Math.min(100, Math.round((matchedTotalCount / items.length) * 100))
         : 100;
     }
     if (items.length === 0) return 100;
     return Math.min(100, Math.round((totalMastered / items.length) * 100));
-  }, [isSpeedMatchMode, matchedIds.size, matchRoundItems.length, items.length, totalMastered]);
+  }, [isSpeedMatchMode, matchedTotalCount, items.length, totalMastered]);
 
   const choiceOptions = useMemo(() => {
     if (!currentCard || currentCard.mode !== 'multiple_choice') return [];
@@ -156,27 +208,27 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   }, [currentCard]);
 
   const matchTiles: MatchTile[] = useMemo(() => {
-    const terms: MatchTile[] = matchRoundItems.map((it) => ({
-      id: `term-${it.id}`,
+    const terms: MatchTile[] = currentMatchRoundItems.map((it) => ({
+      id: `term-${matchRoundIndex}-${it.id}`,
       itemId: it.id,
       text: it.term,
       side: 'term',
     }));
-    const translations: MatchTile[] = matchRoundItems.map((it) => ({
-      id: `tr-${it.id}`,
+    const translations: MatchTile[] = currentMatchRoundItems.map((it) => ({
+      id: `tr-${matchRoundIndex}-${it.id}`,
       itemId: it.id,
       text: it.translation,
       side: 'translation',
     }));
     const combined = [...terms, ...translations];
     for (let i = combined.length - 1; i > 0; i--) {
-      const j = (i * 7 + 3) % (i + 1);
+      const j = (i * 7 + 3 + matchRoundIndex) % (i + 1);
       const tmp = combined[i];
       combined[i] = combined[j];
       combined[j] = tmp;
     }
     return combined;
-  }, [matchRoundItems]);
+  }, [currentMatchRoundItems, matchRoundIndex]);
 
   const resetCardState = () => {
     setIsFlipped(false);
@@ -186,7 +238,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setTranslateResult(null);
     setSelectedTileIds([]);
     setBuilderFeedback(null);
-    cardStartTimeRef.current = Date.now();
+    setLastPointsDelta(null);
   };
 
   const finalizeSession = async (
@@ -195,26 +247,60 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     finalAttempts: number,
     mastered: number
   ) => {
+    if (finalizedRef.current) return;
+    finalizedRef.current = true;
     setSessionFinished(true);
     playTone('complete', soundEnabled);
     const accuracy =
       finalAttempts > 0 ? Math.round((finalCorrect / finalAttempts) * 100) : 100;
+    const unsavedPoints = Math.max(0, finalPoints - persistedPointsRef.current);
     setSavingResult(true);
     try {
       await onCompleteSession({
         packageId: pkg.id,
-        pointsEarned: finalPoints,
+        pointsEarned: unsavedPoints,
         accuracy,
         masteredCount: mastered,
         fallbackPackageId: items[0]?.packageId,
       });
+      persistedPointsRef.current += unsavedPoints;
     } finally {
       setSavingResult(false);
     }
   };
 
-  const recordOutcome = (wasCorrect: boolean, basePoints: number = 20) => {
-    const activeItem = currentCard?.item ?? null;
+  const handleExitWithFlush = async () => {
+    const unsaved = Math.max(0, sessionPoints - persistedPointsRef.current);
+    if (!sessionFinished && unsaved > 0 && onFlushPartialPoints) {
+      try {
+        await onFlushPartialPoints({
+          packageId: pkg.id,
+          pointsEarned: unsaved,
+          fallbackPackageId: items[0]?.packageId,
+        });
+        persistedPointsRef.current += unsaved;
+      } catch {
+        // Proceed to exit even if network flush fails
+      }
+    }
+    onExit();
+  };
+
+  const triggerMilestoneBanner = (streak: number, bonus: number) => {
+    if (bannerTimerRef.current !== null) {
+      clearTimeout(bannerTimerRef.current);
+    }
+    setMilestoneBanner({ id: Date.now(), streak, bonus });
+    bannerTimerRef.current = window.setTimeout(() => {
+      setMilestoneBanner(null);
+    }, 3800);
+  };
+
+  const applyAnswerScore = (
+    activeItem: VocabItem | null,
+    wasCorrect: boolean,
+    basePoints: number
+  ) => {
     if (activeItem) {
       if (!wasCorrect) {
         missedInSessionRef.current.add(activeItem.id);
@@ -224,51 +310,89 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       }
     }
 
-    const elapsedMs = Date.now() - cardStartTimeRef.current;
-    const speedBonus = wasCorrect && elapsedMs < 4000 ? 5 : 0;
+    const scoreOutcome = evaluateAnswerPoints({
+      basePoints,
+      currentStreak: streakRef.current,
+      wasCorrect,
+      streakShield: effectiveStreakShield,
+      ownerMultiplier: effectiveMultiplier,
+    });
+
+    streakRef.current = scoreOutcome.nextStreak;
+    onAnswerStreakChange(scoreOutcome.nextStreak);
+    setMaxStreakInSession((prev) => Math.max(prev, scoreOutcome.nextStreak));
 
     const nextAttempts = totalAttempts + 1;
     const nextCorrect = correctAttempts + (wasCorrect ? 1 : 0);
-    const nextCombo = wasCorrect
-      ? combo + 1
-      : effectiveStreakShield
-        ? combo
-        : 0;
-    const nextMaxCombo = Math.max(maxCombo, nextCombo);
-
-    const ptsEarned = wasCorrect
-      ? calculateAwardedPoints(
-          basePoints,
-          nextCombo,
-          effectiveMultiplier,
-          speedBonus
-        )
-      : 0;
-    const nextSessionPoints = sessionPoints + ptsEarned;
+    const nextSessionPoints = sessionPoints + scoreOutcome.totalPointsEarned;
+    const nextBonusPoints = sessionBonusPoints + scoreOutcome.milestoneBonus;
     const nextMastered = totalMastered + (wasCorrect ? 1 : 0);
-
-    playTone(wasCorrect ? 'correct' : 'wrong', soundEnabled);
 
     setTotalAttempts(nextAttempts);
     setCorrectAttempts(nextCorrect);
-    setCombo(nextCombo);
-    setMaxCombo(nextMaxCombo);
     setSessionPoints(nextSessionPoints);
+    setSessionBonusPoints(nextBonusPoints);
     setTotalMastered(nextMastered);
+    setLastPointsDelta(wasCorrect ? scoreOutcome.totalPointsEarned : 0);
 
+    if (scoreOutcome.hitMilestone !== null && scoreOutcome.milestoneBonus > 0) {
+      triggerMilestoneBanner(scoreOutcome.hitMilestone, scoreOutcome.milestoneBonus);
+    }
+
+    return {
+      scoreOutcome,
+      nextAttempts,
+      nextCorrect,
+      nextSessionPoints,
+      nextMastered,
+    };
+  };
+
+  const advanceQueueAfterScore = (
+    wasCorrect: boolean,
+    stats: {
+      nextAttempts: number;
+      nextCorrect: number;
+      nextSessionPoints: number;
+      nextMastered: number;
+    }
+  ) => {
     const nextQueue = advanceAdaptiveQueue(queue, wasCorrect);
     setQueue(nextQueue);
     resetCardState();
 
     if (nextQueue.length === 0) {
-      finalizeSession(nextSessionPoints, nextCorrect, nextAttempts, nextMastered);
+      finalizeSession(
+        stats.nextSessionPoints,
+        stats.nextCorrect,
+        stats.nextAttempts,
+        stats.nextMastered
+      );
     }
+  };
+
+  const recordOutcome = (wasCorrect: boolean, basePoints: number = 1) => {
+    const activeItem = currentCard?.item ?? null;
+    playTone(wasCorrect ? 'correct' : 'wrong', soundEnabled);
+    const stats = applyAnswerScore(activeItem, wasCorrect, basePoints);
+    advanceQueueAfterScore(wasCorrect, stats);
   };
 
   useEffect(() => {
     if (sessionFinished || !currentCard || isSpeedMatchMode) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (currentCard.mode === 'smart_translate' && translateResult && e.key === 'Enter') {
+        e.preventDefault();
+        advanceQueueAfterScore(translateResult.isCorrect, {
+          nextAttempts: totalAttempts,
+          nextCorrect: correctAttempts,
+          nextSessionPoints: sessionPoints,
+          nextMastered: totalMastered,
+        });
+        return;
+      }
+
       if (
         document.activeElement?.tagName === 'INPUT' ||
         document.activeElement?.tagName === 'TEXTAREA'
@@ -306,8 +430,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setChoiceFeedback(isCorrect ? 'correct' : 'wrong');
     playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
 
+    const stats = applyAnswerScore(
+      currentCard.item,
+      isCorrect,
+      getBasePointsForMode('multiple_choice')
+    );
+
     window.setTimeout(() => {
-      recordOutcome(isCorrect, 20);
+      advanceQueueAfterScore(isCorrect, stats);
     }, 650);
   };
 
@@ -321,6 +451,11 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     );
     setTranslateResult(check);
     playTone(check.isCorrect ? 'correct' : 'wrong', soundEnabled);
+    applyAnswerScore(
+      currentCard.item,
+      check.isCorrect,
+      getBasePointsForMode('smart_translate')
+    );
   };
 
   const handleLetterTileTap = (tileId: string) => {
@@ -340,8 +475,9 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           currentCard.item.translation.trim().replace(/\s+/g, ' ').toLowerCase();
         setBuilderFeedback(isCorrect ? 'correct' : 'wrong');
         playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
+        const stats = applyAnswerScore(currentCard.item, isCorrect, 1);
         window.setTimeout(() => {
-          recordOutcome(isCorrect, 25);
+          advanceQueueAfterScore(isCorrect, stats);
         }, 700);
       }
     }
@@ -365,55 +501,90 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       return;
     }
 
-    const nextAttempts = totalAttempts + 1;
-    setTotalAttempts(nextAttempts);
-
     if (selectedMatchTile.itemId === tile.itemId) {
-      const matchedItem = items.find((i) => i.id === tile.itemId);
-      if (matchedItem && isMistakeDrill && !missedInSessionRef.current.has(matchedItem.id)) {
-        onRecordCardOutcome?.(matchedItem, true, true);
-      }
+      const matchedItem = items.find((i) => i.id === tile.itemId) ?? null;
+      playTone('correct', soundEnabled);
+      const stats = applyAnswerScore(
+        matchedItem,
+        true,
+        getBasePointsForMode('speed_match')
+      );
 
       const nextMatched = new Set(matchedIds);
       nextMatched.add(tile.itemId);
-      const nextCorrect = correctAttempts + 1;
-      const nextCombo = combo + 1;
-      const pts = calculateAwardedPoints(25, nextCombo, effectiveMultiplier, 0);
-      const nextSessionPts = sessionPoints + pts;
-
-      playTone('correct', soundEnabled);
       setMatchedIds(nextMatched);
-      setCorrectAttempts(nextCorrect);
-      setCombo(nextCombo);
-      setMaxCombo(Math.max(maxCombo, nextCombo));
-      setSessionPoints(nextSessionPts);
+      setMatchedTotalCount((prev) => prev + 1);
       setSelectedMatchTile(null);
 
-      if (nextMatched.size === matchRoundItems.length) {
-        window.setTimeout(() => {
-          finalizeSession(
-            nextSessionPts,
-            nextCorrect,
-            nextAttempts,
-            matchRoundItems.length
-          );
-        }, 450);
+      if (nextMatched.size === currentMatchRoundItems.length) {
+        if (matchRoundIndex + 1 < matchRounds.length) {
+          window.setTimeout(() => {
+            setMatchRoundIndex((prev) => prev + 1);
+            setMatchedIds(new Set());
+            setSelectedMatchTile(null);
+          }, 400);
+        } else {
+          window.setTimeout(() => {
+            finalizeSession(
+              stats.nextSessionPoints,
+              stats.nextCorrect,
+              stats.nextAttempts,
+              items.length
+            );
+          }, 450);
+        }
       }
     } else {
-      const missedItem = items.find((i) => i.id === selectedMatchTile.itemId);
-      if (missedItem) {
-        missedInSessionRef.current.add(missedItem.id);
-        onRecordCardOutcome?.(missedItem, false, false);
-      }
-
+      const missedItem = items.find((i) => i.id === selectedMatchTile.itemId) ?? null;
       playTone('wrong', soundEnabled);
+      applyAnswerScore(missedItem, false, 0);
       setWrongMatchPair([selectedMatchTile.id, tile.id]);
-      if (!effectiveStreakShield) setCombo(0);
       window.setTimeout(() => {
         setWrongMatchPair(null);
         setSelectedMatchTile(null);
       }, 450);
     }
+  };
+
+  const handleSwitch1PtFormat = (nextFormat: 'multiple_choice' | 'speed_match') => {
+    if (nextFormat === activeMode) return;
+    if (nextFormat === 'speed_match' && items.length < 2) return;
+    setActiveMode(nextFormat);
+    setMatchRoundIndex(0);
+    setMatchedIds(new Set());
+    setMatchedTotalCount(0);
+    setSelectedMatchTile(null);
+    setWrongMatchPair(null);
+    setQueue(buildSessionQueue(items, nextFormat));
+    resetCardState();
+  };
+
+  const handlePracticeAgain = () => {
+    const nextMode: ExerciseMode =
+      repeatDifficulty === '2pt'
+        ? 'smart_translate'
+        : activeMode === 'speed_match' && items.length >= 2
+          ? 'speed_match'
+          : 'multiple_choice';
+
+    missedInSessionRef.current = new Set();
+    persistedPointsRef.current = 0;
+    finalizedRef.current = false;
+    setActiveMode(nextMode);
+    setQueue(buildSessionQueue(items, nextMode));
+    setTotalMastered(0);
+    setTotalAttempts(0);
+    setCorrectAttempts(0);
+    setSessionPoints(0);
+    setSessionBonusPoints(0);
+    setMaxStreakInSession(streakRef.current);
+    setMatchRoundIndex(0);
+    setMatchedIds(new Set());
+    setMatchedTotalCount(0);
+    setSelectedMatchTile(null);
+    setWrongMatchPair(null);
+    setSessionFinished(false);
+    resetCardState();
   };
 
   const handleExercisePointsClick = () => {
@@ -442,7 +613,11 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }
   };
 
-  const comboMult = getComboMultiplier(combo);
+  const nextMilestone = Math.floor(answerStreak / 5) * 5 + 5;
+  const remainingToMilestone = nextMilestone - answerStreak;
+  const nextMilestoneBonus = getStreakMilestoneBonus(nextMilestone);
+  const liveTotalPoints =
+    user.lexiPoints + Math.max(0, sessionPoints - persistedPointsRef.current);
 
   if (sessionFinished) {
     const accuracy =
@@ -464,14 +639,25 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {pkg.title} · {savingResult ? t.practice.syncingProgress : t.practice.progressSaved}
           </p>
+          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+            {t.practice.unlimitedRepeatsHint}
+          </p>
 
-          <div className="mt-8 grid grid-cols-3 gap-4 border-y border-black/[0.06] py-6 dark:border-white/[0.08]">
+          <div className="mt-7 grid grid-cols-2 gap-4 border-y border-black/[0.06] py-6 sm:grid-cols-4 dark:border-white/[0.08]">
             <div>
               <p className="font-mono-tabular text-2xl font-bold text-indigo-600 dark:text-indigo-400">
                 +{sessionPoints}
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {t.practice.lexiPoints}
+              </p>
+            </div>
+            <div>
+              <p className="font-mono-tabular text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                +{sessionBonusPoints}
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {t.practice.streakBonusLabel}
               </p>
             </div>
             <div>
@@ -484,7 +670,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             </div>
             <div>
               <p className="font-mono-tabular text-2xl font-bold text-amber-600 dark:text-amber-400">
-                {maxCombo}x
+                {Math.max(answerStreak, maxStreakInSession)}
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {t.practice.peakCombo}
@@ -492,23 +678,43 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             </div>
           </div>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          {/* Allow choosing 1pt or 2pt right before repeating */}
+          <div
+            className="mt-6 grid grid-cols-2 gap-2"
+            role="group"
+            aria-label={t.dashboard.difficultyLabel}
+          >
             <button
               type="button"
-              onClick={() => {
-                missedInSessionRef.current = new Set();
-                setQueue(buildSessionQueue(items, initialMode));
-                setTotalMastered(0);
-                setTotalAttempts(0);
-                setCorrectAttempts(0);
-                setSessionPoints(0);
-                setCombo(0);
-                setMaxCombo(0);
-                setMatchedIds(new Set());
-                setSessionFinished(false);
-                resetCardState();
-              }}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-black/[0.08] bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              onClick={() => setRepeatDifficulty('1pt')}
+              aria-pressed={repeatDifficulty === '1pt'}
+              className={`min-h-[40px] rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                repeatDifficulty === '1pt'
+                  ? 'border-slate-900 bg-slate-900 text-white dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
+                  : 'border-black/[0.08] bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/[0.1] dark:bg-slate-800/80 dark:text-slate-200'
+              }`}
+            >
+              {t.dashboard.mode1Pt}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRepeatDifficulty('2pt')}
+              aria-pressed={repeatDifficulty === '2pt'}
+              className={`min-h-[40px] rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                repeatDifficulty === '2pt'
+                  ? 'border-slate-900 bg-slate-900 text-white dark:border-indigo-500 dark:bg-indigo-600 dark:text-white'
+                  : 'border-black/[0.08] bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/[0.1] dark:bg-slate-800/80 dark:text-slate-200'
+              }`}
+            >
+              {t.dashboard.mode2Pt}
+            </button>
+          </div>
+
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={handlePracticeAgain}
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-transform hover:bg-indigo-500 active:scale-[0.98]"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>{t.practice.practiceAgain}</span>
@@ -516,7 +722,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-lg border border-black/[0.08] bg-white px-4 py-3 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
               {t.practice.backToDashboard}
             </button>
@@ -532,7 +738,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       <div className="flex items-center justify-between gap-4">
         <button
           type="button"
-          onClick={onExit}
+          onClick={handleExitWithFlush}
           aria-label={t.practice.exit}
           className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
         >
@@ -552,13 +758,20 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           </div>
         </div>
 
-        {/* Session Combo Pill + LexiPoints + Audio Mute */}
-        <div className="flex items-center gap-3 shrink-0">
-          {comboMult > 1 && (
-            <span className="font-mono-tabular rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-              {comboMult.toFixed(1)}x
-            </span>
-          )}
+        {/* Streak Badge + Session Points + Live Total + Audio Mute */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span
+            data-testid="practice-streak"
+            title={t.practice.nextMilestoneHint(remainingToMilestone, nextMilestoneBonus)}
+            className={`font-mono-tabular inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+              answerStreak > 0
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+            }`}
+          >
+            <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+            <span>{t.practice.streakCount(answerStreak)}</span>
+          </span>
 
           <div
             onClick={ownerEligible ? handleExercisePointsClick : undefined}
@@ -566,9 +779,15 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             onTouchEnd={ownerEligible ? handleExerciseTouchEnd : undefined}
             onTouchCancel={ownerEligible ? handleExerciseTouchEnd : undefined}
             data-testid="practice-lexipoints"
-            className="font-mono-tabular select-none text-xs font-semibold text-slate-800 dark:text-slate-200"
+            className="font-mono-tabular select-none text-right text-xs font-semibold text-slate-800 dark:text-slate-200"
           >
-            +{sessionPoints} {t.common.pts}
+            <span>+{sessionPoints} {t.common.pts}</span>
+            <span
+              data-testid="practice-total-points"
+              className="hidden sm:inline ml-1.5 text-[11px] font-normal text-slate-500 dark:text-slate-400"
+            >
+              ({t.practice.totalScore}: {liveTotalPoints.toLocaleString()})
+            </span>
           </div>
 
           <button
@@ -582,31 +801,97 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         </div>
       </div>
 
-      {/* Mode Subtitle */}
-      <div className="mt-6 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <span>
-          {pkg.title}
-          {currentCard && !isSpeedMatchMode && (
-            <>
-              {' '}
-              · {t.practice.modeLabels[currentCard.mode]}
-              {currentCard.attemptCount > 0 ? ` · ${t.practice.reviewRetry}` : ''}
-            </>
+      {/* Mode Subtitle + 1-pt Format Switcher + Next Streak Milestone Hint */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            {pkg.title}
+            {currentCard && !isSpeedMatchMode && (
+              <>
+                {' '}
+                · {t.practice.modeLabels[currentCard.mode]}
+                {currentCard.attemptCount > 0 ? ` · ${t.practice.reviewRetry}` : ''}
+              </>
+            )}
+            {isSpeedMatchMode && ` · ${t.practice.modeLabels.speed_match}`}
+          </span>
+
+          {(activeMode === 'multiple_choice' || activeMode === 'speed_match') && items.length >= 2 && (
+            <div
+              className="inline-flex items-center rounded-lg border border-black/[0.06] bg-white p-0.5 dark:border-white/[0.08] dark:bg-[#111827]"
+              role="group"
+              aria-label={t.dashboard.mode1Pt}
+            >
+              <button
+                type="button"
+                onClick={() => handleSwitch1PtFormat('multiple_choice')}
+                className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  activeMode === 'multiple_choice'
+                    ? 'bg-slate-900 text-white dark:bg-indigo-600'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
+                }`}
+              >
+                {t.practice.switchFormatChoice}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitch1PtFormat('speed_match')}
+                className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  activeMode === 'speed_match'
+                    ? 'bg-slate-900 text-white dark:bg-indigo-600'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
+                }`}
+              >
+                {t.practice.switchFormatMatch}
+              </button>
+            </div>
           )}
-          {isSpeedMatchMode && ` · ${t.practice.modeLabels.speed_match}`}
-        </span>
-        {!isSpeedMatchMode && (
-          <span className="font-mono-tabular">{t.practice.remaining(queue.length)}</span>
-        )}
+        </div>
+
+        <div className="flex items-center gap-3 font-mono-tabular">
+          <span className="text-[11px] text-amber-600 dark:text-amber-400">
+            {t.practice.nextMilestoneHint(remainingToMilestone, nextMilestoneBonus)}
+          </span>
+          {!isSpeedMatchMode ? (
+            <span>{t.practice.remaining(queue.length)}</span>
+          ) : (
+            <span>{t.practice.matchRoundLabel(matchRoundIndex + 1, matchRounds.length)}</span>
+          )}
+        </div>
       </div>
+
+      {/* Streak Milestone Visual Notification */}
+      <AnimatePresence>
+        {milestoneBanner && (
+          <motion.div
+            key={milestoneBanner.id}
+            data-testid="streak-milestone-toast"
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: -6, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.12 }}
+            className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-950 dark:border-amber-400/40 dark:bg-amber-950/70 dark:text-amber-100"
+          >
+            <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+            <span>{t.practice.milestoneToast(milestoneBanner.streak, milestoneBanner.bonus)}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Exercise Stage */}
       <div className="mt-4">
         {isSpeedMatchMode ? (
           <div className="rounded-xl border border-black/[0.06] bg-white p-6 dark:border-white/[0.08] dark:bg-[#111827]">
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              {t.practice.speedMatchHint}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                {t.practice.speedMatchHint}
+              </p>
+              <span className="font-mono-tabular text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                {t.practice.mode1PtBadge}
+              </span>
+            </div>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {matchTiles.map((tile) => {
                 const isMatched = matchedIds.has(tile.itemId);
@@ -685,9 +970,22 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                           <span className="text-xs font-medium text-slate-400">
                             {t.practice.flashcardFlipHint}
                           </span>
-                          <p className="mt-3 text-2xl font-bold text-slate-900 dark:text-slate-50 sm:text-3xl">
-                            {currentCard.item.term}
-                          </p>
+                          <div className="mt-3 flex items-center justify-center gap-2.5">
+                            <p className="text-2xl font-bold text-slate-900 dark:text-slate-50 sm:text-3xl">
+                              {currentCard.item.term}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                speakItemTerm(currentCard.item);
+                              }}
+                              aria-label={`${t.practice.pronounce} ${currentCard.item.term}`}
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-black/[0.08] text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-slate-800"
+                            >
+                              <Volume2 className="h-4 w-4" />
+                            </button>
+                          </div>
                           {effectiveAutoHint && (
                             <p className="mt-3 font-mono-tabular text-xs text-slate-400">
                               {currentCard.item.translation.slice(0, 3)}…
@@ -708,12 +1006,9 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                speakWord(
-                                  currentCard.item.translation,
-                                  resolveLang(currentCard.item)
-                                );
+                                speakItemTerm(currentCard.item);
                               }}
-                              aria-label={`${t.practice.pronounce} ${currentCard.item.translation}`}
+                              aria-label={`${t.practice.pronounce} ${currentCard.item.term}`}
                               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-black/[0.08] text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-slate-800"
                             >
                               <Volume2 className="h-4 w-4" />
@@ -732,12 +1027,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   <div className="flex items-center justify-between gap-3">
                     <button
                       type="button"
-                      onClick={() =>
-                        speakWord(
-                          currentCard.item.translation,
-                          resolveLang(currentCard.item)
-                        )
-                      }
+                      onClick={() => speakItemTerm(currentCard.item)}
                       className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-black/[0.08] bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/[0.1] dark:bg-[#111827] dark:text-slate-200"
                     >
                       <Volume2 className="h-4 w-4" aria-hidden="true" />
@@ -755,7 +1045,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => recordOutcome(true, 15)}
+                        onClick={() => recordOutcome(true, 1)}
                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
                       >
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -780,13 +1070,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        speakWord(
-                          currentCard.item.translation,
-                          resolveLang(currentCard.item)
-                        )
-                      }
-                      aria-label={t.practice.pronounce}
+                      onClick={() => speakItemTerm(currentCard.item)}
+                      aria-label={`${t.practice.pronounce} ${currentCard.item.term}`}
                       className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-black/[0.08] text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       <Volume2 className="h-4 w-4" />
@@ -858,13 +1143,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() =>
-                          speakWord(
-                            currentCard.item.translation,
-                            resolveLang(currentCard.item)
-                          )
-                        }
-                        aria-label={t.practice.pronounce}
+                        onClick={() => speakItemTerm(currentCard.item)}
+                        aria-label={`${t.practice.pronounce} ${currentCard.item.term}`}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/[0.08] text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-slate-800"
                       >
                         <Volume2 className="h-3.5 w-3.5" />
@@ -907,16 +1187,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                               {translateResult.isCorrect ? t.practice.exactMatch : t.practice.charComparison}
+                              {translateResult.isCorrect && lastPointsDelta !== null && (
+                                <span className="ml-2 font-mono-tabular text-emerald-700 dark:text-emerald-300">
+                                  +{lastPointsDelta} {t.common.pts}
+                                </span>
+                              )}
                             </p>
                             <button
                               type="button"
-                              onClick={() =>
-                                speakWord(
-                                  currentCard.item.translation,
-                                  resolveLang(currentCard.item)
-                                )
-                              }
-                              aria-label={t.practice.pronounce}
+                              onClick={() => speakItemTerm(currentCard.item)}
+                              aria-label={`${t.practice.pronounce} ${currentCard.item.term}`}
                               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-white/70 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
                               <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -949,7 +1229,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
                         <button
                           type="button"
-                          onClick={() => recordOutcome(translateResult.isCorrect, 25)}
+                          onClick={() =>
+                            advanceQueueAfterScore(translateResult.isCorrect, {
+                              nextAttempts: totalAttempts,
+                              nextCorrect: correctAttempts,
+                              nextSessionPoints: sessionPoints,
+                              nextMastered: totalMastered,
+                            })
+                          }
                           className="min-h-[44px] w-full rounded-lg bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
                         >
                           {t.practice.continueBtn}
@@ -987,13 +1274,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        speakWord(
-                          currentCard.item.translation,
-                          resolveLang(currentCard.item)
-                        )
-                      }
-                      aria-label={t.practice.pronounce}
+                      onClick={() => speakItemTerm(currentCard.item)}
+                      aria-label={`${t.practice.pronounce} ${currentCard.item.term}`}
                       className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-black/[0.08] text-slate-600 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       <Volume2 className="h-4 w-4" />

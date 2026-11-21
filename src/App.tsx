@@ -90,10 +90,11 @@ export default function App() {
   });
 
   const [activePracticePkg, setActivePracticePkg] = useState<VocabPackage | null>(null);
-  const [activePracticeMode, setActivePracticeMode] = useState<ExerciseMode>('mixed');
+  const [activePracticeMode, setActivePracticeMode] = useState<ExerciseMode>('multiple_choice');
   const [mistakeDrillSnapshotItems, setMistakeDrillSnapshotItems] = useState<VocabItem[] | null>(
     null
   );
+  const [answerStreak, setAnswerStreak] = useState<number>(0);
 
   const [stealthModalOpen, setStealthModalOpen] = useState(false);
   const [stealthBoosts, setStealthBoosts] = useState<OwnerStealthBoosts>(loadOwnerBoosts);
@@ -233,6 +234,38 @@ export default function App() {
 
   const currentUser = snapshot?.currentUser ?? null;
   const ownerEligible = isOwnerEmail(currentUser?.email);
+
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setAnswerStreak(0);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(`lexiflow_answer_streak_${currentUser.id}`);
+      const parsed = saved ? Number.parseInt(saved, 10) : 0;
+      setAnswerStreak(Number.isFinite(parsed) && parsed > 0 ? parsed : 0);
+    } catch {
+      setAnswerStreak(0);
+    }
+  }, [currentUser?.id]);
+
+  const handleAnswerStreakChange = useCallback(
+    (nextStreak: number) => {
+      const safeStreak = Math.max(0, Math.floor(nextStreak));
+      setAnswerStreak(safeStreak);
+      if (currentUser?.id) {
+        try {
+          localStorage.setItem(
+            `lexiflow_answer_streak_${currentUser.id}`,
+            String(safeStreak)
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    },
+    [currentUser?.id]
+  );
 
   const handleRemoteUserOnline = useCallback(
     (joinedUser: PresenceUserPayload) => {
@@ -401,7 +434,7 @@ export default function App() {
   const handleStartQuickPractice = () => {
     const firstPkg = participatingPackages[0] ?? snapshot?.packages[0];
     if (firstPkg) {
-      handleStartPractice(firstPkg, 'mixed');
+      handleStartPractice(firstPkg, 'multiple_choice');
     } else {
       setActiveView('dashboard');
     }
@@ -518,6 +551,8 @@ export default function App() {
             packageLangMap={packageLangMap}
             isMistakeDrill={activePracticePkg.id === MISTAKES_PKG_ID}
             initialMode={activePracticeMode}
+            answerStreak={answerStreak}
+            onAnswerStreakChange={handleAnswerStreakChange}
             soundEnabled={preferences.soundEnabled}
             onToggleSound={() =>
               setPreferences((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
@@ -538,6 +573,15 @@ export default function App() {
                 .syncMistakeOutcome(currentUser.id, item, wasCorrect, clearOnCorrect)
                 .then(setSnapshot)
                 .catch(() => {});
+            }}
+            onFlushPartialPoints={async (payload) => {
+              const next = await dataService.awardPracticePoints(
+                currentUser.id,
+                payload.packageId,
+                payload.pointsEarned,
+                payload.fallbackPackageId
+              );
+              setSnapshot(next);
             }}
             onCompleteSession={async (payload) => {
               const next = await dataService.recordPracticeCompletion(

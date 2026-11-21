@@ -885,6 +885,83 @@ export const dataService = {
     return this.filterSnapshotForUser(state, state.profiles[profileIdx]);
   },
 
+  async awardPracticePoints(
+    userId: string,
+    packageId: string,
+    pointsEarned: number,
+    fallbackPackageId?: string
+  ): Promise<WorkspaceSnapshot> {
+    if (pointsEarned <= 0) {
+      return this.restoreSession();
+    }
+
+    if (supabase) {
+      const targetPkgId = packageId === '__mistakes__' ? fallbackPackageId : packageId;
+      if (!targetPkgId) {
+        return this.fetchRemoteSnapshot(userId);
+      }
+      const { error } = await supabase.rpc('award_practice_points', {
+        p_package_id: targetPkgId,
+        p_points_earned: pointsEarned,
+      });
+      if (error) {
+        // Fallback for instances where migration 003 hasn't been applied yet
+        const { error: fallbackErr } = await supabase.rpc('record_practice_session', {
+          p_package_id: targetPkgId,
+          p_points_earned: pointsEarned,
+          p_accuracy: 100,
+          p_mastered_count: 0,
+        });
+        if (fallbackErr) throw new Error(fallbackErr.message);
+      }
+      return this.fetchRemoteSnapshot(userId);
+    }
+
+    const state = readLocalState();
+    const profileIdx = state.profiles.findIndex((p) => p.id === userId);
+    if (profileIdx === -1) throw new Error('User not found');
+
+    const resolvedPkgId = packageId === '__mistakes__' ? fallbackPackageId : packageId;
+    const pkg = resolvedPkgId
+      ? state.packages.find((p) => p.id === resolvedPkgId) ?? null
+      : null;
+
+    const profile = state.profiles[profileIdx];
+    state.profiles[profileIdx] = {
+      ...profile,
+      lexiPoints: Math.max(0, profile.lexiPoints + pointsEarned),
+      weeklyPoints: Math.max(0, profile.weeklyPoints + pointsEarned),
+    };
+
+    if (pkg) {
+      const cmIdx = state.classMembers.findIndex(
+        (cm) => cm.classId === pkg.classId && cm.userId === userId
+      );
+      if (cmIdx >= 0) {
+        state.classMembers[cmIdx] = {
+          ...state.classMembers[cmIdx],
+          classPoints: Math.max(0, state.classMembers[cmIdx].classPoints + pointsEarned),
+          weeklyClassPoints: Math.max(
+            0,
+            state.classMembers[cmIdx].weeklyClassPoints + pointsEarned
+          ),
+        };
+      } else {
+        state.classMembers.push({
+          id: `cm-${Date.now()}`,
+          classId: pkg.classId,
+          userId,
+          classPoints: Math.max(0, pointsEarned),
+          weeklyClassPoints: Math.max(0, pointsEarned),
+          joinedAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    writeLocalState(state);
+    return this.filterSnapshotForUser(state, state.profiles[profileIdx]);
+  },
+
   async syncMistakeOutcome(
     userId: string,
     item: VocabItem,

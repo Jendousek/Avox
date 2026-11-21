@@ -97,6 +97,12 @@ export interface Translations {
     mistakesPkgDesc: string;
     viewWords: string;
     hideWords: string;
+    difficultyLabel: string;
+    mode1Pt: string;
+    mode2Pt: string;
+    subChoice: string;
+    subMatch: string;
+    completedCount: (count: number) => string;
     modes: {
       mixed: string;
       flashcard: string;
@@ -140,6 +146,17 @@ export interface Translations {
     peakCombo: string;
     practiceAgain: string;
     backToDashboard: string;
+    streakCount: (count: number) => string;
+    nextMilestoneHint: (remaining: number, bonus: number) => string;
+    milestoneToast: (streak: number, bonus: number) => string;
+    totalScore: string;
+    streakBonusLabel: string;
+    unlimitedRepeatsHint: string;
+    matchRoundLabel: (current: number, total: number) => string;
+    switchFormatChoice: string;
+    switchFormatMatch: string;
+    mode1PtBadge: string;
+    mode2PtBadge: string;
     modeLabels: {
       flashcard: string;
       multiple_choice: string;
@@ -400,20 +417,26 @@ const cs: Translations = {
     mistakesPkgDesc: 'Cílené opakování slovíček, ve kterých jste v předchozích lekcích udělali chybu.',
     viewWords: 'Slovíčka',
     hideWords: 'Skrýt',
+    difficultyLabel: 'Režim a bodování',
+    mode1Pt: '1 bod (Přiřazování / Výběr)',
+    mode2Pt: '2 body (Psaní)',
+    subChoice: 'Výběr z možností',
+    subMatch: 'Přiřazování dvojic',
+    completedCount: (count) => `Dokončeno ${count}×`,
     modes: {
       mixed: 'Adaptivní mix',
       flashcard: '3D kartičky',
-      multiple_choice: 'Rychlý výběr',
-      smart_translate: 'Chytrý překlad',
+      multiple_choice: 'Výběr z možností',
+      smart_translate: 'Psaní překladu',
       letter_builder: 'Skládání slov',
-      speed_match: 'Rychlé párování',
+      speed_match: 'Přiřazování dvojic',
     },
   },
   practice: {
     exit: 'Ukončit',
     remaining: (count) => `Zbývá ${count}`,
     reviewRetry: 'opakování',
-    speedMatchTitle: 'Rychlé párování',
+    speedMatchTitle: 'Přiřazování dvojic',
     speedMatchHint: 'Klepněte na odpovídající dvojice a vyčistěte mřížku.',
     flashcardFlipHint: 'Pojem · klepněte nebo stiskněte Mezerník pro otočení',
     translationLabel: 'Překlad',
@@ -441,14 +464,25 @@ const cs: Translations = {
     lexiPoints: 'LexiBody',
     accuracy: 'Přesnost',
     peakCombo: 'Nejvyšší série',
-    practiceAgain: 'Procvičit znovu',
+    practiceAgain: 'Procvičovat znovu',
     backToDashboard: 'Zpět na přehled',
+    streakCount: (count) => `Série ${count}`,
+    nextMilestoneHint: (remaining, bonus) => `Za ${remaining} správně: +${bonus} b.`,
+    milestoneToast: (streak, bonus) => `Série ${streak}! +${bonus} bonusových bodů`,
+    totalScore: 'Celkem',
+    streakBonusLabel: 'Bonus za sérii',
+    unlimitedRepeatsHint: 'Lekci můžete procvičovat znovu kolikrát chcete bez omezení.',
+    matchRoundLabel: (current, total) => `Kolo ${current}/${total}`,
+    switchFormatChoice: 'Výběr',
+    switchFormatMatch: 'Přiřazování',
+    mode1PtBadge: '+1 bod za odpověď',
+    mode2PtBadge: '+2 body za odpověď',
     modeLabels: {
       flashcard: '3D kartička',
-      multiple_choice: 'výběr z možností',
-      smart_translate: 'chytrý překlad',
-      letter_builder: 'skládání slov',
-      speed_match: 'rychlé párování',
+      multiple_choice: 'výběr z možností (+1 b.)',
+      smart_translate: 'psaní překladu (+2 b.)',
+      letter_builder: 'skládání slov (+1 b.)',
+      speed_match: 'přiřazování dvojic (+1 b.)',
     },
   },
   leaderboard: {
@@ -704,20 +738,26 @@ const en: Translations = {
     mistakesPkgDesc: 'Focused drill targeting vocabulary items you previously missed across your lessons.',
     viewWords: 'Word List',
     hideWords: 'Hide',
+    difficultyLabel: 'Difficulty & scoring',
+    mode1Pt: '1 pt (Matching / Choice)',
+    mode2Pt: '2 pts (Typing)',
+    subChoice: 'Multiple Choice',
+    subMatch: 'Match Pairs',
+    completedCount: (count) => `Completed ${count}×`,
     modes: {
       mixed: 'Adaptive Mix',
       flashcard: '3D Flashcards',
-      multiple_choice: 'Blitz Choice',
-      smart_translate: 'Smart Translate',
+      multiple_choice: 'Multiple Choice',
+      smart_translate: 'Typing Translation',
       letter_builder: 'Letter Builder',
-      speed_match: 'Speed Match',
+      speed_match: 'Match Pairs',
     },
   },
   practice: {
     exit: 'Exit',
     remaining: (count) => `${count} remaining`,
     reviewRetry: 'review retry',
-    speedMatchTitle: 'Speed Match',
+    speedMatchTitle: 'Match Pairs',
     speedMatchHint: 'Tap matching pairs to clear the grid.',
     flashcardFlipHint: 'Term · tap or press Space to flip',
     translationLabel: 'Translation',
@@ -747,12 +787,23 @@ const en: Translations = {
     peakCombo: 'Peak Combo',
     practiceAgain: 'Practice Again',
     backToDashboard: 'Back to Dashboard',
+    streakCount: (count) => `Streak ${count}`,
+    nextMilestoneHint: (remaining, bonus) => `${remaining} more for +${bonus} pts`,
+    milestoneToast: (streak, bonus) => `Streak ${streak}! +${bonus} bonus points`,
+    totalScore: 'Total',
+    streakBonusLabel: 'Streak Bonus',
+    unlimitedRepeatsHint: 'Repeat this lesson as many times as you want with no limits.',
+    matchRoundLabel: (current, total) => `Round ${current}/${total}`,
+    switchFormatChoice: 'Choice',
+    switchFormatMatch: 'Matching',
+    mode1PtBadge: '+1 pt per answer',
+    mode2PtBadge: '+2 pts per answer',
     modeLabels: {
       flashcard: 'flashcard',
-      multiple_choice: 'multiple choice',
-      smart_translate: 'smart translate',
-      letter_builder: 'letter builder',
-      speed_match: 'speed match',
+      multiple_choice: 'multiple choice (+1 pt)',
+      smart_translate: 'typing (+2 pts)',
+      letter_builder: 'letter builder (+1 pt)',
+      speed_match: 'match pairs (+1 pt)',
     },
   },
   leaderboard: {

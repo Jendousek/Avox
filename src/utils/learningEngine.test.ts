@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import {
   advanceAdaptiveQueue,
   buildLetterTiles,
+  buildMatchRounds,
   buildMultipleChoiceOptions,
   buildSessionQueue,
   calculateAwardedPoints,
   computeStreakUpdate,
+  evaluateAnswerPoints,
   evaluateTranslation,
+  getBasePointsForMode,
   getComboMultiplier,
+  getStreakMilestoneBonus,
   parseBulkVocabulary,
   parseOcrVocabulary,
 } from './learningEngine';
@@ -156,4 +160,112 @@ test('parseOcrVocabulary extracts pairs from numbered, bulleted, equals, colon, 
   assert.deepEqual(pairs[2], { term: 'café', translation: 'káva', exampleSentence: '' });
   assert.deepEqual(pairs[3], { term: 'la gare', translation: 'vlakové nádraží', exampleSentence: '' });
   assert.deepEqual(pairs[4], { term: 'window', translation: 'okno', exampleSentence: '' });
+});
+
+test('getStreakMilestoneBonus returns exact required milestone progression', () => {
+  const expected: Array<[number, number]> = [
+    [0, 0],
+    [1, 0],
+    [4, 0],
+    [5, 5],
+    [6, 0],
+    [10, 10],
+    [15, 20],
+    [20, 40],
+    [25, 80],
+    [30, 160],
+    [35, 240],
+    [40, 480],
+    [45, 960],
+    [50, 1920],
+    [55, 3840],
+    [60, 7680],
+  ];
+  for (const [streak, bonus] of expected) {
+    assert.equal(getStreakMilestoneBonus(streak), bonus, `streak=${streak}`);
+  }
+});
+
+test('evaluateAnswerPoints awards +1 or +2 base points, applies streak bonus at milestones, and resets streak on error', () => {
+  assert.equal(getBasePointsForMode('multiple_choice'), 1);
+  assert.equal(getBasePointsForMode('speed_match'), 1);
+  assert.equal(getBasePointsForMode('smart_translate'), 2);
+
+  // 1-pt mode hitting milestone 5
+  const hit5 = evaluateAnswerPoints({
+    basePoints: 1,
+    currentStreak: 4,
+    wasCorrect: true,
+  });
+  assert.deepEqual(hit5, {
+    nextStreak: 5,
+    basePointsEarned: 1,
+    milestoneBonus: 5,
+    totalPointsEarned: 6,
+    hitMilestone: 5,
+  });
+
+  // 2-pt mode hitting milestone 35 (+240)
+  const hit35 = evaluateAnswerPoints({
+    basePoints: 2,
+    currentStreak: 34,
+    wasCorrect: true,
+  });
+  assert.deepEqual(hit35, {
+    nextStreak: 35,
+    basePointsEarned: 2,
+    milestoneBonus: 240,
+    totalPointsEarned: 242,
+    hitMilestone: 35,
+  });
+
+  // Mistake resets streak to 0 and awards 0 points
+  const wrong = evaluateAnswerPoints({
+    basePoints: 2,
+    currentStreak: 19,
+    wasCorrect: false,
+  });
+  assert.deepEqual(wrong, {
+    nextStreak: 0,
+    basePointsEarned: 0,
+    milestoneBonus: 0,
+    totalPointsEarned: 0,
+    hitMilestone: null,
+  });
+
+  // Owner Streak Shield preserves streak on mistake
+  const shielded = evaluateAnswerPoints({
+    basePoints: 2,
+    currentStreak: 19,
+    wasCorrect: false,
+    streakShield: true,
+  });
+  assert.equal(shielded.nextStreak, 19);
+  assert.equal(shielded.totalPointsEarned, 0);
+});
+
+test('buildMatchRounds groups items into rounds of up to 4 without 1-item orphan rounds', () => {
+  const four = buildMatchRounds(sampleItems, 4);
+  assert.equal(four.length, 1);
+  assert.equal(four[0].length, 4);
+
+  const fiveItems = [
+    ...sampleItems,
+    { id: '5', packageId: 'p1', term: 'bread', translation: 'el pan', exampleSentence: '', position: 4 },
+  ];
+  const five = buildMatchRounds(fiveItems, 4);
+  assert.deepEqual(
+    five.map((r) => r.length),
+    [3, 2]
+  );
+
+  const sixItems = [
+    ...fiveItems,
+    { id: '6', packageId: 'p1', term: 'milk', translation: 'la leche', exampleSentence: '', position: 5 },
+  ];
+  const six = buildMatchRounds(sixItems, 4);
+  assert.deepEqual(
+    six.map((r) => r.length),
+    [4, 2]
+  );
 });
