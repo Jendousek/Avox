@@ -1,0 +1,6 @@
+{
+  "name": "LexiFlow",
+  "description": "Interactive vocabulary and language learning platform with spaced repetition, live class leaderboards, and teacher classrooms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

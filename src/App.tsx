@@ -1,0 +1,696 @@
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AuthScreen } from './components/AuthScreen';
+import { Header } from './components/Header';
+import { HomeDashboard } from './components/HomeDashboard';
+import { LeaderboardView } from './components/LeaderboardView';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PasswordRecoveryModal } from './components/PasswordRecoveryModal';
+import { PracticeArena } from './components/PracticeArena';
+import { SettingsView } from './components/SettingsView';
+import { StealthPointsModal } from './components/StealthPointsModal';
+import { TeacherStudio } from './components/TeacherStudio';
+import { usePresence } from './hooks/usePresence';
+import { getTranslations } from './i18n/translations';
+import { dataService, type WorkspaceSnapshot } from './lib/store';
+import { supabase } from './lib/supabase';
+import type {
+  AppLanguage,
+  AppView,
+  ExerciseMode,
+  OwnerOnlineAlert,
+  OwnerStealthBoosts,
+  PresenceUserPayload,
+  UserPreferences,
+  VocabItem,
+  VocabPackage,
+} from './types';
+import { formatOwnerJoinAlertText } from './utils/presence';
+import { canAccessTeacherStudio, isOwnerEmail } from './utils/roles';
+
+const OwnerJoinAlertsToast = lazy(() =>
+  import('./components/OwnerJoinAlertsToast').then((m) => ({
+    default: m.OwnerJoinAlertsToast,
+  }))
+);
+
+const PREFS_KEY = 'lexiflow_prefs_v1';
+const OWNER_BOOSTS_KEY = 'lexiflow_owner_boosts_v1';
+const MISTAKES_PKG_ID = '__mistakes__';
+
+const DEFAULT_PREFS: UserPreferences = {
+  theme: 'light',
+  soundEnabled: true,
+  diacriticsLenient: true,
+  language: 'cs',
+};
+
+const DEFAULT_BOOSTS: OwnerStealthBoosts = {
+  autoHint: false,
+  pointMultiplier: 1,
+  streakShield: false,
+  liveOnlineAlerts: true,
+};
+
+function loadPreferences(): UserPreferences {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+function loadOwnerBoosts(): OwnerStealthBoosts {
+  try {
+    const raw = localStorage.getItem(OWNER_BOOSTS_KEY);
+    if (!raw) return DEFAULT_BOOSTS;
+    return { ...DEFAULT_BOOSTS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_BOOSTS;
+  }
+}
+
+export default function App() {
+  const [preferences, setPreferences] = useState<UserPreferences>(loadPreferences);
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
+  const [loadingSession, setLoadingSession] = useState(true);
+  const [activeView, setActiveView] = useState<AppView>('dashboard');
+  const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('join')?.trim().toUpperCase() || null;
+  });
+
+  const [recoveryOpen, setRecoveryOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const hash = window.location.hash;
+    const params = new URLSearchParams(window.location.search);
+    return hash.includes('type=recovery') || params.get('recovery') === '1';
+  });
+
+  const [activePracticePkg, setActivePracticePkg] = useState<VocabPackage | null>(null);
+  const [activePracticeMode, setActivePracticeMode] = useState<ExerciseMode>('mixed');
+  const [mistakeDrillSnapshotItems, setMistakeDrillSnapshotItems] = useState<VocabItem[] | null>(
+    null
+  );
+
+  const [stealthModalOpen, setStealthModalOpen] = useState(false);
+  const [stealthBoosts, setStealthBoosts] = useState<OwnerStealthBoosts>(loadOwnerBoosts);
+  const [ownerAlerts, setOwnerAlerts] = useState<OwnerOnlineAlert[]>([]);
+
+  const t = useMemo(() => getTranslations(preferences.language), [preferences.language]);
+  const stealthBoostsRef = useRef(stealthBoosts);
+  const tRef = useRef(t);
+  const snapshotRef = useRef(snapshot);
+
+  useEffect(() => {
+    stealthBoostsRef.current = stealthBoosts;
+  }, [stealthBoosts]);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  useEffect(() => {
+    snapshotRef.current = snapshot;
+  }, [snapshot]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (preferences.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    root.lang = preferences.language;
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(preferences));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [preferences]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryOpen(true);
+      }
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleUpdateStealthBoosts = useCallback((next: OwnerStealthBoosts) => {
+    setStealthBoosts(next);
+    try {
+      localStorage.setItem(OWNER_BOOSTS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleChangeLanguage = useCallback((language: AppLanguage) => {
+    setPreferences((p) => ({ ...p, language }));
+  }, []);
+
+  const applyPendingJoinIfNeeded = useCallback(
+    async (snap: WorkspaceSnapshot, joinCode: string | null) => {
+      if (!snap.currentUser || !joinCode) return snap;
+      try {
+        const updated = await dataService.joinClassByCode(snap.currentUser.id, joinCode);
+        setPendingJoinCode(null);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('join');
+        window.history.replaceState({}, '', url.toString());
+        return updated;
+      } catch {
+        setPendingJoinCode(null);
+        return snap;
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      try {
+        let snap = await dataService.restoreSession();
+        const params = new URLSearchParams(window.location.search);
+        if (
+          !snap.currentUser &&
+          params.get('autostart') === '1' &&
+          !dataService.isRemoteSupabase()
+        ) {
+          snap = await dataService.signIn('alex.chen@student.edu', 'student2026');
+        }
+        if (snap.currentUser && pendingJoinCode) {
+          snap = await applyPendingJoinIfNeeded(snap, pendingJoinCode);
+        }
+        if (active) setSnapshot(snap);
+      } finally {
+        if (active) setLoadingSession(false);
+      }
+    };
+    init();
+    return () => {
+      active = false;
+    };
+  }, [applyPendingJoinIfNeeded, pendingJoinCode]);
+
+  useEffect(() => {
+    const userId = snapshot?.currentUser?.id;
+    const sb = supabase;
+    if (!sb || !userId) return;
+
+    const channel = sb
+      .channel('lexiflow-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'class_members' },
+        () => {
+          dataService.fetchRemoteSnapshot(userId).then(setSnapshot).catch(() => {});
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        () => {
+          dataService.fetchRemoteSnapshot(userId).then(setSnapshot).catch(() => {});
+        }
+      )
+      .subscribe();
+
+    return () => {
+      sb.removeChannel(channel);
+    };
+  }, [snapshot?.currentUser?.id]);
+
+  const currentUser = snapshot?.currentUser ?? null;
+  const ownerEligible = isOwnerEmail(currentUser?.email);
+
+  const handleRemoteUserOnline = useCallback(
+    (joinedUser: PresenceUserPayload) => {
+      if (!ownerEligible || !stealthBoostsRef.current.liveOnlineAlerts) {
+        return;
+      }
+
+      const knownProfile = snapshotRef.current?.allProfiles.find(
+        (p) => p.id === joinedUser.userId
+      );
+      const displayName =
+        joinedUser.displayName || knownProfile?.displayName || joinedUser.email;
+      const email = joinedUser.email || knownProfile?.email || '';
+      const lexiPoints = joinedUser.lexiPoints || knownProfile?.lexiPoints || 0;
+      const alertId = `${joinedUser.userId}-${Date.now()}`;
+
+      const alertItem: OwnerOnlineAlert = {
+        id: alertId,
+        userId: joinedUser.userId,
+        displayName,
+        email,
+        lexiPoints,
+        timestamp: Date.now(),
+      };
+
+      setOwnerAlerts((prev) => [...prev.slice(-2), alertItem]);
+      window.setTimeout(() => {
+        setOwnerAlerts((prev) => prev.filter((item) => item.id !== alertId));
+      }, 5500);
+
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          const currT = tRef.current;
+          new Notification(currT.common.appName, {
+            body: formatOwnerJoinAlertText(
+              alertItem,
+              currT.stealth.isNowOnline,
+              currT.common.pts
+            ),
+            icon: '/pwa-192x192.png',
+          });
+        } catch {
+          // Ignore notification constructor errors
+        }
+      }
+    },
+    [ownerEligible]
+  );
+
+  const onlineUserIds = usePresence({
+    currentUser,
+    onRemoteUserOnline: ownerEligible ? handleRemoteUserOnline : undefined,
+  });
+
+  // Classes the user actively participates in (joined as student/member OR teaches)
+  const participatingClasses = useMemo(() => {
+    if (!snapshot || !currentUser) return [];
+    const memberClassIds = new Set(
+      snapshot.classMembers
+        .filter((cm) => cm.userId === currentUser.id)
+        .map((cm) => cm.classId)
+    );
+    return snapshot.classes.filter(
+      (cls) => cls.teacherId === currentUser.id || memberClassIds.has(cls.id)
+    );
+  }, [snapshot, currentUser]);
+
+  const participatingPackages = useMemo(() => {
+    if (!snapshot) return [];
+    const clsIds = new Set(participatingClasses.map((c) => c.id));
+    return snapshot.packages.filter((p) => clsIds.has(p.classId));
+  }, [snapshot, participatingClasses]);
+
+  const packageLangMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const pkg of snapshot?.packages ?? []) {
+      map[pkg.id] = pkg.targetLang;
+    }
+    return map;
+  }, [snapshot?.packages]);
+
+  const handleSignIn = async (email: string, password: string) => {
+    let snap = await dataService.signIn(email, password);
+    if (pendingJoinCode) {
+      snap = await applyPendingJoinIfNeeded(snap, pendingJoinCode);
+    }
+    setSnapshot(snap);
+    setActiveView('dashboard');
+  };
+
+  const handleSignUp = async (
+    email: string,
+    password: string,
+    displayName: string
+  ) => {
+    let snap = await dataService.signUp(email, password, displayName);
+    if (pendingJoinCode) {
+      snap = await applyPendingJoinIfNeeded(snap, pendingJoinCode);
+    }
+    setSnapshot(snap);
+    setActiveView('dashboard');
+  };
+
+  const handleSignOut = async () => {
+    await dataService.signOut();
+    setStealthModalOpen(false);
+    setOwnerAlerts([]);
+    setActivePracticePkg(null);
+    setMistakeDrillSnapshotItems(null);
+    setActiveView('dashboard');
+    setSnapshot({
+      currentUser: null,
+      classes: [],
+      classMembers: [],
+      packages: [],
+      vocabItems: [],
+      progress: [],
+      mistakes: [],
+      allProfiles: [],
+    });
+  };
+
+  const handleCompleteRecovery = async (newPassword: string) => {
+    const snap = await dataService.completePasswordRecovery(newPassword);
+    setSnapshot(snap);
+    setRecoveryOpen(false);
+    setActiveView('dashboard');
+    const url = new URL(window.location.href);
+    url.searchParams.delete('recovery');
+    if (url.hash.includes('type=recovery')) {
+      url.hash = '';
+    }
+    window.history.replaceState({}, '', url.toString());
+  };
+
+  const handleStartPractice = (pkg: VocabPackage, mode: ExerciseMode) => {
+    setMistakeDrillSnapshotItems(null);
+    setActivePracticePkg(pkg);
+    setActivePracticeMode(mode);
+    setActiveView('practice');
+  };
+
+  const handleStartPracticeMistakes = (mode: ExerciseMode) => {
+    if (!snapshot || !currentUser) return;
+    const mistakeIds = new Set(snapshot.mistakes.map((m) => m.vocabItemId));
+    const drillItems = snapshot.vocabItems.filter((v) => mistakeIds.has(v.id));
+    if (drillItems.length === 0) return;
+
+    const virtualPkg: VocabPackage = {
+      id: MISTAKES_PKG_ID,
+      classId: participatingClasses[0]?.id ?? '',
+      teacherId: currentUser.id,
+      title: t.dashboard.mistakesPkgTitle,
+      description: t.dashboard.mistakesPkgDesc,
+      sourceLang: 'en-US',
+      targetLang: packageLangMap[drillItems[0].packageId] ?? 'es-ES',
+      dueDate: null,
+      createdAt: new Date().toISOString(),
+    };
+    setMistakeDrillSnapshotItems(drillItems);
+    setActivePracticePkg(virtualPkg);
+    setActivePracticeMode(mode);
+    setActiveView('practice');
+  };
+
+  const handleStartQuickPractice = () => {
+    const firstPkg = participatingPackages[0] ?? snapshot?.packages[0];
+    if (firstPkg) {
+      handleStartPractice(firstPkg, 'mixed');
+    } else {
+      setActiveView('dashboard');
+    }
+  };
+
+  const getLeaderboard = useCallback(
+    (classId: string, timeframe: 'week' | 'all') => {
+      if (!snapshot) return [];
+      return dataService.buildLeaderboard(classId, timeframe, snapshot);
+    },
+    [snapshot]
+  );
+
+  const activePracticeItems = useMemo(() => {
+    if (!activePracticePkg || !snapshot) return [];
+    if (activePracticePkg.id === MISTAKES_PKG_ID) {
+      return mistakeDrillSnapshotItems ?? [];
+    }
+    return snapshot.vocabItems.filter(
+      (item) => item.packageId === activePracticePkg.id
+    );
+  }, [activePracticePkg, mistakeDrillSnapshotItems, snapshot]);
+
+  if (loadingSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] dark:bg-[#0B0F19]">
+        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          {t.common.loading}
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser || !snapshot) {
+    return (
+      <>
+        <AuthScreen
+          theme={preferences.theme}
+          language={preferences.language}
+          onToggleTheme={() =>
+            setPreferences((p) => ({
+              ...p,
+              theme: p.theme === 'dark' ? 'light' : 'dark',
+            }))
+          }
+          onChangeLanguage={handleChangeLanguage}
+          onSignIn={handleSignIn}
+          onSignUp={handleSignUp}
+          onRequestPasswordReset={(email) => dataService.requestPasswordReset(email)}
+          pendingJoinCode={pendingJoinCode}
+          isRemoteSupabase={dataService.isRemoteSupabase()}
+          t={t}
+        />
+        <PasswordRecoveryModal
+          open={recoveryOpen}
+          onCompleteRecovery={handleCompleteRecovery}
+          onDismiss={() => setRecoveryOpen(false)}
+          t={t}
+        />
+        <OfflineIndicator t={t} />
+      </>
+    );
+  }
+
+  const canStudio = canAccessTeacherStudio(currentUser.email, currentUser.role);
+  const safeView: AppView =
+    activeView === 'studio' && !canStudio
+      ? 'dashboard'
+      : activeView === 'practice' && (!activePracticePkg || activePracticeItems.length === 0)
+        ? 'dashboard'
+        : activeView;
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100">
+      {safeView !== 'practice' && (
+        <Header
+          user={currentUser}
+          activeView={safeView}
+          language={preferences.language}
+          onChangeLanguage={handleChangeLanguage}
+          onNavigate={setActiveView}
+          onStartQuickPractice={handleStartQuickPractice}
+          onOpenStealthModal={
+            ownerEligible ? () => setStealthModalOpen(true) : undefined
+          }
+          t={t}
+        />
+      )}
+
+      <main>
+        {safeView === 'dashboard' && (
+          <HomeDashboard
+            user={currentUser}
+            classes={participatingClasses}
+            packages={participatingPackages}
+            vocabItems={snapshot.vocabItems}
+            progress={snapshot.progress}
+            mistakes={snapshot.mistakes}
+            onStartPractice={handleStartPractice}
+            onStartPracticeMistakes={handleStartPracticeMistakes}
+            onJoinClass={async (code) => {
+              const next = await dataService.joinClassByCode(currentUser.id, code);
+              setSnapshot(next);
+            }}
+            t={t}
+          />
+        )}
+
+        {safeView === 'practice' && activePracticePkg && (
+          <PracticeArena
+            user={currentUser}
+            pkg={activePracticePkg}
+            items={activePracticeItems}
+            packageLangMap={packageLangMap}
+            isMistakeDrill={activePracticePkg.id === MISTAKES_PKG_ID}
+            initialMode={activePracticeMode}
+            soundEnabled={preferences.soundEnabled}
+            onToggleSound={() =>
+              setPreferences((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
+            }
+            diacriticsLenient={preferences.diacriticsLenient}
+            onToggleDiacritics={() =>
+              setPreferences((p) => ({
+                ...p,
+                diacriticsLenient: !p.diacriticsLenient,
+              }))
+            }
+            stealthBoosts={ownerEligible ? stealthBoosts : DEFAULT_BOOSTS}
+            onOpenStealthModal={
+              ownerEligible ? () => setStealthModalOpen(true) : undefined
+            }
+            onRecordCardOutcome={(item, wasCorrect, clearOnCorrect) => {
+              dataService
+                .syncMistakeOutcome(currentUser.id, item, wasCorrect, clearOnCorrect)
+                .then(setSnapshot)
+                .catch(() => {});
+            }}
+            onCompleteSession={async (payload) => {
+              const next = await dataService.recordPracticeCompletion(
+                currentUser.id,
+                payload.packageId,
+                payload.pointsEarned,
+                payload.accuracy,
+                payload.masteredCount,
+                payload.fallbackPackageId
+              );
+              setSnapshot(next);
+            }}
+            onExit={() => {
+              setActivePracticePkg(null);
+              setMistakeDrillSnapshotItems(null);
+              setActiveView('dashboard');
+            }}
+            t={t}
+          />
+        )}
+
+        {safeView === 'leaderboard' && (
+          <LeaderboardView
+            currentUser={currentUser}
+            classes={participatingClasses}
+            onlineUserIds={onlineUserIds}
+            getLeaderboard={getLeaderboard}
+            t={t}
+          />
+        )}
+
+        {safeView === 'studio' && canStudio && (
+          <TeacherStudio
+            currentUser={currentUser}
+            classes={snapshot.classes}
+            classMembers={snapshot.classMembers}
+            packages={snapshot.packages}
+            vocabItems={snapshot.vocabItems}
+            progress={snapshot.progress}
+            allProfiles={snapshot.allProfiles}
+            onlineUserIds={onlineUserIds}
+            onCreateClass={async (payload) => {
+              const next = await dataService.createClassroom(currentUser, payload);
+              setSnapshot(next);
+            }}
+            onCreatePackage={async (payload) => {
+              const next = await dataService.createPackageWithItems(
+                currentUser,
+                payload
+              );
+              setSnapshot(next);
+            }}
+            onUpdatePackage={async (payload) => {
+              const next = await dataService.updatePackageWithItems(
+                currentUser,
+                payload
+              );
+              setSnapshot(next);
+            }}
+            onDeleteClass={async (classId) => {
+              const next = await dataService.deleteClassroom(currentUser, classId);
+              setSnapshot(next);
+            }}
+            onDeletePackage={async (packageId) => {
+              const next = await dataService.deletePackage(currentUser, packageId);
+              setSnapshot(next);
+            }}
+            t={t}
+          />
+        )}
+
+        {safeView === 'settings' && (
+          <SettingsView
+            currentUser={currentUser}
+            preferences={preferences}
+            onUpdatePreferences={setPreferences}
+            onUpdateDisplayName={async (newName) => {
+              const next = await dataService.updateDisplayName(currentUser.id, newName);
+              setSnapshot(next);
+            }}
+            onUpdatePassword={async (newPassword) => {
+              await dataService.updatePassword(currentUser.id, newPassword);
+            }}
+            onUpdateEmail={async (newEmail) => {
+              const res = await dataService.updateEmail(currentUser.id, newEmail);
+              setSnapshot(res.snapshot);
+              return { confirmationRequired: res.confirmationRequired };
+            }}
+            onSignOut={handleSignOut}
+            allProfiles={snapshot.allProfiles}
+            allClasses={snapshot.classes}
+            onSetUserRole={async (userId, role) => {
+              const next = await dataService.setUserRole(currentUser, userId, role);
+              setSnapshot(next);
+            }}
+            onAdjustUserStats={async (payload) => {
+              const next = await dataService.adjustOwnerPoints(currentUser, {
+                targetUserId: payload.targetUserId,
+                pointDelta: payload.pointDelta,
+                newStreak: payload.newStreak,
+                classId: participatingClasses[0]?.id ?? snapshot.classes[0]?.id ?? null,
+              });
+              setSnapshot(next);
+            }}
+            onOwnerDeleteClass={async (classId) => {
+              const next = await dataService.deleteClassroom(currentUser, classId);
+              setSnapshot(next);
+            }}
+            t={t}
+          />
+        )}
+      </main>
+
+      {ownerEligible && (
+        <>
+          <StealthPointsModal
+            open={stealthModalOpen}
+            onClose={() => setStealthModalOpen(false)}
+            user={currentUser}
+            classes={participatingClasses}
+            boosts={stealthBoosts}
+            onUpdateBoosts={handleUpdateStealthBoosts}
+            onApplyPointAndStreakAdjustment={async (payload) => {
+              const next = await dataService.adjustOwnerPoints(currentUser, {
+                targetUserId: currentUser.id,
+                pointDelta: payload.pointDelta,
+                newStreak: payload.newStreak,
+                classId: payload.classId,
+              });
+              setSnapshot(next);
+            }}
+            t={t}
+          />
+          <Suspense fallback={null}>
+            <OwnerJoinAlertsToast
+              alerts={ownerAlerts}
+              onDismiss={(id) =>
+                setOwnerAlerts((prev) => prev.filter((item) => item.id !== id))
+              }
+              t={t}
+            />
+          </Suspense>
+        </>
+      )}
+
+      <PasswordRecoveryModal
+        open={recoveryOpen}
+        onCompleteRecovery={handleCompleteRecovery}
+        onDismiss={() => setRecoveryOpen(false)}
+        t={t}
+      />
+
+      <OfflineIndicator t={t} />
+    </div>
+  );
+}

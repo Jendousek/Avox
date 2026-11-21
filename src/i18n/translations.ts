@@ -1,0 +1,912 @@
+import type { AppLanguage } from '../types';
+
+export interface Translations {
+  common: {
+    appName: string;
+    loading: string;
+    pts: string;
+    daysShort: string;
+    save: string;
+    cancel: string;
+    close: string;
+    done: string;
+    on: string;
+    off: string;
+    you: string;
+    online: string;
+    offline: string;
+  };
+  nav: {
+    dashboard: string;
+    leaderboard: string;
+    studio: string;
+    settings: string;
+    startPractice: string;
+    switchToLight: string;
+    switchToDark: string;
+  };
+  auth: {
+    heroTitle: string;
+    heroSubtitle: string;
+    statModes: string;
+    statFreeze: string;
+    statPwa: string;
+    inviteDetected: string;
+    signIn: string;
+    createAccount: string;
+    displayName: string;
+    displayNamePlaceholder: string;
+    emailAddress: string;
+    emailPlaceholder: string;
+    password: string;
+    passwordPlaceholder: string;
+    authenticating: string;
+    invalidEmail: string;
+    passwordMin: string;
+    authFailed: string;
+    previewAccounts: string;
+    studentDemo: string;
+    teacherDemo: string;
+    forgotPassword: string;
+    resetTitle: string;
+    resetSubtitle: string;
+    sendResetLink: string;
+    sendingReset: string;
+    resetEmailSent: string;
+    backToSignIn: string;
+    recoveryTitle: string;
+    recoverySubtitle: string;
+    newPassword: string;
+    confirmPassword: string;
+    passwordMismatch: string;
+    saveNewPassword: string;
+    savingPassword: string;
+  };
+  dashboard: {
+    activeClasses: (count: number) => string;
+    vocabLessons: (count: number) => string;
+    continueWith: (title: string) => string;
+    joinToBegin: string;
+    defaultPkgDesc: string;
+    noClassDesc: string;
+    startPractice: string;
+    dailyStreak: string;
+    freezesCount: (count: number) => string;
+    consecutiveDays: (count: number) => string;
+    nextFreeze: string;
+    streakHint: string;
+    allClassrooms: string;
+    joinPlaceholder: string;
+    joinClass: string;
+    joining: string;
+    joinedSuccess: (code: string) => string;
+    enterCodeError: string;
+    assignedSets: string;
+    setsCount: (count: number) => string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    cardsCount: (count: number) => string;
+    duePrefix: (date: string) => string;
+    mastery: string;
+    bestPrefix: (acc: number) => string;
+    practiceSet: string;
+    practiceMistakes: string;
+    mistakesReadyCount: (count: number) => string;
+    mistakesEmpty: string;
+    mistakesPkgTitle: string;
+    mistakesPkgDesc: string;
+    viewWords: string;
+    hideWords: string;
+    modes: {
+      mixed: string;
+      flashcard: string;
+      multiple_choice: string;
+      smart_translate: string;
+      letter_builder: string;
+      speed_match: string;
+    };
+  };
+  practice: {
+    exit: string;
+    remaining: (count: number) => string;
+    reviewRetry: string;
+    speedMatchTitle: string;
+    speedMatchHint: string;
+    flashcardFlipHint: string;
+    translationLabel: string;
+    pronounce: string;
+    stillLearning: string;
+    knowIt: string;
+    selectTranslation: string;
+    typeTranslation: string;
+    accents: string;
+    lenient: string;
+    strict: string;
+    typePlaceholder: string;
+    checkAnswer: string;
+    exactMatch: string;
+    charComparison: string;
+    expected: string;
+    continueBtn: string;
+    tapTilesHint: string;
+    tapTilesPlaceholder: string;
+    backspace: string;
+    startsWith: string;
+    sessionComplete: string;
+    syncingProgress: string;
+    progressSaved: string;
+    lexiPoints: string;
+    accuracy: string;
+    peakCombo: string;
+    practiceAgain: string;
+    backToDashboard: string;
+    modeLabels: {
+      flashcard: string;
+      multiple_choice: string;
+      smart_translate: string;
+      letter_builder: string;
+      speed_match: string;
+    };
+  };
+  leaderboard: {
+    title: string;
+    subtitle: string;
+    thisWeek: string;
+    allTime: string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    colRank: string;
+    colLearner: string;
+    colStreak: string;
+    colPoints: string;
+  };
+  studio: {
+    title: string;
+    subtitle: string;
+    newClassroom: string;
+    classroomName: string;
+    classroomPlaceholder: string;
+    languagePair: string;
+    descriptionOpt: string;
+    descriptionPlaceholder: string;
+    createClassroom: string;
+    creating: string;
+    yourClassrooms: string;
+    noClassroomsYet: string;
+    membersCount: (count: number) => string;
+    invite: string;
+    copied: string;
+    bulkTitle: string;
+    bulkSubtitle: string;
+    targetClassroom: string;
+    noClassroomsAvailable: string;
+    lessonTitle: string;
+    lessonPlaceholder: string;
+    ttsLanguage: string;
+    dueDateOpt: string;
+    shortNote: string;
+    notePlaceholder: string;
+    vocabPairs: string;
+    parsedPairs: (count: number) => string;
+    publishLesson: string;
+    publishing: string;
+    publishedSuccess: (count: number) => string;
+    publishedLessons: string;
+    noLessonsYet: string;
+    itemsCount: (count: number) => string;
+    studentProgress: string;
+    shareInviteHint: string;
+    completedSessions: (count: number) => string;
+    streakLabel: string;
+    editLesson: string;
+    editingLessonPrefix: string;
+    saveLessonChanges: string;
+    cancelEdit: string;
+    updatedSuccess: (count: number) => string;
+    tabBulk: string;
+    tabTable: string;
+    tabPhoto: string;
+    addRow: string;
+    termHeader: string;
+    translationHeader: string;
+    exampleHeader: string;
+    photoUploadTitle: string;
+    photoUploadHint: string;
+    choosePhoto: string;
+    ocrLangLabel: string;
+    ocrProcessing: (pct: number) => string;
+    ocrNoPairsFound: string;
+    ocrParsedInfo: (count: number) => string;
+    ocrAddToLesson: string;
+    ocrRawTextToggle: string;
+  };
+  settings: {
+    title: string;
+    profileSectionTitle: string;
+    profileSectionDesc: string;
+    displayNameLabel: string;
+    updateNameBtn: string;
+    nameUpdated: string;
+    newPasswordLabel: string;
+    confirmPasswordLabel: string;
+    updatePasswordBtn: string;
+    passwordUpdated: string;
+    emailLabel: string;
+    updateEmailBtn: string;
+    emailUpdated: string;
+    emailConfirmSent: string;
+    ownerEmailWarning: string;
+    appearance: string;
+    appearanceDesc: string;
+    lightMode: string;
+    darkMode: string;
+    language: string;
+    languageDesc: string;
+    audioFeedback: string;
+    audioFeedbackDesc: string;
+    enabled: string;
+    muted: string;
+    smartAccents: string;
+    smartAccentsDesc: string;
+    installApp: string;
+    installAppDesc: string;
+    accountSession: string;
+    accountSessionDesc: string;
+    signOut: string;
+    controlCenterTitle: string;
+    controlCenterDesc: string;
+    registeredUsers: (count: number) => string;
+    teacherRole: string;
+    adjustStats: string;
+    pointDelta: string;
+    setStreak: string;
+    allClassrooms: (count: number) => string;
+    instructor: string;
+    codeLabel: string;
+  };
+  stealth: {
+    title: string;
+    currentTotal: string;
+    weekly: string;
+    pointDeltaLabel: string;
+    dailyStreakLabel: string;
+    syncToClass: string;
+    globalOnly: string;
+    applyUpdate: string;
+    applying: string;
+    balanceUpdated: string;
+    modifiersTitle: string;
+    autoHint: string;
+    autoHintDesc: string;
+    streakShield: string;
+    streakShieldDesc: string;
+    pointMultiplier: string;
+    pointMultiplierDesc: string;
+    liveAlerts: string;
+    liveAlertsDesc: string;
+    isNowOnline: string;
+  };
+  pwa: {
+    installApp: string;
+    installIOS: string;
+    addToHome: string;
+    guideTitle: string;
+    guideIntro: string;
+    guideStep1: string;
+    guideStep2: string;
+    offlineMsg: string;
+  };
+}
+
+const cs: Translations = {
+  common: {
+    appName: 'LexiFlow',
+    loading: 'Načítání LexiFlow...',
+    pts: 'b.',
+    daysShort: 'd',
+    save: 'Uložit',
+    cancel: 'Zrušit',
+    close: 'Zavřít',
+    done: 'Hotovo',
+    on: 'ZAP',
+    off: 'VYP',
+    you: 'Vy',
+    online: 'Online',
+    offline: 'Offline',
+  },
+  nav: {
+    dashboard: 'Přehled',
+    leaderboard: 'Žebříček',
+    studio: 'Studio',
+    settings: 'Nastavení',
+    startPractice: 'Procvičovat',
+    switchToLight: 'Přepnout na světlý režim',
+    switchToDark: 'Přepnout na tmavý režim',
+  },
+  auth: {
+    heroTitle: 'Cílené zvládnutí slovní zásoby pro třídy i samouky.',
+    heroSubtitle:
+      'Procvičujte s adaptivním opakováním v pěti interaktivních režimech, budujte denní série a soutěžte v živých žebříčcích třídy.',
+    statModes: 'Režimů cvičení',
+    statFreeze: 'Cyklus zmrazení',
+    statPwa: 'iOS a Android PWA',
+    inviteDetected: 'Zjištěna pozvánka — přihlaste se nebo si vytvořte účet pro vstup do třídy',
+    signIn: 'Přihlásit se',
+    createAccount: 'Vytvořit účet',
+    displayName: 'Zobrazované jméno',
+    displayNamePlaceholder: 'Jan Novák',
+    emailAddress: 'E-mailová adresa',
+    emailPlaceholder: 'vas@email.cz',
+    password: 'Heslo',
+    passwordPlaceholder: 'Minimálně 6 znaků',
+    authenticating: 'Ověřování...',
+    invalidEmail: 'Zadejte platnou e-mailovou adresu.',
+    passwordMin: 'Heslo musí mít alespoň 6 znaků.',
+    authFailed: 'Přihlášení se nezdařilo.',
+    previewAccounts: 'Ukázkové účty pro náhled:',
+    studentDemo: 'Ukázkový student',
+    teacherDemo: 'Ukázkový učitel',
+    forgotPassword: 'Zapomenuté heslo?',
+    resetTitle: 'Obnovení hesla',
+    resetSubtitle: 'Zadejte e-mail účtu a pošleme vám odkaz pro nastavení nového hesla.',
+    sendResetLink: 'Odeslat odkaz pro obnovení',
+    sendingReset: 'Odesílání...',
+    resetEmailSent: 'Pokud účet existuje, odkaz pro obnovení hesla byl odeslán na váš e-mail.',
+    backToSignIn: 'Zpět na přihlášení',
+    recoveryTitle: 'Nastavit nové heslo',
+    recoverySubtitle: 'Zadejte nové heslo pro svůj účet LexiFlow (minimálně 6 znaků).',
+    newPassword: 'Nové heslo',
+    confirmPassword: 'Potvrdit nové heslo',
+    passwordMismatch: 'Hesla se neshodují.',
+    saveNewPassword: 'Uložit nové heslo',
+    savingPassword: 'Ukládání...',
+  },
+  dashboard: {
+    activeClasses: (count) =>
+      count === 1 ? '1 aktivní třída' : count < 5 ? `${count} aktivní třídy` : `${count} aktivních tříd`,
+    vocabLessons: (count) =>
+      count === 1 ? '1 sada slovíček' : count < 5 ? `${count} sady slovíček` : `${count} sad slovíček`,
+    continueWith: (title) => `Pokračovat v sadě ${title}`,
+    joinToBegin: 'Připojte se ke třídě a začněte procvičovat',
+    defaultPkgDesc: 'Adaptivní procvičování, které automaticky vrací chybně zodpovězená slovíčka.',
+    noClassDesc: 'Zadejte 6místný kód od učitele pro odemčení zadaných sad slovní zásoby.',
+    startPractice: 'Spustit cvičení',
+    dailyStreak: 'Denní série',
+    freezesCount: (count) =>
+      count === 1 ? '1 zmrazení' : `${count} zmrazení`,
+    consecutiveDays: (count) => (count === 1 ? 'den v řadě' : count < 5 ? 'dny v řadě' : 'dní v řadě'),
+    nextFreeze: 'Další zmrazení série',
+    streakHint: 'Dokončete 1 lekci denně. Každých 7 dní získáte zmrazení série.',
+    allClassrooms: 'Všechny třídy',
+    joinPlaceholder: 'Kód (např. FRA219)',
+    joinClass: 'Připojit se',
+    joining: 'Připojování...',
+    joinedSuccess: (code) => `Připojeno ke třídě ${code}.`,
+    enterCodeError: 'Zadejte 6místný kód třídy.',
+    assignedSets: 'Zadané sady slovní zásoby',
+    setsCount: (count) => (count === 1 ? '1 sada' : count < 5 ? `${count} sady` : `${count} sad`),
+    emptyTitle: 'V tomto zobrazení nejsou žádné sady',
+    emptySubtitle: 'Připojte se ke třídě pomocí 6místného kódu nebo požádejte učitele o lekci.',
+    cardsCount: (count) => `${count} kartiček`,
+    duePrefix: (date) => `Termín ${date}`,
+    mastery: 'Zvládnuto',
+    bestPrefix: (acc) => `Nejlepší ${acc}%`,
+    practiceSet: 'Procvičit sadu',
+    practiceMistakes: 'Procvičit chyby',
+    mistakesReadyCount: (count) =>
+      count === 1 ? '1 slovíčko k opakování' : count < 5 ? `${count} slovíčka k opakování` : `${count} slovíček k opakování`,
+    mistakesEmpty: 'Zatím nemáte žádná chybná slovíčka',
+    mistakesPkgTitle: 'Chybná slovíčka',
+    mistakesPkgDesc: 'Cílené opakování slovíček, ve kterých jste v předchozích lekcích udělali chybu.',
+    viewWords: 'Slovíčka',
+    hideWords: 'Skrýt',
+    modes: {
+      mixed: 'Adaptivní mix',
+      flashcard: '3D kartičky',
+      multiple_choice: 'Rychlý výběr',
+      smart_translate: 'Chytrý překlad',
+      letter_builder: 'Skládání slov',
+      speed_match: 'Rychlé párování',
+    },
+  },
+  practice: {
+    exit: 'Ukončit',
+    remaining: (count) => `Zbývá ${count}`,
+    reviewRetry: 'opakování',
+    speedMatchTitle: 'Rychlé párování',
+    speedMatchHint: 'Klepněte na odpovídající dvojice a vyčistěte mřížku.',
+    flashcardFlipHint: 'Pojem · klepněte nebo stiskněte Mezerník pro otočení',
+    translationLabel: 'Překlad',
+    pronounce: 'Vyslovit',
+    stillLearning: 'Stále se učím',
+    knowIt: 'Už umím',
+    selectTranslation: 'Vyberte správný překlad',
+    typeTranslation: 'Napište překlad',
+    accents: 'Diakritika',
+    lenient: 'Volná',
+    strict: 'Přísná',
+    typePlaceholder: 'Napište překlad...',
+    checkAnswer: 'Zkontrolovat',
+    exactMatch: 'Přesná shoda',
+    charComparison: 'Porovnání znaků',
+    expected: 'Správně',
+    continueBtn: 'Pokračovat',
+    tapTilesHint: 'Sestavte překlad klepáním na písmena v pořadí',
+    tapTilesPlaceholder: 'Klepněte na písmena níže…',
+    backspace: 'Smazat',
+    startsWith: 'Začíná na',
+    sessionComplete: 'Lekce dokončena',
+    syncingProgress: 'Ukládání pokroku...',
+    progressSaved: 'Pokrok uložen',
+    lexiPoints: 'LexiBody',
+    accuracy: 'Přesnost',
+    peakCombo: 'Nejvyšší série',
+    practiceAgain: 'Procvičit znovu',
+    backToDashboard: 'Zpět na přehled',
+    modeLabels: {
+      flashcard: '3D kartička',
+      multiple_choice: 'výběr z možností',
+      smart_translate: 'chytrý překlad',
+      letter_builder: 'skládání slov',
+      speed_match: 'rychlé párování',
+    },
+  },
+  leaderboard: {
+    title: 'Žebříček třídy',
+    subtitle: 'Živé pořadí synchronizované napříč vaší aktivní třídou.',
+    thisWeek: 'Tento týden',
+    allTime: 'Celkově',
+    emptyTitle: 'Zatím žádné výsledky',
+    emptySubtitle: 'Připojte se ke třídě nebo dokončete lekci pro zápis do žebříčku.',
+    colRank: 'Pořadí',
+    colLearner: 'Student',
+    colStreak: 'Série',
+    colPoints: 'Body',
+  },
+  studio: {
+    title: 'Učitelské studio',
+    subtitle: 'Spravujte své třídy, sdílejte zvací odkazy a hromadně importujte slovíčka.',
+    newClassroom: 'Nová třída',
+    classroomName: 'Název třídy',
+    classroomPlaceholder: 'např. Němčina pro pokročilé B2',
+    languagePair: 'Jazykový pár',
+    descriptionOpt: 'Popis (volitelné)',
+    descriptionPlaceholder: 'Týdenní procvičování slovní zásoby',
+    createClassroom: 'Vytvořit třídu',
+    creating: 'Vytváření...',
+    yourClassrooms: 'Vaše třídy',
+    noClassroomsYet: 'Zatím jste nevytvořili žádnou třídu.',
+    membersCount: (count) => (count === 1 ? '1 člen' : count < 5 ? `${count} členové` : `${count} členů`),
+    invite: 'Pozvat',
+    copied: 'Zkopírováno',
+    bulkTitle: 'Vytvořit lekci slovíček (Hromadný import)',
+    bulkSubtitle:
+      'Vložte dvojice slov oddělené tabulátorem, pomlčkou ( - ), středníkem nebo čárkou. Třetí sloupec přidá příkladovou větu.',
+    targetClassroom: 'Cílová třída',
+    noClassroomsAvailable: 'Žádná dostupná třída',
+    lessonTitle: 'Název lekce',
+    lessonPlaceholder: 'např. Cestování a doprava',
+    ttsLanguage: 'Jazyk výslovnosti (TTS)',
+    dueDateOpt: 'Termín (volitelné)',
+    shortNote: 'Krátká poznámka',
+    notePlaceholder: 'Pokyny pro studenty',
+    vocabPairs: 'Dvojice slovíček',
+    parsedPairs: (count) => `${count} rozpoznaných dvojic`,
+    publishLesson: 'Publikovat lekci',
+    publishing: 'Publikování...',
+    publishedSuccess: (count) => `Lekce s ${count} kartičkami byla publikována.`,
+    publishedLessons: 'Publikované lekce',
+    noLessonsYet: 'Zatím nejsou publikovány žádné lekce.',
+    itemsCount: (count) => `${count} položek`,
+    studentProgress: 'Pokrok studentů',
+    shareInviteHint: 'Sdílejte zvací odkaz třídy, aby se studenti mohli připojit.',
+    completedSessions: (count) =>
+      count === 1 ? '1 dokončená lekce' : count < 5 ? `${count} dokončené lekce` : `${count} dokončených lekcí`,
+    streakLabel: 'série',
+    editLesson: 'Upravit lekci',
+    editingLessonPrefix: 'Úprava lekce:',
+    saveLessonChanges: 'Uložit změny lekce',
+    cancelEdit: 'Zrušit úpravy',
+    updatedSuccess: (count) => `Lekce aktualizována (${count} kartiček).`,
+    tabBulk: 'Hromadný text',
+    tabTable: 'Tabulka slovíček',
+    tabPhoto: 'Import z fotky',
+    addRow: 'Přidat řádek',
+    termHeader: 'Pojem',
+    translationHeader: 'Překlad',
+    exampleHeader: 'Příkladová věta',
+    photoUploadTitle: 'Nahrát nebo vyfotit stránku se slovíčky',
+    photoUploadHint: 'Rozpoznání probíhá lokálně v prohlížeči bez externích API klíčů.',
+    choosePhoto: 'Vybrat nebo vyfotit obrázek',
+    ocrLangLabel: 'Jazyk rozpoznávání (OCR)',
+    ocrProcessing: (pct) => `Rozpoznávám text z fotky (${pct}%)...`,
+    ocrNoPairsFound: 'Z obrázku se nepodařilo automaticky oddělit dvojice (zkuste upravit surový text nebo doplnit řádky ručně).',
+    ocrParsedInfo: (count) => `Rozpoznáno ${count} dvojic k úpravě před vložením`,
+    ocrAddToLesson: 'Přidat do lekce',
+    ocrRawTextToggle: 'Zobrazit rozpoznaný text',
+  },
+  settings: {
+    title: 'Nastavení',
+    profileSectionTitle: 'Profil a zabezpečení účtu',
+    profileSectionDesc: 'Upravte své zobrazované jméno, heslo nebo e-mailovou adresu.',
+    displayNameLabel: 'Zobrazované jméno',
+    updateNameBtn: 'Uložit jméno',
+    nameUpdated: 'Zobrazované jméno bylo aktualizováno.',
+    newPasswordLabel: 'Nové heslo (min. 6 znaků)',
+    confirmPasswordLabel: 'Potvrdit nové heslo',
+    updatePasswordBtn: 'Změnit heslo',
+    passwordUpdated: 'Heslo bylo úspěšně změněno.',
+    emailLabel: 'E-mailová adresa',
+    updateEmailBtn: 'Změnit e-mail',
+    emailUpdated: 'E-mailová adresa byla aktualizována.',
+    emailConfirmSent: 'Na novou e-mailovou adresu byl odeslán potvrzovací odkaz.',
+    ownerEmailWarning: 'Upozornění pro vlastníka: Pokud změníte e-mail mimo 3 povolené adresy vlastníků, tento účet ztratí oprávnění vlastníka.',
+    appearance: 'Vzhled',
+    appearanceDesc: 'Přepínejte mezi světlým plátnem a tmavým režimem.',
+    lightMode: 'Světlý režim',
+    darkMode: 'Tmavý režim',
+    language: 'Jazyk rozhraní',
+    languageDesc: 'Zvolte češtinu nebo angličtinu pro celé rozhraní.',
+    audioFeedback: 'Zvuková odezva',
+    audioFeedbackDesc: 'Jemné zvukové signály během procvičování.',
+    enabled: 'Zapnuto',
+    muted: 'Ztlumeno',
+    smartAccents: 'Diakritika v překladech',
+    smartAccentsDesc: 'Povolit psaní bez diakritiky (např. cafe místo café).',
+    installApp: 'Nainstalovat aplikaci LexiFlow',
+    installAppDesc: 'Přidejte LexiFlow na plochu iOS, Androidu nebo počítače pro offline režim.',
+    accountSession: 'Relace účtu',
+    accountSessionDesc: 'Odhlásit se z účtu na tomto zařízení.',
+    signOut: 'Odhlásit se',
+    controlCenterTitle: 'Centrum správy vlastníka',
+    controlCenterDesc: 'Globální správa rolí, úprava bodů a přehled všech tříd.',
+    registeredUsers: (count) => `Registrovaní uživatelé (${count})`,
+    teacherRole: 'Role učitele',
+    adjustStats: 'Upravit body',
+    pointDelta: 'Změna bodů',
+    setStreak: 'Nastavit sérii',
+    allClassrooms: (count) => `Všechny třídy (${count})`,
+    instructor: 'Vyučující',
+    codeLabel: 'Kód',
+  },
+  stealth: {
+    title: 'Rozpis bodů',
+    currentTotal: 'Celkem',
+    weekly: 'Tento týden',
+    pointDeltaLabel: 'Úprava bodů (+/-)',
+    dailyStreakLabel: 'Denní série',
+    syncToClass: 'Synchronizovat se třídou',
+    globalOnly: 'Pouze globální profil',
+    applyUpdate: 'Použít úpravu',
+    applying: 'Ukládání...',
+    balanceUpdated: 'Stav bodů aktualizován.',
+    modifiersTitle: 'Aktivní modifikátory lekce',
+    autoHint: 'Automatická nápověda',
+    autoHintDesc: 'Jemně zvýrazní správnou odpověď nebo začátek slova',
+    streakShield: 'Štít série',
+    streakShieldDesc: 'Chyby během lekce nepřeruší aktuální kombo',
+    pointMultiplier: 'Násobič bodů',
+    pointMultiplierDesc: 'Vypněte (1x) pro běžné studium nebo zvyšte zisk',
+    liveAlerts: 'Živá upozornění na připojení',
+    liveAlertsDesc: 'Zobrazí upozornění, když se jiný uživatel připojí do aplikace',
+    isNowOnline: 'je nyní online',
+  },
+  pwa: {
+    installApp: 'Nainstalovat',
+    installIOS: 'Instalovat na iOS',
+    addToHome: 'Přidat na plochu',
+    guideTitle: 'Instalace aplikace LexiFlow',
+    guideIntro: 'Spouštějte LexiFlow na celou obrazovku z domovské obrazovky s offline podporou:',
+    guideStep1: 'Na iOS Safari klepněte na tlačítko Sdílet a vyberte Přidat na plochu.',
+    guideStep2: 'Na Androidu nebo počítači otevřete menu prohlížeče a zvolte Nainstalovat LexiFlow.',
+    offlineMsg: 'Offline režim — používají se uložená data lekcí',
+  },
+};
+
+const en: Translations = {
+  common: {
+    appName: 'LexiFlow',
+    loading: 'Loading LexiFlow...',
+    pts: 'pts',
+    daysShort: 'd',
+    save: 'Save',
+    cancel: 'Cancel',
+    close: 'Close',
+    done: 'Done',
+    on: 'ON',
+    off: 'OFF',
+    you: 'You',
+    online: 'Online',
+    offline: 'Offline',
+  },
+  nav: {
+    dashboard: 'Dashboard',
+    leaderboard: 'Leaderboard',
+    studio: 'Studio',
+    settings: 'Settings',
+    startPractice: 'Start Practice',
+    switchToLight: 'Switch to light theme',
+    switchToDark: 'Switch to dark theme',
+  },
+  auth: {
+    heroTitle: 'Focused vocabulary mastery for classrooms and solo learners.',
+    heroSubtitle:
+      'Practice with adaptive spaced repetition across five interactive modes, build daily streaks, and compete on live classroom leaderboards.',
+    statModes: 'Exercise modes',
+    statFreeze: 'Streak freeze cycle',
+    statPwa: 'iOS & Android ready',
+    inviteDetected: 'Invite detected — sign in or create an account to join classroom',
+    signIn: 'Sign In',
+    createAccount: 'Create Account',
+    displayName: 'Display Name',
+    displayNamePlaceholder: 'Alex Chen',
+    emailAddress: 'Email Address',
+    emailPlaceholder: 'you@example.com',
+    password: 'Password',
+    passwordPlaceholder: 'At least 6 characters',
+    authenticating: 'Authenticating...',
+    invalidEmail: 'Enter a valid email address.',
+    passwordMin: 'Password must be at least 6 characters.',
+    authFailed: 'Authentication failed.',
+    previewAccounts: 'Local preview accounts (password pre-seeded):',
+    studentDemo: 'Student Demo',
+    teacherDemo: 'Teacher Demo',
+    forgotPassword: 'Forgot password?',
+    resetTitle: 'Reset Password',
+    resetSubtitle: 'Enter your account email and we will send you a password recovery link.',
+    sendResetLink: 'Send Reset Link',
+    sendingReset: 'Sending...',
+    resetEmailSent: 'If an account exists for that email, a password reset link has been sent.',
+    backToSignIn: 'Back to Sign In',
+    recoveryTitle: 'Set New Password',
+    recoverySubtitle: 'Enter and confirm a new password for your LexiFlow account (minimum 6 characters).',
+    newPassword: 'New Password',
+    confirmPassword: 'Confirm Password',
+    passwordMismatch: 'Passwords do not match.',
+    saveNewPassword: 'Save New Password',
+    savingPassword: 'Saving...',
+  },
+  dashboard: {
+    activeClasses: (count) =>
+      count === 1 ? '1 active class' : `${count} active classes`,
+    vocabLessons: (count) =>
+      count === 1 ? '1 vocabulary lesson' : `${count} vocabulary lessons`,
+    continueWith: (title) => `Continue with ${title}`,
+    joinToBegin: 'Join a classroom to begin practicing',
+    defaultPkgDesc: 'Adaptive spaced-repetition session that queues missed words back until mastered.',
+    noClassDesc: 'Enter a 6-character invite code from your instructor to unlock assigned vocabulary sets.',
+    startPractice: 'Start Practice',
+    dailyStreak: 'Daily Streak',
+    freezesCount: (count) => (count === 1 ? '1 freeze' : `${count} freezes`),
+    consecutiveDays: (count) => (count === 1 ? 'consecutive day' : 'consecutive days'),
+    nextFreeze: 'Next Streak Freeze',
+    streakHint: 'Complete 1 session daily. Every 7-day milestone awards a Streak Freeze.',
+    allClassrooms: 'All Classrooms',
+    joinPlaceholder: 'Code (e.g. FRA219)',
+    joinClass: 'Join Class',
+    joining: 'Joining...',
+    joinedSuccess: (code) => `Joined classroom ${code}.`,
+    enterCodeError: 'Enter a 6-character classroom code.',
+    assignedSets: 'Assigned Vocabulary Sets',
+    setsCount: (count) => (count === 1 ? '1 set' : `${count} sets`),
+    emptyTitle: 'No vocabulary sets in this view',
+    emptySubtitle: 'Join a classroom with a 6-character code or ask your teacher to publish a lesson.',
+    cardsCount: (count) => `${count} cards`,
+    duePrefix: (date) => `Due ${date}`,
+    mastery: 'Mastery',
+    bestPrefix: (acc) => `Best ${acc}%`,
+    practiceSet: 'Practice Set',
+    practiceMistakes: 'Practice Mistakes',
+    mistakesReadyCount: (count) =>
+      count === 1 ? '1 word to review' : `${count} words to review`,
+    mistakesEmpty: 'No missed words to review right now',
+    mistakesPkgTitle: 'Missed Words Review',
+    mistakesPkgDesc: 'Focused drill targeting vocabulary items you previously missed across your lessons.',
+    viewWords: 'Word List',
+    hideWords: 'Hide',
+    modes: {
+      mixed: 'Adaptive Mix',
+      flashcard: '3D Flashcards',
+      multiple_choice: 'Blitz Choice',
+      smart_translate: 'Smart Translate',
+      letter_builder: 'Letter Builder',
+      speed_match: 'Speed Match',
+    },
+  },
+  practice: {
+    exit: 'Exit',
+    remaining: (count) => `${count} remaining`,
+    reviewRetry: 'review retry',
+    speedMatchTitle: 'Speed Match',
+    speedMatchHint: 'Tap matching pairs to clear the grid.',
+    flashcardFlipHint: 'Term · tap or press Space to flip',
+    translationLabel: 'Translation',
+    pronounce: 'Pronounce',
+    stillLearning: 'Still learning',
+    knowIt: 'Know it',
+    selectTranslation: 'Select the matching translation',
+    typeTranslation: 'Type the translation',
+    accents: 'Accents',
+    lenient: 'Lenient',
+    strict: 'Strict',
+    typePlaceholder: 'Type translation...',
+    checkAnswer: 'Check Answer',
+    exactMatch: 'Exact match',
+    charComparison: 'Character comparison',
+    expected: 'Expected',
+    continueBtn: 'Continue',
+    tapTilesHint: 'Tap tiles in order to build the translation',
+    tapTilesPlaceholder: 'Tap letter tiles below…',
+    backspace: 'Backspace',
+    startsWith: 'Starts with',
+    sessionComplete: 'Session Complete',
+    syncingProgress: 'Syncing progress...',
+    progressSaved: 'Progress saved',
+    lexiPoints: 'LexiPoints',
+    accuracy: 'Accuracy',
+    peakCombo: 'Peak Combo',
+    practiceAgain: 'Practice Again',
+    backToDashboard: 'Back to Dashboard',
+    modeLabels: {
+      flashcard: 'flashcard',
+      multiple_choice: 'multiple choice',
+      smart_translate: 'smart translate',
+      letter_builder: 'letter builder',
+      speed_match: 'speed match',
+    },
+  },
+  leaderboard: {
+    title: 'Classroom Leaderboard',
+    subtitle: 'Live rankings synchronized across your active classroom.',
+    thisWeek: 'This Week',
+    allTime: 'All Time',
+    emptyTitle: 'No rankings yet',
+    emptySubtitle: 'Join a classroom or complete a practice session to appear on the leaderboard.',
+    colRank: 'Rank',
+    colLearner: 'Learner',
+    colStreak: 'Streak',
+    colPoints: 'Points',
+  },
+  studio: {
+    title: 'Teacher Studio',
+    subtitle: 'Manage your classrooms, copy invite links, and bulk-import vocabulary sets.',
+    newClassroom: 'New Classroom',
+    classroomName: 'Classroom Name',
+    classroomPlaceholder: 'e.g. German Business B2',
+    languagePair: 'Language Pair',
+    descriptionOpt: 'Description (optional)',
+    descriptionPlaceholder: 'Weekly vocabulary drills',
+    createClassroom: 'Create Classroom',
+    creating: 'Creating...',
+    yourClassrooms: 'Your Classrooms',
+    noClassroomsYet: 'You have not created any classrooms yet.',
+    membersCount: (count) => (count === 1 ? '1 member' : `${count} members`),
+    invite: 'Invite',
+    copied: 'Copied',
+    bulkTitle: 'Create Vocabulary Lesson (Bulk Import)',
+    bulkSubtitle:
+      'Paste word pairs separated by tabs, dashes ( - ), semicolons, or commas. Optional third column adds an example sentence.',
+    targetClassroom: 'Target Classroom',
+    noClassroomsAvailable: 'No classrooms available',
+    lessonTitle: 'Lesson Title',
+    lessonPlaceholder: 'e.g. Week 4 Travel Phrases',
+    ttsLanguage: 'TTS Language',
+    dueDateOpt: 'Due Date (optional)',
+    shortNote: 'Short Note',
+    notePlaceholder: 'Optional instructions',
+    vocabPairs: 'Vocabulary Pairs',
+    parsedPairs: (count) => `${count} parsed ${count === 1 ? 'pair' : 'pairs'}`,
+    publishLesson: 'Publish Vocabulary Lesson',
+    publishing: 'Publishing...',
+    publishedSuccess: (count) => `Published lesson with ${count} cards.`,
+    publishedLessons: 'Published Lessons',
+    noLessonsYet: 'No lessons published yet.',
+    itemsCount: (count) => `${count} items`,
+    studentProgress: 'Student Progress',
+    shareInviteHint: 'Share the classroom invite link so students can enroll.',
+    completedSessions: (count) =>
+      count === 1 ? '1 completed session' : `${count} completed sessions`,
+    streakLabel: 'streak',
+    editLesson: 'Edit Lesson',
+    editingLessonPrefix: 'Editing lesson:',
+    saveLessonChanges: 'Save Lesson Changes',
+    cancelEdit: 'Cancel Edit',
+    updatedSuccess: (count) => `Updated lesson (${count} cards).`,
+    tabBulk: 'Bulk Paste',
+    tabTable: 'Manual Table',
+    tabPhoto: 'Photo Scan',
+    addRow: 'Add Row',
+    termHeader: 'Term',
+    translationHeader: 'Translation',
+    exampleHeader: 'Example Sentence',
+    photoUploadTitle: 'Upload or photograph a printed word list',
+    photoUploadHint: 'Runs 100% locally in your browser with zero external API keys.',
+    choosePhoto: 'Choose or Take Photo',
+    ocrLangLabel: 'OCR Recognition Language',
+    ocrProcessing: (pct) => `Reading text from photo (${pct}%)...`,
+    ocrNoPairsFound: 'No clear pairs detected automatically — adjust the extracted text or add rows below.',
+    ocrParsedInfo: (count) => `Parsed ${count} editable pairs`,
+    ocrAddToLesson: 'Add to Lesson',
+    ocrRawTextToggle: 'Show raw OCR text',
+  },
+  settings: {
+    title: 'Settings',
+    profileSectionTitle: 'Account Profile & Security',
+    profileSectionDesc: 'Update your display name, password, or email address anytime.',
+    displayNameLabel: 'Display Name',
+    updateNameBtn: 'Update Name',
+    nameUpdated: 'Display name updated.',
+    newPasswordLabel: 'New Password (min 6 chars)',
+    confirmPasswordLabel: 'Confirm New Password',
+    updatePasswordBtn: 'Update Password',
+    passwordUpdated: 'Password updated successfully.',
+    emailLabel: 'Email Address',
+    updateEmailBtn: 'Update Email',
+    emailUpdated: 'Email address updated.',
+    emailConfirmSent: 'Confirmation link sent to your new email address.',
+    ownerEmailWarning: 'Owner protection notice: Changing your email away from the 3 whitelisted Owner addresses will revoke Owner privileges on this account.',
+    appearance: 'Appearance',
+    appearanceDesc: 'Switch between light canvas and obsidian dark mode.',
+    lightMode: 'Light Mode',
+    darkMode: 'Dark Mode',
+    language: 'Language',
+    languageDesc: 'Choose Czech or English across the entire interface.',
+    audioFeedback: 'Audio Feedback',
+    audioFeedbackDesc: 'Play subtle confirmation chimes during practice sessions.',
+    enabled: 'Enabled',
+    muted: 'Muted',
+    smartAccents: 'Smart Translate Accents',
+    smartAccentsDesc: 'Allow missing diacritics (e.g. cafe for café) when typing answers.',
+    installApp: 'Install LexiFlow App',
+    installAppDesc: 'Add LexiFlow to your iOS, Android, or desktop home screen for standalone offline access.',
+    accountSession: 'Account Session',
+    accountSessionDesc: 'Sign out of your account on this device.',
+    signOut: 'Sign Out',
+    controlCenterTitle: 'Owner Control Center',
+    controlCenterDesc: 'Global user role manager, score adjustments, and classroom inspector.',
+    registeredUsers: (count) => `Registered Users (${count})`,
+    teacherRole: 'Teacher Role',
+    adjustStats: 'Adjust Stats',
+    pointDelta: 'Point Delta',
+    setStreak: 'Set Streak',
+    allClassrooms: (count) => `All Classrooms (${count})`,
+    instructor: 'Instructor',
+    codeLabel: 'Code',
+  },
+  stealth: {
+    title: 'Points Breakdown',
+    currentTotal: 'Current total',
+    weekly: 'Weekly',
+    pointDeltaLabel: 'Point Adjustment (+/-)',
+    dailyStreakLabel: 'Daily Streak',
+    syncToClass: 'Sync to Class Leaderboard',
+    globalOnly: 'Global Profile Only',
+    applyUpdate: 'Apply Balance Update',
+    applying: 'Applying...',
+    balanceUpdated: 'Balance updated.',
+    modifiersTitle: 'Active Session Modifiers',
+    autoHint: 'Auto-Hint / Instant Reveal',
+    autoHintDesc: 'Subtly highlights the right answer or opening letters',
+    streakShield: 'Streak Shield',
+    streakShieldDesc: 'Prevents mistakes from breaking your active combo',
+    pointMultiplier: 'Point Multiplier',
+    pointMultiplierDesc: 'Keep OFF (1x) for normal study or multiply earned points',
+    liveAlerts: 'Live Online Alerts',
+    liveAlertsDesc: 'Show an alert whenever another user comes online in the app',
+    isNowOnline: 'is now online',
+  },
+  pwa: {
+    installApp: 'Install App',
+    installIOS: 'Install on iOS',
+    addToHome: 'Add to Home Screen',
+    guideTitle: 'Install LexiFlow App',
+    guideIntro: 'Run LexiFlow full-screen from your home screen with offline practice support:',
+    guideStep1: 'On iOS Safari, tap Share, then choose Add to Home Screen.',
+    guideStep2: 'On Android Chrome or Desktop Edge/Chrome, open the browser menu and select Install LexiFlow.',
+    offlineMsg: 'Offline mode — cached lessons remain available',
+  },
+};
+
+export function getTranslations(lang: AppLanguage): Translations {
+  return lang === 'en' ? en : cs;
+}
