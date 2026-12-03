@@ -26,8 +26,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         onClick={install}
         className={
           variant === 'card'
-            ? 'btn-pill-forest inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 px-5 whitespace-nowrap text-xs font-semibold'
-            : 'btn-pill-outline inline-flex h-9 shrink-0 items-center gap-1.5 px-4 whitespace-nowrap text-xs font-semibold'
+            ? 'btn-pill-forest inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 px-5 whitespace-nowrap text-xs font-semibold'
+            : 'btn-pill-outline inline-flex min-h-[44px] shrink-0 items-center gap-1.5 px-4 whitespace-nowrap text-xs font-semibold'
         }
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -44,8 +44,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={() => setShowIOSGuide(true)}
           className={
             variant === 'card'
-              ? 'btn-pill-outline inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 px-5 whitespace-nowrap text-xs font-semibold'
-              : 'btn-pill-outline inline-flex h-9 shrink-0 items-center gap-1.5 px-4 whitespace-nowrap text-xs font-semibold'
+              ? 'btn-pill-outline inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 px-5 whitespace-nowrap text-xs font-semibold'
+              : 'btn-pill-outline inline-flex min-h-[44px] shrink-0 items-center gap-1.5 px-4 whitespace-nowrap text-xs font-semibold'
           }
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -54,12 +54,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
         {showIOSGuide && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
             role="dialog"
             aria-modal="true"
             aria-labelledby="pwa-guide-title"
           >
-            <div className="w-full max-w-sm rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl">
+            <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-6">
               <div className="flex items-start justify-between gap-4 border-b border-[#e2e6e3] pb-4">
                 <h3
                   id="pwa-guide-title"
@@ -71,7 +71,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label={t.common.close}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -92,7 +92,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="btn-pill-forest mt-6 h-11 w-full text-xs font-semibold uppercase tracking-[0.1em]"
+                className="btn-pill-forest mt-6 min-h-[44px] w-full text-xs font-semibold uppercase tracking-[0.1em]"
               >
                 {t.common.done}
               </button>

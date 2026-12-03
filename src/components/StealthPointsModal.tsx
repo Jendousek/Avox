@@ -79,14 +79,14 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="points-breakdown-title"
     >
-      <div className="w-full max-w-md rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
         <div className="flex items-start justify-between gap-4 border-b border-[#e2e6e3] pb-4">
-          <div>
+          <div className="min-w-0">
             <h2
               id="points-breakdown-title"
               className="text-xl font-bold text-[#111815]"
@@ -109,14 +109,14 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleApply} className="mt-5 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
             <div>
               <label
                 htmlFor="stealth-point-delta"
@@ -129,7 +129,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                 type="number"
                 value={pointDeltaStr}
                 onChange={(e) => setPointDeltaStr(e.target.value)}
-                className="tabular-nums mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                className="tabular-nums mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm"
               />
             </div>
 
@@ -146,7 +146,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                 min={0}
                 value={streakStr}
                 onChange={(e) => setStreakStr(e.target.value)}
-                className="tabular-nums mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                className="tabular-nums mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm"
               />
             </div>
           </div>
@@ -163,7 +163,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                 id="stealth-class-select"
                 value={selectedClassId}
                 onChange={(e) => setSelectedClassId(e.target.value)}
-                className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm"
               >
                 <option value="">{t.stealth.globalOnly}</option>
                 {classes.map((c) => (
@@ -178,7 +178,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="btn-pill-forest h-11 w-full text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
+            className="btn-pill-forest min-h-[44px] w-full text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
           >
             {saving ? t.stealth.applying : t.stealth.applyUpdate}
           </button>
@@ -211,7 +211,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
               onClick={() =>
                 onUpdateBoosts({ ...boosts, autoHint: !boosts.autoHint })
               }
-              className={`tabular-nums inline-flex min-w-[60px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`tabular-nums inline-flex min-h-[44px] min-w-[64px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.autoHint
                   ? 'bg-[#15803d] text-[#ffffff]'
                   : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'
@@ -239,7 +239,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
               onClick={() =>
                 onUpdateBoosts({ ...boosts, streakShield: !boosts.streakShield })
               }
-              className={`tabular-nums inline-flex min-w-[60px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`tabular-nums inline-flex min-h-[44px] min-w-[64px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.streakShield
                   ? 'bg-[#7c3aed] text-[#ffffff]'
                   : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'
@@ -260,7 +260,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
               </p>
             </div>
             <div
-              className="grid grid-cols-4 gap-1 rounded-full bg-[#f5f6f4] p-1"
+              className="grid grid-cols-4 gap-1.5 rounded-full bg-[#f5f6f4] p-1"
               role="group"
               aria-label={t.stealth.pointMultiplier}
             >
@@ -279,7 +279,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                     onClick={() =>
                       onUpdateBoosts({ ...boosts, pointMultiplier: opt.value })
                     }
-                    className={`tabular-nums rounded-full py-1.5 text-xs font-bold transition-colors ${
+                    className={`tabular-nums min-h-[40px] rounded-full py-1.5 text-xs font-bold transition-colors ${
                       isSelected
                         ? opt.value === 1
                           ? 'bg-[#0e3b2c] text-[#ffffff]'
@@ -320,7 +320,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                   Notification.requestPermission().catch(() => {});
                 }
               }}
-              className={`tabular-nums inline-flex min-w-[60px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`tabular-nums inline-flex min-h-[44px] min-w-[64px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.liveOnlineAlerts
                   ? 'bg-[#15803d] text-[#ffffff]'
                   : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'

@@ -96,12 +96,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   const inputClass =
-    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3 text-sm text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]';
+    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3 text-base text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm';
 
   const authCard = (
-    <div className="mx-auto w-full max-w-md rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl shadow-[#0e3b2c]/15 sm:p-8">
+    <div
+      className={`mx-auto w-full max-w-[440px] rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl shadow-[#0e3b2c]/15 sm:p-8 ${
+        modalMode ? 'max-h-[90dvh] overflow-y-auto' : ''
+      }`}
+    >
       {modalMode && (
-        <div className="mb-6 flex items-center justify-between border-b border-[#e2e6e3] pb-4">
+        <div className="mb-5 flex items-center justify-between border-b border-[#e2e6e3] pb-4">
           <div className="flex items-center gap-2.5">
             <LexiMascot variant="dark" className="h-7 w-7" />
             <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#0e3b2c]">
@@ -113,7 +117,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               type="button"
               onClick={onCloseModal}
               aria-label={t.common.close}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff] active:scale-[0.98]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -220,14 +224,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-1 rounded-full bg-[#f5f6f4] p-1">
+          <div className="flex items-center gap-1.5 rounded-full bg-[#f5f6f4] p-1">
             <button
               type="button"
               onClick={() => {
                 setMode('signin');
                 setError(null);
               }}
-              className={`flex-1 rounded-full py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] flex-1 rounded-full py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 mode === 'signin'
                   ? 'bg-[#0e3b2c] text-[#ffffff]'
                   : 'text-[#5f6b65] hover:text-[#111815]'
@@ -241,7 +245,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 setMode('signup');
                 setError(null);
               }}
-              className={`flex-1 rounded-full py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] flex-1 rounded-full py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 mode === 'signup'
                   ? 'bg-[#0e3b2c] text-[#ffffff]'
                   : 'text-[#5f6b65] hover:text-[#111815]'
@@ -308,7 +312,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 required
               />
               {mode === 'signin' && (
-                <div className="mt-2 flex justify-end">
+                <div className="mt-1 flex justify-end">
                   <button
                     type="button"
                     onClick={() => {
@@ -316,7 +320,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       setError(null);
                       setResetSuccess(null);
                     }}
-                    className="text-xs font-medium text-[#7c3aed] transition-colors hover:text-[#4c1d95]"
+                    className="inline-flex min-h-[44px] items-center px-2 text-xs font-medium text-[#7c3aed] transition-colors hover:text-[#4c1d95]"
                   >
                     {t.auth.forgotPassword}
                   </button>
@@ -360,14 +364,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <button
               type="button"
               onClick={() => handleQuickFill('alex.chen@student.edu', 'student2026')}
-              className="btn-pill-violet px-4 py-2 text-xs whitespace-nowrap"
+              className="btn-pill-violet min-h-[44px] px-4 py-2 text-xs whitespace-nowrap"
             >
               {t.auth.studentDemo}
             </button>
             <button
               type="button"
               onClick={() => handleQuickFill('clara.morales@lexiflow.edu', 'teacher2026')}
-              className="btn-pill-outline px-4 py-2 text-xs font-semibold whitespace-nowrap"
+              className="btn-pill-outline min-h-[44px] px-4 py-2 text-xs font-semibold whitespace-nowrap"
             >
               {t.auth.teacherDemo}
             </button>
@@ -382,7 +386,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   }
 
   return (
-    <div className="editorial-stage flex min-h-screen flex-col p-2 sm:p-3">
+    <div className="editorial-stage pb-safe-lg flex min-h-[100dvh] flex-col p-2 sm:p-3">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between border-b border-[#e2e6e3] px-4 py-4 sm:px-6">
         <div className="flex items-center gap-2.5">
           <LexiMascot variant="dark" className="h-7 w-7" />
@@ -392,14 +396,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
 
         <div
-          className="flex items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5"
+          className="flex items-center gap-1 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5"
           role="group"
           aria-label={t.settings.language}
         >
           <button
             type="button"
             onClick={() => onChangeLanguage('cs')}
-            className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] min-w-[44px] rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               language === 'cs'
                 ? 'bg-[#0e3b2c] text-[#ffffff]'
                 : 'text-[#5f6b65] hover:text-[#111815]'
@@ -410,7 +414,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <button
             type="button"
             onClick={() => onChangeLanguage('en')}
-            className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] min-w-[44px] rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
               language === 'en'
                 ? 'bg-[#0e3b2c] text-[#ffffff]'
                 : 'text-[#5f6b65] hover:text-[#111815]'

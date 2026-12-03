@@ -58,22 +58,22 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={isCs ? 'Navigace' : 'Navigation'}
-          className="fixed inset-0 z-[150] flex flex-col justify-between bg-[#0e3b2c] p-6 text-[#ffffff] sm:p-10"
+          className="pb-safe-lg fixed inset-0 z-[150] flex h-[100dvh] flex-col justify-between overflow-y-auto bg-[#0e3b2c] p-5 text-[#ffffff] sm:p-10"
         >
           <div className="flex items-center justify-between border-b border-white/15 pb-5">
             <div className="flex items-center gap-3">
               <LexiMascot variant="light" className="h-8 w-8" />
               <span className="text-sm font-bold tracking-[0.18em] uppercase text-[#ffffff]">
-                LEXIFLOW
+                AVOX
               </span>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <div className="flex items-center rounded-full border border-white/20 bg-white/10 p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => onChangeLanguage('cs')}
-                  className={`rounded-full px-3 py-1.5 font-semibold transition-colors whitespace-nowrap ${
+                  className={`inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-full px-3 font-semibold transition-colors whitespace-nowrap ${
                     language === 'cs'
                       ? 'bg-[#ffffff] text-[#0e3b2c]'
                       : 'text-white/70 hover:text-[#ffffff]'
@@ -84,7 +84,7 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeLanguage('en')}
-                  className={`rounded-full px-3 py-1.5 font-semibold transition-colors whitespace-nowrap ${
+                  className={`inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-full px-3 font-semibold transition-colors whitespace-nowrap ${
                     language === 'en'
                       ? 'bg-[#ffffff] text-[#0e3b2c]'
                       : 'text-white/70 hover:text-[#ffffff]'
@@ -98,7 +98,7 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label={isCs ? 'Zavřít menu' : 'Close menu'}
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#ffffff] transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c]"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#ffffff] transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] active:scale-[0.98]"
               >
                 <X className="h-4 w-4" />
               </button>

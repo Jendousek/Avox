@@ -493,7 +493,7 @@ export default function App() {
 
   if (loadingSession) {
     return (
-      <div className="editorial-stage flex min-h-screen items-center justify-center bg-[#ffffff] text-[#111815]">
+      <div className="editorial-stage flex min-h-[100dvh] items-center justify-center bg-[#ffffff] text-[#111815]">
         <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#5f6b65]">
           {t.common.loading}
         </div>
@@ -552,7 +552,7 @@ export default function App() {
   };
 
   return (
-    <div className="editorial-stage relative min-h-screen bg-[#ffffff] text-[#111815]">
+    <div className="editorial-stage relative min-h-[100dvh] bg-[#ffffff] text-[#111815]">
       <LuxuryBackdrop />
 
       {safeView !== 'practice' && (

@@ -93,8 +93,8 @@ const SHOWCASE_SLIDES = [
     index: '#03',
     title: 'Žebříček a série',
     titleEn: 'Rankings & Streaks',
-    desc: 'Sbírej LexiPoints do třídního pódia a chraň svou sérii při cestě za rekordním bonusem.',
-    descEn: 'Climb your classroom podium with LexiPoints and protect your streak to unlock bonuses.',
+    desc: 'Sbírej AvoxPoints do třídního pódia a chraň svou sérii při cestě za rekordním bonusem.',
+    descEn: 'Climb your classroom podium with AvoxPoints and protect your streak to unlock bonuses.',
     badge: '∞',
     badgeLabel: 'Neomezené opakování balíků',
     badgeLabelEn: 'Unlimited deck replays',
@@ -214,7 +214,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const currentHeroSlide = HERO_SLIDES[heroSlide];
 
   return (
-    <div className="editorial-stage min-h-screen overflow-x-clip p-2 sm:p-3 selection:bg-[#bef264] selection:text-[#0e3b2c]">
+    <div className="editorial-stage pb-safe-lg min-h-[100dvh] overflow-x-clip p-2 sm:p-3 selection:bg-[#bef264] selection:text-[#0e3b2c]">
       <IntroCurtain
         visible={showCurtain}
         onFinish={() => setShowCurtain(false)}
@@ -230,9 +230,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       <main className="mx-auto max-w-[1440px] space-y-6 sm:space-y-8">
         {/* HERO CARD (#0e3b2c forest green framed card) */}
-        <section className="editorial-hero-gradient relative flex min-h-[calc(100svh-1.5rem)] flex-col justify-between overflow-hidden rounded-[2rem] px-5 py-5 text-[#ffffff] sm:px-10 sm:py-8">
+        <section className="editorial-hero-gradient relative flex min-h-[calc(100dvh-1.25rem)] flex-col justify-between overflow-hidden rounded-[1.5rem] px-4 py-4 text-[#ffffff] sm:min-h-[calc(100svh-1.5rem)] sm:rounded-[2rem] sm:px-10 sm:py-8">
           {/* Top Transparent Header inside Hero */}
-          <header className="relative z-20 flex items-center justify-between gap-4">
+          <header className="relative z-20 flex items-center justify-between gap-2 sm:gap-4">
             <nav
               aria-label={isCs ? 'Hlavní navigace' : 'Primary navigation'}
               className="hidden items-center gap-7 text-sm font-medium text-white/80 lg:flex"
@@ -259,20 +259,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <a
               href="#hero-title"
-              className="flex shrink-0 items-center gap-2.5 text-[#ffffff] lg:absolute lg:left-1/2 lg:-translate-x-1/2"
+              className="flex min-w-0 shrink-0 items-center gap-1.5 text-[#ffffff] min-[380px]:gap-2.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2"
             >
-              <LexiMascot variant="light" mood="happy" className="h-8 w-8" />
-              <span className="text-sm font-bold uppercase tracking-[0.2em]">
-                LEXIFLOW
+              <LexiMascot variant="light" mood="happy" className="h-7 w-7 shrink-0 min-[380px]:h-8 min-[380px]:w-8" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] min-[380px]:text-sm min-[380px]:tracking-[0.2em]">
+                AVOX
               </span>
             </a>
 
-            <div className="flex shrink-0 items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-1.5 min-[380px]:gap-2">
               <div className="hidden items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur-md sm:flex">
                 <button
                   type="button"
                   onClick={() => onChangeLanguage('cs')}
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                     language === 'cs'
                       ? 'bg-[#ffffff] text-[#0e3b2c]'
                       : 'text-white/75 hover:text-[#ffffff]'
@@ -283,7 +283,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeLanguage('en')}
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                     language === 'en'
                       ? 'bg-[#ffffff] text-[#0e3b2c]'
                       : 'text-white/75 hover:text-[#ffffff]'
@@ -297,7 +297,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
                 data-testid="landing-login-btn"
-                className="inline-flex h-10 items-center rounded-full border border-white/20 bg-white/15 px-5 text-xs font-semibold text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] whitespace-nowrap sm:text-sm"
+                className="inline-flex h-11 items-center rounded-full border border-white/20 bg-white/15 px-3 text-xs font-semibold text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] active:scale-[0.98] whitespace-nowrap min-[380px]:px-4 sm:px-5 sm:text-sm"
               >
                 {isCs ? 'Přihlásit se' : 'Sign In'}
               </button>
@@ -306,7 +306,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 type="button"
                 onClick={() => setMenuOpen(true)}
                 aria-label={isCs ? 'Otevřít menu' : 'Open menu'}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/15 text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] lg:hidden"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/15 text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] active:scale-[0.98] lg:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
@@ -330,14 +330,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </p>
             <h1
               id="hero-title"
-              className="mt-4 text-[clamp(3.2rem,10.5vw,9.5rem)] font-bold uppercase leading-[0.88] tracking-[-0.04em] text-[#ffffff]"
+              className="mt-4 text-[clamp(2.4rem,9.5vw,8.5rem)] font-bold uppercase leading-[0.92] tracking-[-0.04em] text-[#ffffff] [word-break:keep-all]"
             >
               {isCs ? 'OVLÁDNI JAZYK' : 'MASTER WORDS'}
             </h1>
           </div>
 
           {/* Bottom Split Row: Subtitle + Lime CTA left | 2 Frosted Glass Cards right */}
-          <div className="relative z-10 grid grid-cols-1 items-end gap-8 border-t border-white/15 pt-7 lg:grid-cols-12">
+          <div className="relative z-10 grid grid-cols-1 items-end gap-6 border-t border-white/15 pt-6 md:gap-8 lg:grid-cols-12 lg:pt-7">
             <div className="space-y-5 lg:col-span-5">
               <p className="text-xl font-semibold leading-snug text-[#ffffff] sm:text-2xl">
                 {isCs ? 'Uč se přirozeně,' : 'Learn naturally,'}
@@ -358,26 +358,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:col-span-7 lg:grid-cols-[1.2fr_0.8fr]">
               {/* Auto-Rotating Feature Card */}
-              <div className="flex flex-col justify-between rounded-[1.5rem] border border-white/15 bg-white/10 p-5 backdrop-blur-md">
+              <div className="flex flex-col justify-between rounded-[1.5rem] border border-white/15 bg-white/10 p-4 backdrop-blur-md sm:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#bef264]">
                     {isCs ? currentHeroSlide.tag : currentHeroSlide.tagEn}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center">
                     {HERO_SLIDES.map((s, idx) => (
                       <button
                         key={s.tag}
                         type="button"
                         onClick={() => setHeroSlide(idx)}
                         aria-label={isCs ? s.tag : s.tagEn}
-                        className={`h-1.5 rounded-full transition-all ${
-                          idx === heroSlide
-                            ? 'w-5 bg-[#bef264]'
-                            : 'w-1.5 bg-white/30'
-                        }`}
-                      />
+                        className="inline-flex h-11 min-w-[26px] items-center justify-center px-1"
+                      >
+                        <span
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx === heroSlide
+                              ? 'w-5 bg-[#bef264]'
+                              : 'w-1.5 bg-white/30'
+                          }`}
+                        />
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -389,7 +393,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22 }}
-                    className="mt-4 space-y-2"
+                    className="mt-2 space-y-2"
                   >
                     <p className="text-base font-medium leading-snug text-[#ffffff]">
                       {isCs ? currentHeroSlide.title : currentHeroSlide.titleEn}
@@ -402,7 +406,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               {/* 8+ Modes Metric Card */}
-              <div className="flex items-center justify-between gap-4 rounded-[1.5rem] border border-white/15 bg-white/10 p-5 backdrop-blur-md">
+              <div className="flex items-center justify-between gap-4 rounded-[1.5rem] border border-white/15 bg-white/10 p-4 backdrop-blur-md sm:p-5">
                 <div className="space-y-1.5">
                   <div className="flex items-baseline gap-2">
                     <span className="tabular-nums text-4xl font-bold text-[#ffffff]">
@@ -465,19 +469,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <ArrowLeft className="h-4 w-4" />
               </button>
 
-              <div className="flex items-center gap-1.5 px-1">
+              <div className="flex items-center px-1">
                 {SHOWCASE_SLIDES.map((s, idx) => (
                   <button
                     key={s.index}
                     type="button"
                     onClick={() => setShowcaseSlide(idx)}
                     aria-label={s.index}
-                    className={`h-2 rounded-full transition-all ${
-                      idx === showcaseSlide
-                        ? 'w-7 bg-[#15803d]'
-                        : 'w-2 bg-[#e2e6e3]'
-                    }`}
-                  />
+                    className="inline-flex h-11 min-w-[28px] items-center justify-center px-1"
+                  >
+                    <span
+                      className={`h-2 rounded-full transition-all ${
+                        idx === showcaseSlide
+                          ? 'w-7 bg-[#15803d]'
+                          : 'w-2 bg-[#e2e6e3]'
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
 
@@ -843,7 +851,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="flex items-center gap-2.5">
                 <LexiMascot variant="light" className="h-7 w-7" />
                 <span className="text-xs font-bold uppercase tracking-[0.2em]">
-                  LEXIFLOW
+                  AVOX
                 </span>
               </div>
               <p className="max-w-xs text-white/75">
@@ -891,7 +899,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeLanguage('cs')}
-                  className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-[44px] min-w-[48px] items-center justify-center rounded-full px-4 text-xs font-semibold transition-colors ${
                     language === 'cs'
                       ? 'bg-[#bef264] text-[#0e3b2c]'
                       : 'border border-white/20 text-white/75 hover:text-[#ffffff]'
@@ -902,7 +910,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeLanguage('en')}
-                  className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-[44px] min-w-[48px] items-center justify-center rounded-full px-4 text-xs font-semibold transition-colors ${
                     language === 'en'
                       ? 'bg-[#bef264] text-[#0e3b2c]'
                       : 'border border-white/20 text-white/75 hover:text-[#ffffff]'
@@ -915,7 +923,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="mt-10 border-t border-white/15 pt-6 text-xs text-white/55">
-            © 2026 LexiFlow. {isCs ? 'Všechna práva vyhrazena.' : 'All rights reserved.'}
+            © 2026 Avox. {isCs ? 'Všechna práva vyhrazena.' : 'All rights reserved.'}
           </div>
         </footer>
       </main>
@@ -939,7 +947,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 10 }}
               transition={{ duration: 0.2 }}
-              className="w-full max-w-md"
+              className="w-full max-w-[440px]"
             >
               <AuthScreen
                 theme={theme}

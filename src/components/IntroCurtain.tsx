@@ -64,7 +64,7 @@ export const IntroCurtain: React.FC<IntroCurtainProps> = ({
             <div className="flex items-center gap-3.5">
               <LexiMascot variant="light" mood="happy" className="h-10 w-10" />
               <span className="text-2xl font-bold tracking-[0.2em] uppercase text-[#ffffff]">
-                LEXIFLOW
+                AVOX
               </span>
             </div>
 

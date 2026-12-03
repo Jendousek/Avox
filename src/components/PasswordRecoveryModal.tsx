@@ -49,18 +49,18 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="password-recovery-title"
     >
-      <div className="w-full max-w-md rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
         <div className="flex items-start justify-between gap-3 border-b border-[#e2e6e3] pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#4c1d95]">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#4c1d95]">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="password-recovery-title"
                 className="text-xl font-bold text-[#111815]"
@@ -74,7 +74,7 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
             type="button"
             onClick={onDismiss}
             aria-label={t.common.close}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -99,7 +99,7 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder={t.auth.passwordPlaceholder}
-              className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+              className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm"
               required
             />
           </div>
@@ -118,7 +118,7 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder={t.auth.passwordPlaceholder}
-              className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+              className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm"
               required
             />
           </div>
@@ -135,7 +135,7 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="btn-pill-forest h-11 w-full text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
+            className="btn-pill-forest min-h-[44px] w-full text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
           >
             {saving ? t.auth.savingPassword : t.auth.saveNewPassword}
           </button>

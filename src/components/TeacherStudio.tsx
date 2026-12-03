@@ -412,13 +412,13 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   );
 
   const inputClass =
-    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]';
+    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm';
 
   const selectClass =
-    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]';
+    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm';
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-8 px-4 py-6 pb-24 text-[#111815] sm:px-8 sm:py-10 md:pb-16">
+    <div className="pb-mobile-nav mx-auto max-w-[1440px] space-y-6 px-3.5 py-5 text-[#111815] sm:space-y-8 sm:px-8 sm:py-10">
       <div className="border-b border-[#e2e6e3] pb-6">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#15803d]">
           {t.nav.studio}
@@ -433,7 +433,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-5">
-          <section className="editorial-card p-6">
+          <section className="editorial-card p-4 sm:p-6">
             <h2 className="text-xl font-bold text-[#111815]">
               {t.studio.newClassroom}
             </h2>
@@ -506,7 +506,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
             </form>
           </section>
 
-          <section className="editorial-card p-6">
+          <section className="editorial-card p-4 sm:p-6">
             <h2 className="text-xl font-bold text-[#111815]">
               {t.studio.yourClassrooms}
             </h2>
@@ -521,8 +521,8 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                   const memberCount = classMembers.filter((m) => m.classId === cls.id).length;
                   return (
                     <li key={cls.id} className="py-3.5 first:pt-0 last:pb-0">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
                           <h3 className="truncate text-sm font-bold text-[#111815]">
                             {cls.name}
                           </h3>
@@ -535,12 +535,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                           </p>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-2">
                           <button
                             type="button"
                             onClick={() => handleCopyInvite(cls)}
                             aria-label={`${t.studio.invite} ${cls.name}`}
-                            className="btn-pill-outline inline-flex h-8 items-center gap-1 px-3 text-xs font-semibold"
+                            className="btn-pill-outline inline-flex min-h-[44px] items-center gap-1.5 px-3.5 text-xs font-semibold sm:min-h-[36px]"
                           >
                             {copiedId === cls.id ? (
                               <>
@@ -558,9 +558,9 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                             type="button"
                             onClick={() => onDeleteClass(cls.id)}
                             aria-label={`Delete ${cls.name}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626] sm:h-9 sm:w-9"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                           </button>
                         </div>
                       </div>
@@ -573,9 +573,9 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
         </div>
 
         {/* Right: Vocabulary Lesson Creator / Editor */}
-        <section className="editorial-card p-6 sm:p-7 lg:col-span-7">
-          <div className="flex items-start justify-between gap-3 border-b border-[#e2e6e3] pb-4">
-            <div>
+        <section className="editorial-card p-4 sm:p-7 lg:col-span-7">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e2e6e3] pb-4">
+            <div className="min-w-0">
               <h2 className="text-xl font-bold text-[#111815]">
                 {editingPackageId
                   ? `${t.studio.editingLessonPrefix} ${pkgTitle}`
@@ -589,7 +589,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="btn-pill-outline inline-flex h-9 items-center gap-1 px-3.5 text-xs font-semibold whitespace-nowrap"
+                className="btn-pill-outline inline-flex min-h-[44px] items-center gap-1.5 px-3.5 text-xs font-semibold whitespace-nowrap sm:min-h-[36px]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.studio.cancelEdit}</span>
@@ -702,7 +702,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div
-                  className="inline-flex rounded-full bg-[#f5f6f4] p-1"
+                  className="flex w-full flex-wrap gap-1 rounded-[1.25rem] bg-[#f5f6f4] p-1 sm:inline-flex sm:w-auto sm:rounded-full"
                   role="tablist"
                 >
                   <button
@@ -710,7 +710,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     role="tab"
                     aria-selected={inputTab === 'bulk'}
                     onClick={() => handleSwitchInputTab('bulk')}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    className={`min-h-[44px] flex-1 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
                       inputTab === 'bulk'
                         ? 'bg-[#0e3b2c] text-[#ffffff]'
                         : 'text-[#5f6b65] hover:text-[#111815]'
@@ -723,7 +723,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     role="tab"
                     aria-selected={inputTab === 'table'}
                     onClick={() => handleSwitchInputTab('table')}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
                       inputTab === 'table'
                         ? 'bg-[#0e3b2c] text-[#ffffff]'
                         : 'text-[#5f6b65] hover:text-[#111815]'
@@ -737,7 +737,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     role="tab"
                     aria-selected={inputTab === 'photo'}
                     onClick={() => handleSwitchInputTab('photo')}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
                       inputTab === 'photo'
                         ? 'bg-[#4c1d95] text-[#ffffff]'
                         : 'text-[#5f6b65] hover:text-[#111815]'
@@ -764,21 +764,21 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     value={bulkText}
                     onChange={(e) => setBulkText(e.target.value)}
                     placeholder={'term - translation - optional example\nterm\ttranslation'}
-                    className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 text-xs leading-relaxed text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                    className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 text-base leading-relaxed text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-xs"
                   />
                 </div>
               )}
 
               {inputTab === 'table' && (
                 <div className="space-y-2.5">
-                  <div className="max-h-72 overflow-y-auto rounded-2xl border border-[#e2e6e3] bg-[#ffffff]">
-                    <table className="w-full text-left text-xs">
+                  <div className="max-h-72 overflow-x-auto overflow-y-auto rounded-2xl border border-[#e2e6e3] bg-[#ffffff]">
+                    <table className="w-full min-w-[500px] text-left text-xs">
                       <thead className="border-b border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65]">
                         <tr>
                           <th className="px-3 py-2 font-bold">{t.studio.termHeader}</th>
                           <th className="px-3 py-2 font-bold">{t.studio.translationHeader}</th>
                           <th className="px-3 py-2 font-bold">{t.studio.exampleHeader}</th>
-                          <th className="w-8 px-1 py-2" />
+                          <th className="w-11 px-1 py-2" />
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#e2e6e3]">
@@ -794,7 +794,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                   setTableRows(next);
                                 }}
                                 placeholder={t.studio.termHeader}
-                                className="w-full rounded-xl border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 py-1.5 text-xs text-[#111815] outline-none focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                                className="w-full rounded-xl border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] focus:bg-[#ffffff] md:py-1.5 md:text-xs"
                               />
                             </td>
                             <td className="p-1.5">
@@ -807,7 +807,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                   setTableRows(next);
                                 }}
                                 placeholder={t.studio.translationHeader}
-                                className="w-full rounded-xl border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 py-1.5 text-xs text-[#111815] outline-none focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                                className="w-full rounded-xl border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] focus:bg-[#ffffff] md:py-1.5 md:text-xs"
                               />
                             </td>
                             <td className="p-1.5">
@@ -823,7 +823,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                   setTableRows(next);
                                 }}
                                 placeholder={t.studio.exampleHeader}
-                                className="w-full rounded-xl border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 py-1.5 text-xs text-[#111815] outline-none focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                                className="w-full rounded-xl border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] focus:bg-[#ffffff] md:py-1.5 md:text-xs"
                               />
                             </td>
                             <td className="p-1.5 text-center">
@@ -838,7 +838,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                   );
                                 }}
                                 aria-label="Remove row"
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#5f6b65] hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#5f6b65] hover:bg-[#fee2e2] hover:text-[#dc2626] sm:h-8 sm:w-8"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
@@ -856,7 +856,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         { term: '', translation: '', exampleSentence: '' },
                       ])
                     }
-                    className="btn-pill-outline inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold"
+                    className="btn-pill-outline inline-flex min-h-[44px] items-center gap-1.5 px-4 text-xs font-semibold sm:min-h-[36px]"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t.studio.addRow}</span>
@@ -881,7 +881,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         aria-label={t.studio.ocrLangLabel}
                         value={ocrLang}
                         onChange={(e) => setOcrLang(e.target.value)}
-                        className="rounded-full border border-[#e2e6e3] bg-[#ffffff] px-3 py-1.5 text-xs text-[#111815] outline-none"
+                        className="min-h-[44px] rounded-full border border-[#e2e6e3] bg-[#ffffff] px-3 py-1.5 text-base text-[#111815] outline-none sm:min-h-[38px] md:text-xs"
                       >
                         {OCR_LANGUAGE_OPTIONS.map((opt) => (
                           <option key={opt.code} value={opt.code}>
@@ -890,7 +890,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         ))}
                       </select>
 
-                      <label className="btn-pill-violet inline-flex h-9 cursor-pointer items-center gap-1.5 px-4 text-xs">
+                      <label className="btn-pill-violet inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-4 text-xs sm:min-h-[38px]">
                         <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t.studio.choosePhoto}</span>
                         <input
@@ -975,15 +975,15 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         </button>
                       </div>
 
-                      <div className="max-h-56 overflow-y-auto rounded-2xl border border-[#e2e6e3] bg-[#ffffff]">
-                        <table className="w-full text-left text-xs">
+                      <div className="max-h-56 overflow-x-auto overflow-y-auto rounded-2xl border border-[#e2e6e3] bg-[#ffffff]">
+                        <table className="w-full min-w-[400px] text-left text-xs">
                           <thead className="border-b border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65]">
                             <tr>
                               <th className="px-2.5 py-1.5 font-bold">{t.studio.termHeader}</th>
                               <th className="px-2.5 py-1.5 font-bold">
                                 {t.studio.translationHeader}
                               </th>
-                              <th className="w-8 px-1 py-1.5" />
+                              <th className="w-11 px-1 py-1.5" />
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#e2e6e3]">
@@ -998,7 +998,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                       next[idx] = { ...next[idx], term: e.target.value };
                                       setOcrPreviewRows(next);
                                     }}
-                                    className="w-full rounded-lg border border-[#e2e6e3] bg-[#f5f6f4] px-2 py-1 text-xs text-[#111815]"
+                                    className="w-full rounded-lg border border-[#e2e6e3] bg-[#f5f6f4] px-2 py-1.5 text-base text-[#111815] md:py-1 md:text-xs"
                                   />
                                 </td>
                                 <td className="p-1.5">
@@ -1013,7 +1013,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                       };
                                       setOcrPreviewRows(next);
                                     }}
-                                    className="w-full rounded-lg border border-[#e2e6e3] bg-[#f5f6f4] px-2 py-1 text-xs text-[#111815]"
+                                    className="w-full rounded-lg border border-[#e2e6e3] bg-[#f5f6f4] px-2 py-1.5 text-base text-[#111815] md:py-1 md:text-xs"
                                   />
                                 </td>
                                 <td className="p-1.5 text-center">
@@ -1025,7 +1025,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                       )
                                     }
                                     aria-label="Remove OCR row"
-                                    className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#5f6b65] hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                                    className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#5f6b65] hover:bg-[#fee2e2] hover:text-[#dc2626] sm:h-8 sm:w-8"
                                   >
                                     <X className="h-3.5 w-3.5" />
                                   </button>
@@ -1039,7 +1039,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       <button
                         type="button"
                         onClick={handleCommitOcrPairs}
-                        className="btn-pill-forest inline-flex h-9 items-center gap-1.5 px-4 text-xs font-semibold"
+                        className="btn-pill-forest inline-flex min-h-[44px] items-center gap-1.5 px-4 text-xs font-semibold sm:min-h-[38px]"
                       >
                         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{t.studio.ocrAddToLesson}</span>
@@ -1081,7 +1081,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
       {/* Published Lessons & Class Roster Progress */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="editorial-card p-6 lg:col-span-6">
+        <section className="editorial-card p-4 sm:p-6 lg:col-span-6">
           <h2 className="text-xl font-bold text-[#111815]">
             {t.studio.publishedLessons}
           </h2>
@@ -1100,8 +1100,8 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
                 return (
                   <li key={pkg.id} className="py-3.5 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 sm:flex-nowrap sm:gap-3">
+                      <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold text-[#111815]">
                           {pkg.title}
                         </p>
@@ -1113,14 +1113,14 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                           {pkg.dueDate ? ` · ${t.dashboard.duePrefix(pkg.dueDate)}` : ''}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
                             setExpandedLessonId(isExpanded ? null : pkg.id)
                           }
                           aria-label={isExpanded ? t.dashboard.hideWords : t.dashboard.viewWords}
-                          className="btn-pill-outline inline-flex h-8 items-center gap-1 px-3 text-xs font-semibold"
+                          className="btn-pill-outline inline-flex min-h-[44px] items-center gap-1 px-3 text-xs font-semibold sm:min-h-[36px]"
                         >
                           <span>{isExpanded ? t.dashboard.hideWords : t.dashboard.viewWords}</span>
                         </button>
@@ -1128,17 +1128,17 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                           type="button"
                           onClick={() => handleStartEditLesson(pkg)}
                           aria-label={`${t.studio.editLesson} ${pkg.title}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#ede9fe] hover:text-[#4c1d95]"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#ede9fe] hover:text-[#4c1d95] sm:h-9 sm:w-9"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => onDeletePackage(pkg.id)}
                           aria-label={`Delete ${pkg.title}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626] sm:h-9 sm:w-9"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                         </button>
                       </div>
                     </div>
@@ -1163,9 +1163,9 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                               type="button"
                               onClick={() => speakWord(item.term, pkg.targetLang)}
                               aria-label={`${t.practice.pronounce} ${item.term}`}
-                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c] transition-colors hover:bg-[#0e3b2c] hover:text-[#ffffff]"
+                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c] transition-colors hover:bg-[#0e3b2c] hover:text-[#ffffff] sm:h-8 sm:w-8"
                             >
-                              <Volume2 className="h-3.5 w-3.5" />
+                              <Volume2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                             </button>
                           </li>
                         ))}
@@ -1178,8 +1178,8 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
           )}
         </section>
 
-        <section className="editorial-card p-6 lg:col-span-6">
-          <div className="flex items-center justify-between gap-3">
+        <section className="editorial-card p-4 sm:p-6 lg:col-span-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-bold text-[#111815]">
               {t.studio.studentProgress}
             </h2>
@@ -1188,7 +1188,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                 aria-label={t.studio.studentProgress}
                 value={activeInspectClassId}
                 onChange={(e) => setSelectedInspectClassId(e.target.value)}
-                className="rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-1.5 text-xs font-semibold text-[#111815] outline-none"
+                className="min-h-[44px] rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-1.5 text-base font-semibold text-[#111815] outline-none sm:min-h-[36px] md:text-xs"
               >
                 {manageableClasses.map((c) => (
                   <option key={c.id} value={c.id}>

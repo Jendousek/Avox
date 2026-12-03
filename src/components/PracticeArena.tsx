@@ -684,12 +684,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     const accuracy =
       totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 100;
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f5f6f4] px-4 py-12 text-[#111815]">
+      <div className="pb-safe-lg flex min-h-[100dvh] items-center justify-center bg-[#f5f6f4] px-3.5 py-8 text-[#111815] sm:px-4 sm:py-12">
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.22 }}
-          className="w-full max-w-[640px] rounded-[2rem] border border-[#e2e6e3] bg-[#ffffff] p-8 text-center shadow-sm sm:p-10"
+          className="w-full max-w-[640px] rounded-[1.75rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-center shadow-sm sm:rounded-[2rem] sm:p-10"
         >
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dcfce7]">
             <LexiMascot variant="dark" mood="happy" className="h-11 w-11" />
@@ -762,12 +762,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-[#f5f6f4] px-4 py-5 text-[#111815] sm:px-6 sm:py-8">
-      <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col space-y-5">
+    <div className="pb-safe-lg flex min-h-[100dvh] flex-col justify-between bg-[#f5f6f4] px-3 py-4 text-[#111815] sm:px-6 sm:py-8">
+      <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col space-y-4 sm:space-y-5">
         {/* 1. TOP HUD BAR */}
-        <header className="flex items-center justify-between gap-3 rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] px-4 py-3 shadow-sm">
+        <header className="flex flex-wrap items-center justify-between gap-2 rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] px-3 py-2.5 shadow-sm sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3">
           {/* Left: Reactive Mascot + Green-to-Violet Progress Bar */}
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex min-w-[84px] flex-1 items-center gap-2 sm:gap-3">
             <LexiMascot variant="dark" mood={mascotMood} className="h-8 w-8 shrink-0" />
             <div className="h-2 w-full max-w-[160px] overflow-hidden rounded-full bg-[#f5f6f4]">
               <motion.div
@@ -786,19 +786,19 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             onTouchEnd={ownerEligible ? handleExerciseTouchEnd : undefined}
             onTouchCancel={ownerEligible ? handleExerciseTouchEnd : undefined}
             data-testid="practice-lexipoints"
-            className="cursor-default select-none rounded-full bg-[#dcfce7] px-3.5 py-1.5 text-center tabular-nums text-xs font-bold text-[#0e3b2c] sm:text-sm"
+            className="min-h-[38px] cursor-default select-none inline-flex items-center justify-center rounded-full bg-[#dcfce7] px-2.5 py-1.5 text-center tabular-nums text-[11px] font-bold text-[#0e3b2c] whitespace-nowrap sm:px-3.5 sm:text-sm"
           >
             <span data-testid="practice-total-points">
-              {liveTotalPoints.toLocaleString('cs-CZ')} LexiPoints
+              {liveTotalPoints.toLocaleString('cs-CZ')} AvoxPoints
             </span>
           </div>
 
           {/* Right: Consecutive Answer Streak + Sound toggle */}
-          <div className="flex flex-1 items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-1.5 sm:flex-1 sm:gap-2">
             <span
               data-testid="practice-streak"
               title={t.practice.nextMilestoneHint(remainingToMilestone, nextMilestoneBonus)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 tabular-nums text-xs font-bold ${
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-2.5 py-1.5 tabular-nums text-xs font-bold sm:px-3 ${
                 answerStreak > 0
                   ? 'bg-[#ede9fe] text-[#4c1d95]'
                   : 'bg-[#f5f6f4] text-[#5f6b65]'
@@ -812,7 +812,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               type="button"
               onClick={onToggleSound}
               aria-label={soundEnabled ? t.settings.muted : t.settings.enabled}
-              className="btn-pill-outline inline-flex h-9 w-9 items-center justify-center"
+              className="btn-pill-outline inline-flex h-11 w-11 shrink-0 items-center justify-center"
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
@@ -856,7 +856,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         </AnimatePresence>
 
         {/* 2. MAIN EDITORIAL EXERCISE CARD (TYPES A–H) */}
-        <div className="my-auto rounded-[2rem] border border-[#e2e6e3] bg-[#ffffff] p-6 shadow-sm sm:p-9">
+        <div className="my-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-4 shadow-sm sm:rounded-[2rem] sm:p-9">
           {/* TYPE A: Zvol správný překlad */}
           {activeEightType === 'A_choice' && currentEntry && (
             <div className="space-y-6">
@@ -864,8 +864,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 {t.practice.chooseCorrectTranslation}
               </p>
 
-              <div className="flex items-center justify-between gap-4 border-b border-[#e2e6e3] pb-6">
-                <span className="mx-auto text-center text-3xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
+              <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-5 sm:gap-4 sm:pb-6">
+                <span className="mx-auto min-w-0 break-words text-center text-2xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
                   {currentEntry.item.term}
                 </span>
                 <button
@@ -923,8 +923,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 {t.practice.chooseCorrectSpelling}
               </p>
 
-              <div className="border-b border-[#e2e6e3] pb-6 text-center">
-                <p className="text-3xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
+              <div className="border-b border-[#e2e6e3] pb-5 text-center sm:pb-6">
+                <p className="break-words text-2xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
                   {currentEntry.item.translation}
                 </p>
               </div>
@@ -974,7 +974,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 {t.practice.findAllPairs}
               </p>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
                 {pairRoundItems.map((it) => {
                   const isMatched = pairMatchedIds.has(it.id);
                   const isSelected = selectedTopId === it.id;
@@ -987,7 +987,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       disabled={isMatched}
                       onClick={() => handlePairTileTap('top', it.id)}
-                      className={`min-h-[84px] rounded-2xl border-[1.5px] p-3 text-center text-xs font-semibold transition-all sm:text-sm ${
+                      className={`min-h-[76px] break-words rounded-2xl border-[1.5px] p-2.5 text-center text-xs font-semibold transition-all sm:min-h-[84px] sm:p-3 sm:text-sm ${
                         isMatched
                           ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-65'
                           : isWrong
@@ -1003,7 +1003,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
                 {pairBottomItems.map((it) => {
                   const isMatched = pairMatchedIds.has(it.id);
                   const isSelected = selectedBottomId === it.id;
@@ -1018,7 +1018,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       disabled={isMatched}
                       onClick={() => handlePairTileTap('bottom', it.id)}
-                      className={`min-h-[84px] rounded-2xl border-[1.5px] p-3 text-center text-xs font-semibold transition-all sm:text-sm ${
+                      className={`min-h-[76px] break-words rounded-2xl border-[1.5px] p-2.5 text-center text-xs font-semibold transition-all sm:min-h-[84px] sm:p-3 sm:text-sm ${
                         isMatched
                           ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-65'
                           : isWrong
@@ -1126,13 +1126,13 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               </p>
 
               <div className="border-b border-[#e2e6e3] pb-5 text-center">
-                <p className="text-3xl font-bold leading-tight text-[#111815] sm:text-[2.2rem]">
+                <p className="break-words text-2xl font-bold leading-tight text-[#111815] sm:text-[2.2rem]">
                   {currentEntry.item.translation}
                 </p>
               </div>
 
               <div
-                className={`flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border px-5 py-5 tabular-nums text-2xl font-bold sm:text-3xl ${
+                className={`flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border px-3.5 py-4 tabular-nums text-xl font-bold sm:px-5 sm:py-5 sm:text-3xl ${
                   missingFeedback === 'correct'
                     ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c]'
                     : missingFeedback === 'wrong'
@@ -1210,15 +1210,15 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 {t.practice.whatsInPicture}
               </p>
 
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-6 text-center">
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 text-center sm:p-6">
                 <span
-                  className="text-6xl leading-none"
+                  className="text-5xl leading-none sm:text-6xl"
                   role="img"
                   aria-label={currentEntry.item.translation}
                 >
                   {typeFCue.emoji}
                 </span>
-                <p className="mt-4 text-3xl font-bold text-[#111815]">
+                <p className="mt-4 break-words text-2xl font-bold text-[#111815] sm:text-3xl">
                   {currentEntry.item.translation}
                 </p>
                 <p className="mt-1.5 text-xs font-medium text-[#5f6b65]">
@@ -1238,7 +1238,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 disabled={Boolean(translateResult)}
                 placeholder={t.practice.typePlaceholder}
                 autoFocus
-                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-5 py-4 text-center text-xl font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3.5 text-center text-base font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] sm:px-5 sm:py-4 sm:text-xl"
               />
 
               {translateResult && (
@@ -1257,7 +1257,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
               <button
                 type="submit"
-                className="btn-pill-forest h-12 w-full text-xs font-semibold uppercase tracking-[0.12em]"
+                className="btn-pill-forest min-h-[48px] w-full text-xs font-semibold uppercase tracking-[0.12em]"
               >
                 {translateResult ? t.practice.continueBtn : t.practice.checkAnswer}
               </button>
@@ -1267,19 +1267,19 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           {/* TYPE G: Přelož (Exact keyboard typing) */}
           {activeEightType === 'G_typing' && currentEntry && (
             <form onSubmit={handleTypingSubmit} className="space-y-5">
-              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.12em] text-[#5f6b65]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#5f6b65]">
                 <span>{t.practice.typeCorrectTranslation}</span>
                 <button
                   type="button"
                   onClick={onToggleDiacritics}
-                  className="rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-3 py-1 text-[10px] font-semibold text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:text-[#111815]"
+                  className="min-h-[44px] rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-1.5 text-[11px] font-semibold text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:text-[#111815] sm:min-h-[36px] sm:text-[10px]"
                 >
                   {t.practice.accents}: {diacriticsLenient ? t.practice.lenient : t.practice.strict}
                 </button>
               </div>
 
-              <div className="border-b border-[#e2e6e3] pb-6 pt-2 text-center">
-                <p className="text-3xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
+              <div className="border-b border-[#e2e6e3] pb-5 pt-2 text-center sm:pb-6">
+                <p className="break-words text-2xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
                   {currentEntry.item.translation}
                 </p>
                 {effectiveAutoHint && (
@@ -1296,7 +1296,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 disabled={Boolean(translateResult)}
                 placeholder={t.practice.typePlaceholder}
                 autoFocus
-                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-5 py-4 text-center text-xl font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3.5 text-center text-base font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] sm:px-5 sm:py-4 sm:text-xl"
               />
 
               {translateResult && (
@@ -1315,7 +1315,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
               <button
                 type="submit"
-                className="btn-pill-forest h-12 w-full text-xs font-semibold uppercase tracking-[0.12em]"
+                className="btn-pill-forest min-h-[48px] w-full text-xs font-semibold uppercase tracking-[0.12em]"
               >
                 {translateResult ? t.practice.continueBtn : t.practice.checkAnswer}
               </button>
@@ -1329,7 +1329,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 {t.practice.listenAndTypePrompt}
               </p>
 
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-7">
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-5 sm:p-7">
                 <button
                   type="button"
                   onClick={() => speakItemTerm(currentEntry.item)}
@@ -1355,7 +1355,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 disabled={Boolean(translateResult)}
                 placeholder={t.practice.typePlaceholder}
                 autoFocus
-                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-5 py-4 text-center text-xl font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
+                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3.5 text-center text-base font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] sm:px-5 sm:py-4 sm:text-xl"
               />
 
               {translateResult && (
@@ -1375,7 +1375,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <div className="space-y-2.5">
                 <button
                   type="submit"
-                  className="btn-pill-forest h-12 w-full text-xs font-semibold uppercase tracking-[0.12em]"
+                  className="btn-pill-forest min-h-[48px] w-full text-xs font-semibold uppercase tracking-[0.12em]"
                 >
                   {translateResult ? t.practice.continueBtn : t.practice.checkAnswer}
                 </button>
@@ -1384,7 +1384,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   <button
                     type="button"
                     onClick={handleCantListenSkip}
-                    className="btn-pill-outline h-10 w-full text-xs font-semibold"
+                    className="btn-pill-outline min-h-[44px] w-full text-xs font-semibold"
                   >
                     {t.practice.cantListenNow}
                   </button>
@@ -1396,12 +1396,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       </div>
 
       {/* 3. BOTTOM CONTROL BAR */}
-      <footer className="mx-auto mt-6 w-full max-w-[680px] space-y-3.5">
+      <footer className="mx-auto mt-5 w-full max-w-[680px] space-y-3 sm:mt-6 sm:space-y-3.5">
         <div className="flex justify-center">
           {isFirstCompletionMode ? (
             <div
               data-testid="first-completion-locked-notice"
-              className="inline-flex items-center gap-2 rounded-full bg-[#ede9fe] px-5 py-2 text-xs font-bold text-[#4c1d95]"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#ede9fe] px-4 py-2 text-center text-xs font-bold text-[#4c1d95] sm:px-5"
             >
               <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t.practice.firstCompletionLocked}</span>
@@ -1410,14 +1410,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             <div
               role="group"
               aria-label={t.dashboard.difficultyLabel}
-              className="inline-flex items-center gap-1 rounded-full border border-[#e2e6e3] bg-[#ffffff] p-1"
+              className="flex w-full max-w-[380px] items-center gap-1.5 rounded-full border border-[#e2e6e3] bg-[#ffffff] p-1 sm:inline-flex sm:w-auto sm:max-w-none"
             >
               <button
                 type="button"
                 data-testid="slider-1pt"
                 aria-pressed={difficulty === '1pt'}
                 onClick={() => handleSwitchDifficulty('1pt')}
-                className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-bold tracking-wide transition-all ${
+                className={`min-h-[44px] flex-1 rounded-full px-3 py-1.5 text-center text-xs font-bold tracking-wide transition-all sm:flex-none sm:px-5 ${
                   difficulty === '1pt'
                     ? 'bg-[#15803d] text-[#ffffff]'
                     : 'text-[#5f6b65] hover:text-[#111815]'
@@ -1430,7 +1430,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 data-testid="slider-2pt"
                 aria-pressed={difficulty === '2pt'}
                 onClick={() => handleSwitchDifficulty('2pt')}
-                className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-bold tracking-wide transition-all ${
+                className={`min-h-[44px] flex-1 rounded-full px-3 py-1.5 text-center text-xs font-bold tracking-wide transition-all sm:flex-none sm:px-5 ${
                   difficulty === '2pt'
                     ? 'bg-[#7c3aed] text-[#ffffff]'
                     : 'text-[#5f6b65] hover:text-[#111815]'
@@ -1447,7 +1447,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           disabled={exitingSave}
           onClick={handleSaveAndExit}
           data-testid="save-and-exit-btn"
-          className="btn-pill-outline flex min-h-[48px] w-full items-center justify-between px-6 text-xs font-semibold tracking-wide disabled:opacity-60 sm:text-sm"
+          className="btn-pill-outline flex min-h-[48px] w-full items-center justify-between px-5 text-xs font-semibold tracking-wide disabled:opacity-60 sm:px-6 sm:text-sm"
         >
           <DoorOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t.practice.saveAndExit}</span>

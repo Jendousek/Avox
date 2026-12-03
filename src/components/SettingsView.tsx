@@ -192,10 +192,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const inputClass =
-    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]';
+    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm';
 
   return (
-    <div className="mx-auto max-w-[960px] space-y-8 px-4 py-6 pb-24 text-[#111815] sm:px-8 sm:py-10 md:pb-16">
+    <div className="pb-mobile-nav mx-auto max-w-[960px] space-y-6 px-3.5 py-5 text-[#111815] sm:space-y-8 sm:px-8 sm:py-10">
       <div className="border-b border-[#e2e6e3] pb-6">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#7c3aed]">
           {t.nav.settings}
@@ -203,7 +203,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-[#111815] sm:text-5xl">
           {t.settings.title}
         </h1>
-        <p className="mt-2 text-sm text-[#5f6b65]">
+        <p className="mt-2 break-words text-sm text-[#5f6b65]">
           {currentUser.displayName} · {currentUser.email}
         </p>
       </div>
@@ -213,7 +213,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         aria-labelledby="profile-management-heading"
         className="editorial-card divide-y divide-[#e2e6e3]"
       >
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           <h2
             id="profile-management-heading"
             className="text-xl font-bold text-[#111815]"
@@ -226,7 +226,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Display Name */}
-        <form onSubmit={handleSaveDisplayName} className="space-y-3 p-6">
+        <form onSubmit={handleSaveDisplayName} className="space-y-3 p-4 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
               <label
@@ -247,7 +247,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="submit"
               disabled={savingName}
-              className="btn-pill-forest h-11 px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+              className="btn-pill-forest min-h-[44px] px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
             >
               {t.settings.updateNameBtn}
             </button>
@@ -265,7 +265,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </form>
 
         {/* Change Password */}
-        <form onSubmit={handleSavePassword} className="space-y-3 p-6">
+        <form onSubmit={handleSavePassword} className="space-y-3 p-4 sm:p-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
@@ -303,7 +303,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-h-[16px]">
               {passwordFeedback && (
                 <p
@@ -319,7 +319,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="submit"
               disabled={savingPassword}
-              className="btn-pill-forest h-10 px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+              className="btn-pill-forest min-h-[44px] w-full px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50 sm:w-auto"
             >
               {t.settings.updatePasswordBtn}
             </button>
@@ -327,7 +327,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </form>
 
         {/* Change Email */}
-        <form onSubmit={handleSaveEmail} className="space-y-3 p-6">
+        <form onSubmit={handleSaveEmail} className="space-y-3 p-4 sm:p-6">
           {isOwner && (
             <div className="flex items-start gap-2.5 rounded-2xl border border-[#7c3aed]/25 bg-[#ede9fe] px-4 py-3 text-xs font-medium text-[#4c1d95]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#7c3aed]" aria-hidden="true" />
@@ -355,7 +355,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="submit"
               disabled={savingEmail}
-              className="btn-pill-forest h-11 px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+              className="btn-pill-forest min-h-[44px] px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
             >
               {t.settings.updateEmailBtn}
             </button>
@@ -376,8 +376,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Preferences & Session */}
       <section className="editorial-card divide-y divide-[#e2e6e3]">
         {/* Language Switcher (CZ / EN) */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-6">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:flex-nowrap sm:p-6">
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.language}
             </h2>
@@ -386,14 +386,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </p>
           </div>
           <div
-            className="flex items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-1"
+            className="flex shrink-0 items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-1"
             role="group"
             aria-label={t.settings.language}
           >
             <button
               type="button"
               onClick={() => onUpdatePreferences({ ...preferences, language: 'cs' })}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
                 preferences.language === 'cs'
                   ? 'bg-[#0e3b2c] text-[#ffffff]'
                   : 'text-[#5f6b65] hover:text-[#111815]'
@@ -404,7 +404,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => onUpdatePreferences({ ...preferences, language: 'en' })}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
                 preferences.language === 'en'
                   ? 'bg-[#0e3b2c] text-[#ffffff]'
                   : 'text-[#5f6b65] hover:text-[#111815]'
@@ -416,8 +416,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Audio Feedback */}
-        <div className="flex items-center justify-between gap-4 p-6">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:flex-nowrap sm:p-6">
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.audioFeedback}
             </h2>
@@ -433,7 +433,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 soundEnabled: !preferences.soundEnabled,
               })
             }
-            className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold whitespace-nowrap transition-colors ${
               preferences.soundEnabled
                 ? 'bg-[#dcfce7] text-[#0e3b2c]'
                 : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65]'
@@ -445,8 +445,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Smart Translate Accents */}
-        <div className="flex items-center justify-between gap-4 p-6">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:flex-nowrap sm:p-6">
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.smartAccents}
             </h2>
@@ -462,15 +462,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 diacriticsLenient: !preferences.diacriticsLenient,
               })
             }
-            className="btn-pill-violet inline-flex h-10 items-center px-4 text-xs whitespace-nowrap"
+            className="btn-pill-violet inline-flex min-h-[44px] shrink-0 items-center px-4 text-xs whitespace-nowrap"
           >
             {preferences.diacriticsLenient ? t.practice.lenient : t.practice.strict}
           </button>
         </div>
 
         {/* Install PWA */}
-        <div className="flex items-center justify-between gap-4 p-6">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:flex-nowrap sm:p-6">
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.installApp}
             </h2>
@@ -482,8 +482,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Sign Out */}
-        <div className="flex items-center justify-between gap-4 p-6">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:flex-nowrap sm:p-6">
+          <div className="min-w-0">
             <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.accountSession}
             </h2>
@@ -494,7 +494,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={onSignOut}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#dc2626]/30 bg-[#fee2e2] px-4 py-2 text-xs font-bold text-[#dc2626] transition-colors hover:bg-[#dc2626] hover:text-[#ffffff] whitespace-nowrap"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-[#dc2626]/30 bg-[#fee2e2] px-4 py-2 text-xs font-bold text-[#dc2626] transition-colors hover:bg-[#dc2626] hover:text-[#ffffff] whitespace-nowrap"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.settings.signOut}</span>
@@ -506,7 +506,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {isOwner && (
         <section
           aria-labelledby="owner-control-heading"
-          className="editorial-card space-y-6 p-6 sm:p-7"
+          className="editorial-card space-y-6 p-4 sm:p-7"
         >
           <div className="border-b border-[#e2e6e3] pb-4">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#7c3aed]">
@@ -564,12 +564,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                       <div className="flex shrink-0 flex-wrap items-center gap-2">
                         {!targetIsOwner && (
-                          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-1.5 text-xs font-semibold text-[#111815]">
+                          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-1.5 text-xs font-semibold text-[#111815] sm:min-h-[36px]">
                             <input
                               type="checkbox"
                               checked={u.role === 'teacher'}
                               onChange={() => handleToggleTeacher(u)}
-                              className="h-3.5 w-3.5 accent-[#15803d]"
+                              className="h-4 w-4 accent-[#15803d]"
                             />
                             <span>{t.settings.teacherRole}</span>
                           </label>
@@ -585,7 +585,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               setStreakInput(String(u.dailyStreak));
                             }
                           }}
-                          className="btn-pill-outline px-3.5 py-1.5 text-xs font-semibold"
+                          className="btn-pill-outline min-h-[44px] px-4 py-1.5 text-xs font-semibold sm:min-h-[36px] sm:px-3.5"
                         >
                           {isEditing ? t.common.cancel : t.settings.adjustStats}
                         </button>
@@ -602,7 +602,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             type="number"
                             value={pointDelta}
                             onChange={(e) => setPointDelta(e.target.value)}
-                            className="tabular-nums mt-1 w-28 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#111815] outline-none focus:border-[#7c3aed]"
+                            className="tabular-nums mt-1 w-28 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] md:py-1.5 md:text-xs"
                           />
                         </div>
                         <div>
@@ -614,13 +614,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             min={0}
                             value={streakInput}
                             onChange={(e) => setStreakInput(e.target.value)}
-                            className="tabular-nums mt-1 w-24 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#111815] outline-none focus:border-[#7c3aed]"
+                            className="tabular-nums mt-1 w-24 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] md:py-1.5 md:text-xs"
                           />
                         </div>
                         <button
                           type="button"
                           onClick={() => handleApplyOwnerAdjustment(u)}
-                          className="btn-pill-forest px-4 py-1.5 text-xs font-semibold"
+                          className="btn-pill-forest min-h-[44px] px-4 py-1.5 text-xs font-semibold sm:min-h-[36px]"
                         >
                           {t.common.save}
                         </button>
@@ -658,9 +658,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="button"
                     onClick={() => onOwnerDeleteClass(cls.id)}
                     aria-label={`Delete ${cls.name}`}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626]"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </li>
               ))}

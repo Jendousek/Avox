@@ -16,8 +16,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'LexiFlow',
-          short_name: 'LexiFlow',
+          name: 'Avox',
+          short_name: 'Avox',
           description: 'Interactive vocabulary trainer with adaptive spaced repetition, live class leaderboards, and teacher classrooms.',
           theme_color: '#0F172A',
           background_color: '#F8FAFC',
