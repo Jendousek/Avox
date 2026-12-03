@@ -1066,6 +1066,70 @@ export const dataService = {
     return this.filterSnapshotForUser(state, user);
   },
 
+  async updateClassroom(
+    actor: Profile,
+    payload: { classId: string; name: string; languagePair: string; description: string }
+  ): Promise<WorkspaceSnapshot> {
+    const cleanName = payload.name.trim();
+    if (!cleanName) throw new Error('Group name cannot be empty.');
+
+    if (supabase) {
+      const { error } = await supabase
+        .from('classes')
+        .update({
+          name: cleanName,
+          language_pair: payload.languagePair.trim() || 'English -> Spanish',
+          description: payload.description.trim(),
+        })
+        .eq('id', payload.classId);
+      if (error) throw new Error(error.message);
+      return this.fetchRemoteSnapshot(actor.id);
+    }
+
+    const state = readLocalState();
+    const idx = state.classes.findIndex((c) => c.id === payload.classId);
+    if (idx === -1) throw new Error('Class not found.');
+    if (!isOwnerEmail(actor.email) && state.classes[idx].teacherId !== actor.id) {
+      throw new Error('Forbidden: you can only edit your own groups.');
+    }
+
+    state.classes[idx] = {
+      ...state.classes[idx],
+      name: cleanName,
+      languagePair: payload.languagePair.trim() || 'English -> Spanish',
+      description: payload.description.trim(),
+    };
+    writeLocalState(state);
+    return this.filterSnapshotForUser(state, actor);
+  },
+
+  async removeClassMember(
+    actor: Profile,
+    payload: { classId: string; memberId: string; memberUserId: string }
+  ): Promise<WorkspaceSnapshot> {
+    if (supabase) {
+      const { error } = await supabase
+        .from('class_members')
+        .delete()
+        .eq('id', payload.memberId)
+        .eq('class_id', payload.classId);
+      if (error) throw new Error(error.message);
+      return this.fetchRemoteSnapshot(actor.id);
+    }
+
+    const state = readLocalState();
+    const cls = state.classes.find((c) => c.id === payload.classId);
+    if (!cls) throw new Error('Class not found.');
+    const isAdmin = isOwnerEmail(actor.email) || cls.teacherId === actor.id;
+    if (!isAdmin && payload.memberUserId !== actor.id) {
+      throw new Error('Forbidden: only the group admin can remove members.');
+    }
+
+    state.classMembers = state.classMembers.filter((cm) => cm.id !== payload.memberId);
+    writeLocalState(state);
+    return this.filterSnapshotForUser(state, actor);
+  },
+
   async createClassroom(
     actor: Profile,
     payload: { name: string; languagePair: string; description: string }

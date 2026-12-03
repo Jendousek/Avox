@@ -158,6 +158,7 @@ export type AppLanguage = 'cs' | 'en';
 export interface UserPreferences {
   theme: 'light' | 'dark';
   soundEnabled: boolean;
+  autoPlayAudio: boolean;
   diacriticsLenient: boolean;
   language: AppLanguage;
 }

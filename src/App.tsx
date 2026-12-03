@@ -43,6 +43,7 @@ const MULTI_PKG_ID = '__multi__';
 const DEFAULT_PREFS: UserPreferences = {
   theme: 'light',
   soundEnabled: true,
+  autoPlayAudio: true,
   diacriticsLenient: true,
   language: 'cs',
 };
@@ -616,6 +617,10 @@ export default function App() {
             onToggleSound={() =>
               setPreferences((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
             }
+            autoPlayAudio={preferences.autoPlayAudio}
+            onToggleAutoPlayAudio={() =>
+              setPreferences((p) => ({ ...p, autoPlayAudio: !p.autoPlayAudio }))
+            }
             diacriticsLenient={preferences.diacriticsLenient}
             onToggleDiacritics={() =>
               setPreferences((p) => ({
@@ -703,6 +708,14 @@ export default function App() {
             }}
             onDeleteClass={async (classId) => {
               const next = await dataService.deleteClassroom(currentUser, classId);
+              setSnapshot(next);
+            }}
+            onUpdateClass={async (payload) => {
+              const next = await dataService.updateClassroom(currentUser, payload);
+              setSnapshot(next);
+            }}
+            onRemoveMember={async (payload) => {
+              const next = await dataService.removeClassMember(currentUser, payload);
               setSnapshot(next);
             }}
             onDeletePackage={async (packageId) => {

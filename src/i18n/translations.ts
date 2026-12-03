@@ -177,6 +177,7 @@ export interface Translations {
     fillMissingLetters: string;
     whatsInPicture: string;
     playAudio: string;
+    autoPlayAudio: string;
     clearWord: string;
     modeTypeLabels: {
       A_choice: string;
@@ -304,6 +305,12 @@ export interface Translations {
     completedSessions: (count: number) => string;
     streakLabel: string;
     editLesson: string;
+    editGroup: string;
+    editGroupTitle: string;
+    saveChanges: string;
+    groupUpdated: string;
+    removeMember: string;
+    removeMemberConfirm: string;
     editingLessonPrefix: string;
     saveLessonChanges: string;
     cancelEdit: string;
@@ -585,6 +592,7 @@ const cs: Translations = {
     fillMissingLetters: 'Doplň chybějící písmena',
     whatsInPicture: 'Co je na obrázku?',
     playAudio: 'Přehrát výslovnost',
+    autoPlayAudio: 'Automaticky přehrávat zvuk',
     clearWord: 'Smazat',
     modeTypeLabels: {
       A_choice: 'Zvol správný překlad',
@@ -714,6 +722,12 @@ const cs: Translations = {
       count === 1 ? '1 dokončená lekce' : count < 5 ? `${count} dokončené lekce` : `${count} dokončených lekcí`,
     streakLabel: 'série',
     editLesson: 'Upravit lekci',
+    editGroup: 'Upravit skupinu',
+    editGroupTitle: 'Upravit skupinu',
+    saveChanges: 'Uložit změny',
+    groupUpdated: 'Skupina byla upravena.',
+    removeMember: 'Odebrat',
+    removeMemberConfirm: 'Opravdu chceš odebrat tohoto uživatele ze skupiny?',
     editingLessonPrefix: 'Úprava lekce:',
     saveLessonChanges: 'Uložit změny lekce',
     cancelEdit: 'Zrušit úpravy',
@@ -994,6 +1008,7 @@ const en: Translations = {
     fillMissingLetters: 'Fill in missing letters',
     whatsInPicture: 'What is in the picture?',
     playAudio: 'Play pronunciation',
+    autoPlayAudio: 'Auto-play audio',
     clearWord: 'Clear',
     modeTypeLabels: {
       A_choice: 'Choose translation',
@@ -1123,6 +1138,12 @@ const en: Translations = {
       count === 1 ? '1 completed session' : `${count} completed sessions`,
     streakLabel: 'streak',
     editLesson: 'Edit Lesson',
+    editGroup: 'Edit group',
+    editGroupTitle: 'Edit Group',
+    saveChanges: 'Save Changes',
+    groupUpdated: 'Group updated.',
+    removeMember: 'Remove',
+    removeMemberConfirm: 'Really remove this user from the group?',
     editingLessonPrefix: 'Editing lesson:',
     saveLessonChanges: 'Save Lesson Changes',
     cancelEdit: 'Cancel Edit',

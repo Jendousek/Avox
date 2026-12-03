@@ -5,6 +5,7 @@ import {
   DoorOpen,
   Lock,
   RotateCcw,
+  PlayCircle,
   Save,
   Sparkles,
   ThumbsUp,
@@ -36,8 +37,8 @@ import {
   resolveVisualPromptCue,
   type TranslateCheckResult,
 } from '../utils/learningEngine';
-import { isOwnerEmail } from '../utils/roles';
 import { playTone, resolveTtsPayload, speakWord } from '../utils/sound';
+import { isOwnerEmail } from '../utils/roles';
 import { LexiMascot } from './LexiMascot';
 
 interface PracticeArenaProps {
@@ -53,6 +54,8 @@ interface PracticeArenaProps {
   onAnswerStreakChange: (nextStreak: number) => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  autoPlayAudio: boolean;
+  onToggleAutoPlayAudio: () => void;
   diacriticsLenient: boolean;
   onToggleDiacritics: () => void;
   stealthBoosts: OwnerStealthBoosts;
@@ -102,6 +105,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   onAnswerStreakChange,
   soundEnabled,
   onToggleSound,
+  autoPlayAudio,
+  onToggleAutoPlayAudio,
   diacriticsLenient,
   onToggleDiacritics,
   stealthBoosts,
@@ -173,6 +178,17 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const clickTimestampsRef = useRef<number[]>([]);
   const pressTimerRef = useRef<number | null>(null);
   const missedInSessionRef = useRef<Set<string>>(new Set());
+  const pendingAutoplayRef = useRef(false);
+  const autoPlayRef = useRef(autoPlayAudio);
+  const soundRef = useRef(soundEnabled);
+
+  useEffect(() => {
+    autoPlayRef.current = autoPlayAudio;
+  }, [autoPlayAudio]);
+
+  useEffect(() => {
+    soundRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   useEffect(() => {
     streakRef.current = answerStreak;
@@ -215,6 +231,41 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     const { text, lang } = resolveTtsPayload(item, resolveLang(item));
     speakWord(text, lang);
   };
+
+  useEffect(() => {
+    if (!autoPlayAudio || !soundEnabled) return;
+    if (activeEightType === 'C_pexeso' || activeEightType === 'D_pairs') return;
+    if (!currentEntry) return;
+    try {
+      speakItemTerm(currentEntry.item);
+    } catch {
+      pendingAutoplayRef.current = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentEntry?.item.id, activeEightType, autoPlayAudio, soundEnabled]);
+
+  useEffect(() => {
+    if (!pendingAutoplayRef.current) return;
+    const flushPending = () => {
+      pendingAutoplayRef.current = false;
+      const entry = queue[0];
+      if (entry && autoPlayRef.current && soundRef.current) {
+        try {
+          const { text, lang } = resolveTtsPayload(entry.item, resolveLang(entry.item));
+          speakWord(text, lang);
+        } catch {
+          // Stay silent — never throw uncaught errors on user gesture
+        }
+      }
+    };
+    window.addEventListener('pointerdown', flushPending, { once: true });
+    window.addEventListener('keydown', flushPending, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', flushPending);
+      window.removeEventListener('keydown', flushPending);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (activeEightType !== 'C_pexeso' && activeEightType !== 'D_pairs') return;
@@ -816,6 +867,22 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
+
+            <button
+              type="button"
+              onClick={onToggleAutoPlayAudio}
+              aria-pressed={autoPlayAudio}
+              aria-label={t.practice.autoPlayAudio}
+              title={t.practice.autoPlayAudio}
+              data-testid="practice-autoplay-toggle"
+              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                autoPlayAudio
+                  ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c]'
+                  : 'border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65]'
+              }`}
+            >
+              <PlayCircle className={`h-4 w-4 ${autoPlayAudio ? '' : 'opacity-60'}`} />
+            </button>
           </div>
         </header>
 
@@ -833,6 +900,36 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           <span className="tabular-nums text-[11px] font-medium text-[#5f6b65]">
             {t.practice.nextMilestoneHint(remainingToMilestone, nextMilestoneBonus)}
           </span>
+        </div>
+
+        {/* Auto-play pronunciation toggle */}
+        <div className="flex justify-center">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoPlayAudio}
+            onClick={onToggleAutoPlayAudio}
+            data-testid="practice-autoplay-switch"
+            className={`inline-flex min-h-[38px] items-center gap-2.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              autoPlayAudio
+                ? 'border-[#15803d]/40 bg-[#dcfce7] text-[#0e3b2c]'
+                : 'border-[#e2e6e3] bg-[#ffffff] text-[#5f6b65]'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                autoPlayAudio ? 'bg-[#15803d]' : 'bg-[#e2e6e3]'
+              }`}
+            >
+              <span
+                className={`absolute h-3 w-3 rounded-full bg-[#ffffff] shadow-sm transition-all ${
+                  autoPlayAudio ? 'left-[14px]' : 'left-[2px]'
+                }`}
+              />
+            </span>
+            <span>{t.practice.autoPlayAudio}</span>
+          </button>
         </div>
 
         {/* Streak Milestone Celebration Banner */}

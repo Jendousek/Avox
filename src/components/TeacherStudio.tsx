@@ -111,6 +111,17 @@ interface TeacherStudioProps {
     items: DraftVocabRow[];
   }) => Promise<void>;
   onDeleteClass: (classId: string) => Promise<void>;
+  onUpdateClass: (payload: {
+    classId: string;
+    name: string;
+    languagePair: string;
+    description: string;
+  }) => Promise<void>;
+  onRemoveMember: (payload: {
+    classId: string;
+    memberId: string;
+    memberUserId: string;
+  }) => Promise<void>;
   onDeletePackage: (packageId: string) => Promise<void>;
   t: Translations;
 }
@@ -128,6 +139,8 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   onCreatePackage,
   onUpdatePackage,
   onDeleteClass,
+  onUpdateClass,
+  onRemoveMember,
   onDeletePackage,
   t,
 }) => {
@@ -193,6 +206,17 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     manageableClasses[0]?.id ?? ''
   );
 
+  const [editGroupClass, setEditGroupClass] = useState<Classroom | null>(null);
+  const [editGroupName, setEditGroupName] = useState('');
+  const [editGroupLangPair, setEditGroupLangPair] = useState('');
+  const [editGroupDesc, setEditGroupDesc] = useState('');
+  const [editGroupError, setEditGroupError] = useState<string | null>(null);
+  const [savingGroup, setSavingGroup] = useState(false);
+  const [groupSaved, setGroupSaved] = useState(false);
+
+  const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
+  const [removeMemberError, setRemoveMemberError] = useState<string | null>(null);
+
   const parsedBulkItems = useMemo(() => parseBulkVocabulary(bulkText), [bulkText]);
   const activeDraftItems = useMemo(() => {
     if (inputTab === 'table') {
@@ -242,6 +266,61 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     } catch {
       setCopiedId(cls.id);
       window.setTimeout(() => setCopiedId(null), 1800);
+    }
+  };
+
+  const handleOpenEditGroup = (cls: Classroom) => {
+    setEditGroupClass(cls);
+    setEditGroupName(cls.name);
+    setEditGroupLangPair(cls.languagePair);
+    setEditGroupDesc(cls.description);
+    setEditGroupError(null);
+    setGroupSaved(false);
+  };
+
+  const handleEditGroupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editGroupClass) return;
+    setEditGroupError(null);
+    if (!editGroupName.trim()) {
+      setEditGroupError(t.studio.classroomPlaceholder);
+      return;
+    }
+    setSavingGroup(true);
+    try {
+      await onUpdateClass({
+        classId: editGroupClass.id,
+        name: editGroupName.trim(),
+        languagePair: editGroupLangPair.trim(),
+        description: editGroupDesc.trim(),
+      });
+      setGroupSaved(true);
+      window.setTimeout(() => {
+        setEditGroupClass(null);
+        setGroupSaved(false);
+      }, 900);
+    } catch (err) {
+      setEditGroupError(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setSavingGroup(false);
+    }
+  };
+
+  const handleRemoveMember = async (cm: ClassMember) => {
+    const confirmed = window.confirm(t.studio.removeMemberConfirm);
+    if (!confirmed) return;
+    setRemoveMemberError(null);
+    setRemovingMemberId(cm.id);
+    try {
+      await onRemoveMember({
+        classId: cm.classId,
+        memberId: cm.id,
+        memberUserId: cm.userId,
+      });
+    } catch (err) {
+      setRemoveMemberError(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setRemovingMemberId(null);
     }
   };
 
