@@ -79,25 +79,29 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="points-breakdown-title"
     >
-      <div className="w-full max-w-md rounded-xl border border-black/[0.06] bg-white p-6 dark:border-white/[0.08] dark:bg-[#111827]">
-        <div className="flex items-start justify-between gap-4">
+      <div className="w-full max-w-md rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+        <div className="flex items-start justify-between gap-4 border-b border-[#e2e6e3] pb-4">
           <div>
             <h2
               id="points-breakdown-title"
-              className="text-base font-semibold text-slate-900 dark:text-slate-100"
+              className="text-xl font-bold text-[#111815]"
             >
               {t.stealth.title}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-xs text-[#5f6b65]">
               {t.stealth.currentTotal}:{' '}
-              <span className="font-mono-tabular font-semibold">{user.lexiPoints}</span>{' '}
+              <span className="tabular-nums font-bold text-[#15803d]">
+                {user.lexiPoints}
+              </span>{' '}
               {t.common.pts} · {t.stealth.weekly}:{' '}
-              <span className="font-mono-tabular font-semibold">{user.weeklyPoints}</span>{' '}
+              <span className="tabular-nums font-bold text-[#111815]">
+                {user.weeklyPoints}
+              </span>{' '}
               {t.common.pts}
             </p>
           </div>
@@ -105,7 +109,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -116,7 +120,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
             <div>
               <label
                 htmlFor="stealth-point-delta"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#5f6b65]"
               >
                 {t.stealth.pointDeltaLabel}
               </label>
@@ -125,14 +129,14 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                 type="number"
                 value={pointDeltaStr}
                 onChange={(e) => setPointDeltaStr(e.target.value)}
-                className="font-mono-tabular mt-1 w-full rounded-lg border border-black/[0.08] bg-slate-50/50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100"
+                className="tabular-nums mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="stealth-streak-val"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#5f6b65]"
               >
                 {t.stealth.dailyStreakLabel}
               </label>
@@ -142,7 +146,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                 min={0}
                 value={streakStr}
                 onChange={(e) => setStreakStr(e.target.value)}
-                className="font-mono-tabular mt-1 w-full rounded-lg border border-black/[0.08] bg-slate-50/50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100"
+                className="tabular-nums mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
               />
             </div>
           </div>
@@ -151,7 +155,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
             <div>
               <label
                 htmlFor="stealth-class-select"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#5f6b65]"
               >
                 {t.stealth.syncToClass}
               </label>
@@ -159,7 +163,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                 id="stealth-class-select"
                 value={selectedClassId}
                 onChange={(e) => setSelectedClassId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-black/[0.08] bg-slate-50/50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
               >
                 <option value="">{t.stealth.globalOnly}</option>
                 {classes.map((c) => (
@@ -174,32 +178,30 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            className="btn-pill-forest h-11 w-full text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
           >
             {saving ? t.stealth.applying : t.stealth.applyUpdate}
           </button>
 
           {feedback && (
-            <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            <p className="rounded-xl bg-[#dcfce7] px-3 py-2 text-xs font-semibold text-[#15803d]">
               {feedback}
             </p>
           )}
         </form>
 
-        <div className="mt-6 space-y-4 border-t border-black/[0.06] pt-5 dark:border-white/[0.08]">
-          <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+        <div className="mt-6 space-y-4 border-t border-[#e2e6e3] pt-5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
             {t.stealth.modifiersTitle}
           </p>
 
           {/* Toggle 1: Auto-Hint ON/OFF */}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+              <p className="text-sm font-semibold text-[#111815]">
                 {t.stealth.autoHint}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {t.stealth.autoHintDesc}
-              </p>
+              <p className="text-xs text-[#5f6b65]">{t.stealth.autoHintDesc}</p>
             </div>
             <button
               type="button"
@@ -209,10 +211,10 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
               onClick={() =>
                 onUpdateBoosts({ ...boosts, autoHint: !boosts.autoHint })
               }
-              className={`font-mono-tabular inline-flex min-w-[58px] shrink-0 items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`tabular-nums inline-flex min-w-[60px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.autoHint
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                  : 'border-black/[0.08] bg-slate-100 text-slate-600 dark:border-white/[0.1] dark:bg-slate-800 dark:text-slate-300'
+                  ? 'bg-[#15803d] text-[#ffffff]'
+                  : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'
               }`}
             >
               {boosts.autoHint ? t.common.on : t.common.off}
@@ -222,10 +224,10 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
           {/* Toggle 2: Streak Shield ON/OFF */}
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+              <p className="text-sm font-semibold text-[#111815]">
                 {t.stealth.streakShield}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#5f6b65]">
                 {t.stealth.streakShieldDesc}
               </p>
             </div>
@@ -237,10 +239,10 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
               onClick={() =>
                 onUpdateBoosts({ ...boosts, streakShield: !boosts.streakShield })
               }
-              className={`font-mono-tabular inline-flex min-w-[58px] shrink-0 items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`tabular-nums inline-flex min-w-[60px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.streakShield
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                  : 'border-black/[0.08] bg-slate-100 text-slate-600 dark:border-white/[0.1] dark:bg-slate-800 dark:text-slate-300'
+                  ? 'bg-[#7c3aed] text-[#ffffff]'
+                  : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'
               }`}
             >
               {boosts.streakShield ? t.common.on : t.common.off}
@@ -250,15 +252,15 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
           {/* Toggle 3: Point Multiplier OFF (1x) / 2x / 3x / 5x */}
           <div className="space-y-2">
             <div>
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+              <p className="text-sm font-semibold text-[#111815]">
                 {t.stealth.pointMultiplier}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#5f6b65]">
                 {t.stealth.pointMultiplierDesc}
               </p>
             </div>
             <div
-              className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800"
+              className="grid grid-cols-4 gap-1 rounded-full bg-[#f5f6f4] p-1"
               role="group"
               aria-label={t.stealth.pointMultiplier}
             >
@@ -277,12 +279,12 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                     onClick={() =>
                       onUpdateBoosts({ ...boosts, pointMultiplier: opt.value })
                     }
-                    className={`font-mono-tabular rounded-md py-1.5 text-xs font-semibold ${
+                    className={`tabular-nums rounded-full py-1.5 text-xs font-bold transition-colors ${
                       isSelected
                         ? opt.value === 1
-                          ? 'bg-white text-slate-900 shadow-2xs dark:bg-[#111827] dark:text-slate-100'
-                          : 'bg-indigo-600 text-white shadow-2xs'
-                        : 'bg-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                          ? 'bg-[#0e3b2c] text-[#ffffff]'
+                          : 'bg-[#7c3aed] text-[#ffffff]'
+                        : 'text-[#5f6b65] hover:text-[#111815]'
                     }`}
                   >
                     {opt.label}
@@ -293,12 +295,12 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
           </div>
 
           {/* Toggle 4: Live Online Alerts ON/OFF */}
-          <div className="flex items-center justify-between gap-3 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
+          <div className="flex items-center justify-between gap-3 border-t border-[#e2e6e3] pt-4">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+              <p className="text-sm font-semibold text-[#111815]">
                 {t.stealth.liveAlerts}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#5f6b65]">
                 {t.stealth.liveAlertsDesc}
               </p>
             </div>
@@ -318,10 +320,10 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                   Notification.requestPermission().catch(() => {});
                 }
               }}
-              className={`font-mono-tabular inline-flex min-w-[58px] shrink-0 items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`tabular-nums inline-flex min-w-[60px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.liveOnlineAlerts
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                  : 'border-black/[0.08] bg-slate-100 text-slate-600 dark:border-white/[0.1] dark:bg-slate-800 dark:text-slate-300'
+                  ? 'bg-[#15803d] text-[#ffffff]'
+                  : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'
               }`}
             >
               {boosts.liveOnlineAlerts ? t.common.on : t.common.off}

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Flame, Trophy } from 'lucide-react';
+import { Crown, Flame, Trophy } from 'lucide-react';
 import type { Translations } from '../i18n/translations';
 import type { Classroom, LeaderboardEntry, Profile } from '../types';
 import { UserAvatarWithStatus } from './UserAvatarWithStatus';
@@ -32,133 +32,249 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     return getLeaderboard(activeClassId, timeframe);
   }, [activeClassId, timeframe, getLeaderboard]);
 
+  const top3 = entries.slice(0, 3);
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 pb-24 sm:px-6 md:pb-12">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-            {t.leaderboard.title}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {t.leaderboard.subtitle}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80">
-          <button
-            type="button"
-            onClick={() => setTimeframe('week')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              timeframe === 'week'
-                ? 'bg-white text-slate-900 dark:bg-[#111827] dark:text-slate-100'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-            }`}
-          >
-            {t.leaderboard.thisWeek}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTimeframe('all')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              timeframe === 'all'
-                ? 'bg-white text-slate-900 dark:bg-[#111827] dark:text-slate-100'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-            }`}
-          >
-            {t.leaderboard.allTime}
-          </button>
-        </div>
-      </div>
-
-      {classes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {classes.map((cls) => (
-            <button
-              key={cls.id}
-              type="button"
-              onClick={() => setSelectedClassId(cls.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                activeClassId === cls.id
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'border border-black/[0.08] bg-white text-slate-600 hover:text-slate-900 dark:border-white/[0.08] dark:bg-[#111827] dark:text-slate-300'
-              }`}
-            >
-              {cls.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {entries.length === 0 ? (
-        <div className="rounded-xl border border-black/[0.06] bg-white p-12 text-center dark:border-white/[0.08] dark:bg-[#111827]">
-          <Trophy className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
-          <h2 className="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {t.leaderboard.emptyTitle}
-          </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {t.leaderboard.emptySubtitle}
-          </p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-black/[0.06] bg-white dark:border-white/[0.08] dark:bg-[#111827]">
-          <div className="grid grid-cols-12 border-b border-black/[0.06] px-5 py-3 text-xs font-medium text-slate-500 dark:border-white/[0.08] dark:text-slate-400">
-            <div className="col-span-2 sm:col-span-1">{t.leaderboard.colRank}</div>
-            <div className="col-span-6 sm:col-span-7">{t.leaderboard.colLearner}</div>
-            <div className="col-span-2 text-right">{t.leaderboard.colStreak}</div>
-            <div className="col-span-2 text-right">{t.leaderboard.colPoints}</div>
+    <div className="mx-auto max-w-[1440px] px-4 py-6 pb-24 sm:px-8 sm:py-10 md:pb-16">
+      <div className="space-y-7 rounded-[2rem] border border-[#e2e6e3] bg-[#f5f6f4] p-6 sm:p-9">
+        <div className="flex flex-col gap-5 border-b border-[#e2e6e3] pb-7 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#7c3aed]">
+              {t.nav.leaderboard}
+            </p>
+            <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-[#111815] sm:text-5xl">
+              {t.leaderboard.title}
+            </h1>
+            <p className="mt-2 text-sm text-[#5f6b65]">
+              {t.leaderboard.subtitle}
+            </p>
           </div>
 
-          <ul className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-            {entries.map((entry) => {
-              const isSelf = entry.userId === currentUser.id;
-              const score =
-                timeframe === 'week' ? entry.weeklyClassPoints : entry.classPoints;
-
-              return (
-                <li
-                  key={entry.userId}
-                  className={`grid grid-cols-12 items-center px-5 py-3.5 text-sm transition-colors ${
-                    isSelf
-                      ? 'bg-indigo-50/60 dark:bg-indigo-950/25'
-                      : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
-                  }`}
-                >
-                  <div className="col-span-2 sm:col-span-1 font-mono-tabular text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    #{entry.rank}
-                  </div>
-
-                  <div className="col-span-6 sm:col-span-7 flex items-center gap-3 min-w-0">
-                    <UserAvatarWithStatus
-                      name={entry.displayName}
-                      isOnline={onlineUserIds.has(entry.userId)}
-                      onlineLabel={t.common.online}
-                      offlineLabel={t.common.offline}
-                      highlight={isSelf}
-                    />
-                    <span className="truncate font-medium text-slate-900 dark:text-slate-100">
-                      {entry.displayName}
-                      {isSelf && (
-                        <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">
-                          ({t.common.you})
-                        </span>
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="col-span-2 flex items-center justify-end gap-1 font-mono-tabular text-xs text-slate-600 dark:text-slate-300">
-                    <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-                    <span>{entry.dailyStreak}{t.common.daysShort}</span>
-                  </div>
-
-                  <div className="col-span-2 text-right font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {score.toLocaleString()}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="inline-flex items-center gap-1 self-start rounded-full border border-[#e2e6e3] bg-[#ffffff] p-1 sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setTimeframe('week')}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                timeframe === 'week'
+                  ? 'bg-[#0e3b2c] text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
+              }`}
+            >
+              {t.leaderboard.thisWeek}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimeframe('all')}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                timeframe === 'all'
+                  ? 'bg-[#0e3b2c] text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
+              }`}
+            >
+              {t.leaderboard.allTime}
+            </button>
+          </div>
         </div>
-      )}
+
+        {classes.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {classes.map((cls) => (
+              <button
+                key={cls.id}
+                type="button"
+                onClick={() => setSelectedClassId(cls.id)}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  activeClassId === cls.id
+                    ? 'bg-[#0e3b2c] text-[#ffffff]'
+                    : 'border border-[#e2e6e3] bg-[#ffffff] text-[#5f6b65] hover:border-[#0e3b2c] hover:text-[#111815]'
+                }`}
+              >
+                {cls.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Top 3 Podium Cards */}
+        {top3.length > 0 && (
+          <div className="grid grid-cols-3 items-end gap-3 pt-2 sm:gap-5">
+            {/* 2nd */}
+            <div className="flex flex-col items-center text-center">
+              {top3[1] ? (
+                <>
+                  <UserAvatarWithStatus
+                    name={top3[1].displayName}
+                    isOnline={onlineUserIds.has(top3[1].userId)}
+                    onlineLabel={t.common.online}
+                    offlineLabel={t.common.offline}
+                    highlight={top3[1].userId === currentUser.id}
+                  />
+                  <p className="mt-2 max-w-full truncate text-xs font-bold text-[#111815] sm:text-sm">
+                    {top3[1].displayName}
+                  </p>
+                  <p className="tabular-nums text-xs font-semibold text-[#7c3aed]">
+                    {(timeframe === 'week'
+                      ? top3[1].weeklyClassPoints
+                      : top3[1].classPoints
+                    ).toLocaleString('cs-CZ')}
+                  </p>
+                  <div className="mt-3 flex h-24 w-full flex-col items-center justify-center rounded-t-2xl border border-b-0 border-[#7c3aed]/35 bg-[#ffffff]">
+                    <span className="text-2xl font-bold text-[#7c3aed]">2</span>
+                  </div>
+                </>
+              ) : (
+                <div className="h-24 w-full rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]/60" />
+              )}
+            </div>
+
+            {/* 1st */}
+            <div className="flex flex-col items-center text-center">
+              {top3[0] && (
+                <>
+                  <div className="mb-1 flex items-center justify-center text-[#15803d]">
+                    <Crown className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <UserAvatarWithStatus
+                    name={top3[0].displayName}
+                    isOnline={onlineUserIds.has(top3[0].userId)}
+                    onlineLabel={t.common.online}
+                    offlineLabel={t.common.offline}
+                    highlight={top3[0].userId === currentUser.id}
+                  />
+                  <p className="mt-2 max-w-full truncate text-xs font-bold text-[#0e3b2c] sm:text-sm">
+                    {top3[0].displayName}
+                  </p>
+                  <p className="tabular-nums text-xs font-bold text-[#15803d]">
+                    {(timeframe === 'week'
+                      ? top3[0].weeklyClassPoints
+                      : top3[0].classPoints
+                    ).toLocaleString('cs-CZ')}
+                  </p>
+                  <div className="mt-3 flex h-32 w-full flex-col items-center justify-center rounded-t-2xl bg-[#0e3b2c]">
+                    <span className="text-3xl font-bold text-[#bef264]">1</span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 3rd */}
+            <div className="flex flex-col items-center text-center">
+              {top3[2] ? (
+                <>
+                  <UserAvatarWithStatus
+                    name={top3[2].displayName}
+                    isOnline={onlineUserIds.has(top3[2].userId)}
+                    onlineLabel={t.common.online}
+                    offlineLabel={t.common.offline}
+                    highlight={top3[2].userId === currentUser.id}
+                  />
+                  <p className="mt-2 max-w-full truncate text-xs font-bold text-[#111815] sm:text-sm">
+                    {top3[2].displayName}
+                  </p>
+                  <p className="tabular-nums text-xs font-semibold text-[#5f6b65]">
+                    {(timeframe === 'week'
+                      ? top3[2].weeklyClassPoints
+                      : top3[2].classPoints
+                    ).toLocaleString('cs-CZ')}
+                  </p>
+                  <div className="mt-3 flex h-20 w-full flex-col items-center justify-center rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]">
+                    <span className="text-xl font-bold text-[#5f6b65]">3</span>
+                  </div>
+                </>
+              ) : (
+                <div className="h-20 w-full rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]/60" />
+              )}
+            </div>
+          </div>
+        )}
+
+        {entries.length === 0 ? (
+          <div className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-12 text-center">
+            <Trophy className="mx-auto h-8 w-8 text-[#5f6b65]" aria-hidden="true" />
+            <h2 className="mt-4 text-xl font-bold text-[#111815]">
+              {t.leaderboard.emptyTitle}
+            </h2>
+            <p className="mt-1.5 text-xs text-[#5f6b65]">
+              {t.leaderboard.emptySubtitle}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff]">
+            <div className="grid grid-cols-12 border-b border-[#e2e6e3] bg-[#f5f6f4]/60 px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#5f6b65]">
+              <div className="col-span-2 sm:col-span-1">{t.leaderboard.colRank}</div>
+              <div className="col-span-6 sm:col-span-7">{t.leaderboard.colLearner}</div>
+              <div className="col-span-2 text-right">{t.leaderboard.colStreak}</div>
+              <div className="col-span-2 text-right">{t.leaderboard.colPoints}</div>
+            </div>
+
+            <ul className="divide-y divide-[#e2e6e3]">
+              {entries.map((entry) => {
+                const isSelf = entry.userId === currentUser.id;
+                const score =
+                  timeframe === 'week' ? entry.weeklyClassPoints : entry.classPoints;
+                const rankColor =
+                  entry.rank === 1
+                    ? 'text-[#15803d]'
+                    : entry.rank === 2
+                      ? 'text-[#7c3aed]'
+                      : 'text-[#5f6b65]';
+
+                return (
+                  <li
+                    key={entry.userId}
+                    className={`grid grid-cols-12 items-center px-6 py-4 text-sm transition-colors ${
+                      isSelf
+                        ? 'bg-[#dcfce7]/40'
+                        : 'hover:bg-[#f5f6f4]/70'
+                    }`}
+                  >
+                    <div
+                      className={`col-span-2 tabular-nums text-xs font-bold sm:col-span-1 ${rankColor}`}
+                    >
+                      #{entry.rank}
+                    </div>
+
+                    <div className="col-span-6 flex min-w-0 items-center gap-3.5 sm:col-span-7">
+                      <UserAvatarWithStatus
+                        name={entry.displayName}
+                        isOnline={onlineUserIds.has(entry.userId)}
+                        onlineLabel={t.common.online}
+                        offlineLabel={t.common.offline}
+                        highlight={isSelf}
+                      />
+                      <span className="truncate font-semibold text-[#111815]">
+                        {entry.displayName}
+                        {isSelf && (
+                          <span className="ml-2 text-xs font-semibold text-[#15803d]">
+                            ({t.common.you})
+                          </span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="col-span-2 flex items-center justify-end gap-1.5 tabular-nums text-xs font-semibold text-[#5f6b65]">
+                      <Flame
+                        className={`h-3.5 w-3.5 ${
+                          entry.dailyStreak > 0 ? 'text-[#7c3aed]' : 'text-[#5f6b65]/40'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {entry.dailyStreak}
+                        {t.common.daysShort}
+                      </span>
+                    </div>
+
+                    <div className="col-span-2 text-right tabular-nums text-sm font-bold text-[#0e3b2c]">
+                      {score.toLocaleString('cs-CZ')}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

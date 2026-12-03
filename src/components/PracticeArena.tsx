@@ -3,11 +3,11 @@ import {
   Check,
   Delete,
   DoorOpen,
+  Lock,
   RotateCcw,
   Save,
   Sparkles,
   ThumbsUp,
-  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -30,12 +30,15 @@ import {
   buildTypeAOptions,
   evaluateAnswerPoints,
   evaluateTranslation,
+  getPointsPerCorrectAnswer,
+  getPracticeModeCycle,
   getStreakMilestoneBonus,
   resolveVisualPromptCue,
   type TranslateCheckResult,
 } from '../utils/learningEngine';
 import { isOwnerEmail } from '../utils/roles';
 import { playTone, resolveTtsPayload, speakWord } from '../utils/sound';
+import { LexiMascot } from './LexiMascot';
 
 interface PracticeArenaProps {
   user: Profile;
@@ -43,6 +46,7 @@ interface PracticeArenaProps {
   items: VocabItem[];
   packageLangMap?: Record<string, string>;
   isMistakeDrill?: boolean;
+  isFirstCompletion?: boolean;
   initialMode: ExerciseMode;
   initialEightType?: EightModeType;
   answerStreak: number;
@@ -80,17 +84,6 @@ interface MilestoneBannerState {
   bonus: number;
 }
 
-const ONE_PT_SINGLE_CYCLE: EightModeType[] = [
-  'A_choice',
-  'B_spelling',
-  'E_missing_letters',
-  'F_visual',
-  'C_pexeso',
-  'D_pairs',
-];
-
-const TWO_PT_CYCLE: EightModeType[] = ['G_typing', 'H_listening'];
-
 interface PracticeQueueEntry {
   item: VocabItem;
   attemptCount: number;
@@ -102,6 +95,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   items,
   packageLangMap,
   isMistakeDrill = false,
+  isFirstCompletion = false,
   initialMode,
   initialEightType,
   answerStreak,
@@ -123,9 +117,13 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const effectiveAutoHint = ownerEligible && stealthBoosts.autoHint;
   const effectiveStreakShield = ownerEligible && stealthBoosts.streakShield;
 
+  const isFirstCompletionMode =
+    !isMistakeDrill && (isFirstCompletion || initialMode === 'first_completion');
+
   const initialDifficulty: PracticeDifficulty =
     initialEightType === 'G_typing' ||
     initialEightType === 'H_listening' ||
+    initialEightType === 'F_visual' ||
     initialMode === 'smart_translate'
       ? '2pt'
       : '1pt';
@@ -135,6 +133,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const [forcedEightType, setForcedEightType] = useState<EightModeType | null>(
     initialEightType ?? null
   );
+  const [cantListenSkippedOnce, setCantListenSkippedOnce] = useState(false);
 
   const [queue, setQueue] = useState<PracticeQueueEntry[]>(() =>
     items.map((item) => ({ item, attemptCount: 0 }))
@@ -151,22 +150,18 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const [exitingSave, setExitingSave] = useState(false);
   const [milestoneBanner, setMilestoneBanner] = useState<MilestoneBannerState | null>(null);
 
-  // Type A & B choice state
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [choiceFeedback, setChoiceFeedback] = useState<'correct' | 'wrong' | null>(null);
 
-  // Type C (Pexeso) & Type D (Pairs) state
   const [pairRoundItems, setPairRoundItems] = useState<VocabItem[]>([]);
   const [pairMatchedIds, setPairMatchedIds] = useState<Set<string>>(new Set());
   const [selectedTopId, setSelectedTopId] = useState<string | null>(null);
   const [selectedBottomId, setSelectedBottomId] = useState<string | null>(null);
   const [wrongPairIds, setWrongPairIds] = useState<[string, string] | null>(null);
 
-  // Type E (Missing Letters) state
   const [filledLetterIds, setFilledLetterIds] = useState<string[]>([]);
   const [missingFeedback, setMissingFeedback] = useState<'correct' | 'wrong' | null>(null);
 
-  // Type F, G, H (Typing / Visual / Listening) state
   const [typedAnswer, setTypedAnswer] = useState('');
   const [translateResult, setTranslateResult] = useState<TranslateCheckResult | null>(null);
 
@@ -193,27 +188,25 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   const currentEntry = queue[0] ?? null;
 
-  // Resolve active 8-mode exercise type based on difficulty slider & step
+  const activeCycle = useMemo(
+    () => getPracticeModeCycle(isFirstCompletionMode, difficulty, items.length),
+    [isFirstCompletionMode, difficulty, items.length]
+  );
+
   const activeEightType: EightModeType = useMemo(() => {
-    if (difficulty === '2pt') {
-      if (forcedEightType === 'G_typing' || forcedEightType === 'H_listening') {
-        return forcedEightType;
-      }
-      return TWO_PT_CYCLE[stepIndex % TWO_PT_CYCLE.length];
+    if (cantListenSkippedOnce) {
+      return 'G_typing';
     }
-    if (forcedEightType && ONE_PT_SINGLE_CYCLE.includes(forcedEightType)) {
+    if (!isFirstCompletionMode && forcedEightType) {
       if ((forcedEightType === 'C_pexeso' || forcedEightType === 'D_pairs') && items.length < 2) {
         return 'A_choice';
       }
       return forcedEightType;
     }
-    // Filter out C_pexeso/D_pairs when fewer than 2 items exist
-    const cycle =
-      items.length >= 2
-        ? ONE_PT_SINGLE_CYCLE
-        : (['A_choice', 'B_spelling', 'E_missing_letters', 'F_visual'] as EightModeType[]);
-    return cycle[stepIndex % cycle.length];
-  }, [difficulty, forcedEightType, stepIndex, items.length]);
+    return activeCycle[stepIndex % activeCycle.length];
+  }, [cantListenSkippedOnce, isFirstCompletionMode, forcedEightType, activeCycle, stepIndex, items.length]);
+
+  const currentBasePoints = getPointsPerCorrectAnswer(isFirstCompletionMode, difficulty);
 
   const resolveLang = (item: VocabItem): string =>
     packageLangMap?.[item.packageId] ?? pkg.targetLang;
@@ -223,7 +216,6 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     speakWord(text, lang);
   };
 
-  // Setup Pexeso (Type C) or Pairs (Type D) round items whenever entering C or D
   useEffect(() => {
     if (activeEightType !== 'C_pexeso' && activeEightType !== 'D_pairs') return;
     const count = activeEightType === 'C_pexeso' ? 4 : 3;
@@ -239,7 +231,6 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setWrongPairIds(null);
   }, [activeEightType, stepIndex, items]);
 
-  // Auto-speak foreign term when entering Type H (Listening)
   useEffect(() => {
     if (
       !sessionFinished &&
@@ -286,13 +277,17 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     const accuracy =
       finalAttempts > 0 ? Math.round((finalCorrect / finalAttempts) * 100) : 100;
     const unsavedPoints = Math.max(0, finalPoints - persistedPointsRef.current);
+    const completedItemCount = isMistakeDrill
+      ? mastered
+      : Math.max(mastered, items.length);
+
     setSavingResult(true);
     try {
       await onCompleteSession({
         packageId: pkg.id,
         pointsEarned: unsavedPoints,
         accuracy,
-        masteredCount: mastered,
+        masteredCount: completedItemCount,
         fallbackPackageId: items[0]?.packageId,
       });
       persistedPointsRef.current += unsavedPoints;
@@ -314,7 +309,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         });
         persistedPointsRef.current += unsaved;
       } catch {
-        // Proceed to exit cleanly
+        // Proceed cleanly
       }
     }
     onExit();
@@ -414,9 +409,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }
 
     setQueue(nextQueue);
+    setCantListenSkippedOnce(false);
     setStepIndex((prev) => prev + 1);
-    // Keep forcedEightType only if not cleared, or cycle smoothly after first item if desired?
-    // When launched from QuickGames, keep the chosen game type unless user flips the bottom slider!
     resetInteractionState();
 
     if (nextQueue.length === 0) {
@@ -429,11 +423,11 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }
   };
 
-  // Switch difficulty mid-session via bottom slider (1 Bod <-> 2 Body)
   const handleSwitchDifficulty = (nextDiff: PracticeDifficulty) => {
-    if (nextDiff === difficulty) return;
+    if (isFirstCompletionMode || nextDiff === difficulty) return;
     setDifficulty(nextDiff);
     setForcedEightType(null);
+    setCantListenSkippedOnce(false);
     resetInteractionState();
   };
 
@@ -451,17 +445,17 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setSessionBonusPoints(0);
     setMaxStreakInSession(streakRef.current);
     setSessionFinished(false);
+    setCantListenSkippedOnce(false);
     resetInteractionState();
   };
 
-  // Memoized puzzle generators for current card
   const typeAOptions = useMemo(() => {
     if (!currentEntry || activeEightType !== 'A_choice') return [];
     return buildTypeAOptions(
       currentEntry.item,
       items,
       currentEntry.attemptCount + stepIndex,
-      5
+      6
     );
   }, [currentEntry, activeEightType, items, stepIndex]);
 
@@ -489,7 +483,6 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     );
   }, [currentEntry, activeEightType]);
 
-  // Shuffled bottom cards for Type C (Pexeso) & Type D (Pairs)
   const pairBottomItems = useMemo(() => {
     if (pairRoundItems.length === 0) return [];
     const copy = [...pairRoundItems];
@@ -502,7 +495,6 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     return copy;
   }, [pairRoundItems, stepIndex]);
 
-  // Type A handler
   const handleTypeAClick = (option: string) => {
     if (!currentEntry || choiceFeedback) return;
     const isCorrect =
@@ -511,13 +503,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setSelectedChoice(option);
     setChoiceFeedback(isCorrect ? 'correct' : 'wrong');
     playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
-    const stats = applyAnswerScore(currentEntry.item, isCorrect, 1);
+    const stats = applyAnswerScore(currentEntry.item, isCorrect, currentBasePoints);
     window.setTimeout(() => {
       advanceQueueAfterItem(isCorrect, stats);
-    }, 650);
+    }, 620);
   };
 
-  // Type B handler
   const handleTypeBClick = (option: string) => {
     if (!currentEntry || choiceFeedback) return;
     const isCorrect =
@@ -525,13 +516,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setSelectedChoice(option);
     setChoiceFeedback(isCorrect ? 'correct' : 'wrong');
     playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
-    const stats = applyAnswerScore(currentEntry.item, isCorrect, 1);
+    const stats = applyAnswerScore(currentEntry.item, isCorrect, currentBasePoints);
     window.setTimeout(() => {
       advanceQueueAfterItem(isCorrect, stats);
-    }, 650);
+    }, 620);
   };
 
-  // Type C (Pexeso) & Type D (Pairs) tap handler
   const handlePairTileTap = (side: 'top' | 'bottom', itemId: string) => {
     if (pairMatchedIds.has(itemId) || wrongPairIds) return;
 
@@ -547,7 +537,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       if (nextTop === nextBottom) {
         const matchedItem = pairRoundItems.find((it) => it.id === nextTop) ?? null;
         playTone('correct', soundEnabled);
-        const stats = applyAnswerScore(matchedItem, true, 1);
+        const stats = applyAnswerScore(matchedItem, true, currentBasePoints);
         const nextMatched = new Set(pairMatchedIds);
         nextMatched.add(nextTop);
         setPairMatchedIds(nextMatched);
@@ -574,7 +564,6 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }
   };
 
-  // Type E (Missing letters) tile tap
   const handleMissingLetterTap = (tileId: string) => {
     if (!currentEntry || !typeEPuzzle || missingFeedback) return;
     if (filledLetterIds.includes(tileId)) return;
@@ -596,15 +585,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
       setMissingFeedback(isCorrect ? 'correct' : 'wrong');
       playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
-      const stats = applyAnswerScore(currentEntry.item, isCorrect, 1);
+      const stats = applyAnswerScore(currentEntry.item, isCorrect, currentBasePoints);
 
       window.setTimeout(() => {
         advanceQueueAfterItem(isCorrect, stats);
-      }, 700);
+      }, 680);
     }
   };
 
-  // Type F, G, H submit handler
   const handleTypingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentEntry) return;
@@ -618,7 +606,6 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       return;
     }
 
-    const basePts = activeEightType === 'F_visual' ? 1 : 2;
     const check = evaluateTranslation(
       typedAnswer,
       currentEntry.item.term,
@@ -626,7 +613,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     );
     setTranslateResult(check);
     playTone(check.isCorrect ? 'correct' : 'wrong', soundEnabled);
-    const stats = applyAnswerScore(currentEntry.item, check.isCorrect, basePts);
+    const stats = applyAnswerScore(currentEntry.item, check.isCorrect, currentBasePoints);
 
     if (check.isCorrect) {
       window.setTimeout(() => {
@@ -635,14 +622,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }
   };
 
-  // Type H: "Teď nemůžu poslouchat" -> skips listening without breaking streak & switches to typing
   const handleCantListenSkip = () => {
     if (activeEightType !== 'H_listening') return;
-    setForcedEightType('G_typing');
+    setCantListenSkippedOnce(true);
     resetInteractionState();
   };
 
-  // Owner stealth trigger on top points counter
   const handleExercisePointsClick = () => {
     if (!ownerEligible || !onOpenStealthModal) return;
     const now = Date.now();
@@ -682,70 +667,83 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const remainingToMilestone = nextMilestone - answerStreak;
   const nextMilestoneBonus = getStreakMilestoneBonus(nextMilestone);
 
+  const mascotMood: 'neutral' | 'happy' | 'oops' =
+    choiceFeedback === 'correct' ||
+    missingFeedback === 'correct' ||
+    translateResult?.isCorrect ||
+    Boolean(milestoneBanner)
+      ? 'happy'
+      : choiceFeedback === 'wrong' ||
+          missingFeedback === 'wrong' ||
+          (translateResult && !translateResult.isCorrect) ||
+          Boolean(wrongPairIds)
+        ? 'oops'
+        : 'neutral';
+
   if (sessionFinished) {
     const accuracy =
       totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 100;
     return (
-      <div className="bg-honeycomb flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="flex min-h-screen items-center justify-center bg-[#f5f6f4] px-4 py-12 text-[#111815]">
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.2 }}
-          className="w-full max-w-xl rounded-3xl border border-black/[0.08] bg-white p-8 text-center shadow-xl dark:border-white/[0.1] dark:bg-[#111827]"
+          transition={{ duration: 0.22 }}
+          className="w-full max-w-[640px] rounded-[2rem] border border-[#e2e6e3] bg-[#ffffff] p-8 text-center shadow-sm sm:p-10"
         >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-            <Check className="h-7 w-7 stroke-[2.5]" aria-hidden="true" />
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dcfce7]">
+            <LexiMascot variant="dark" mood="happy" className="h-11 w-11" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">
+          <h1 className="mt-5 text-3xl font-bold tracking-tight text-[#111815] sm:text-4xl">
             {t.practice.sessionComplete}
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-sm font-medium text-[#5f6b65]">
             {pkg.title} · {savingResult ? t.practice.syncingProgress : t.practice.progressSaved}
           </p>
-          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+          <p className="mt-1 text-xs text-[#5f6b65]/80">
             {t.practice.unlimitedRepeatsHint}
           </p>
 
-          <div className="mt-6 grid grid-cols-2 gap-4 border-y border-black/[0.06] py-5 sm:grid-cols-4 dark:border-white/[0.08]">
-            <div>
-              <p className="font-mono-tabular text-2xl font-bold text-[#2563c9] dark:text-blue-400">
+          <div className="mt-7 grid grid-cols-2 divide-x divide-y divide-[#e2e6e3] rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] sm:grid-cols-4 sm:divide-y-0">
+            <div className="p-4">
+              <p className="tabular-nums text-2xl font-bold text-[#0e3b2c]">
                 +{sessionPoints}
               </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
                 {t.practice.lexiPoints}
               </p>
             </div>
-            <div>
-              <p className="font-mono-tabular text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+            <div className="p-4">
+              <p className="tabular-nums text-2xl font-bold text-[#7c3aed]">
                 +{sessionBonusPoints}
               </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
                 {t.practice.streakBonusLabel}
               </p>
             </div>
-            <div>
-              <p className="font-mono-tabular text-2xl font-bold text-slate-900 dark:text-white">
+            <div className="p-4">
+              <p className="tabular-nums text-2xl font-bold text-[#111815]">
                 {accuracy}%
               </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
                 {t.practice.accuracy}
               </p>
             </div>
-            <div>
-              <p className="font-mono-tabular text-2xl font-bold text-amber-600 dark:text-amber-400">
+            <div className="p-4">
+              <p className="tabular-nums text-2xl font-bold text-[#15803d]">
                 {Math.max(answerStreak, maxStreakInSession)}
               </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
                 {t.practice.peakCombo}
               </p>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <button
               type="button"
               onClick={handlePracticeAgain}
-              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#2563c9] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-700"
+              className="btn-pill-forest inline-flex h-12 flex-1 items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.1em]"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>{t.practice.practiceAgain}</span>
@@ -753,7 +751,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-2xl border border-black/[0.1] bg-white px-4 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100"
+              className="btn-pill-outline inline-flex h-12 flex-1 items-center justify-center text-xs font-semibold uppercase tracking-[0.1em]"
             >
               {t.practice.backToDashboard}
             </button>
@@ -764,16 +762,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   }
 
   return (
-    <div className="bg-honeycomb flex min-h-screen flex-col justify-between px-3 py-4 sm:px-6 sm:py-6">
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col space-y-4">
-        {/* 1. HORNÍ TMAVÝ INFO BAR */}
-        <header className="flex items-center justify-between gap-3 rounded-2xl bg-[#161922] px-4 py-3 text-white shadow-lg">
-          {/* Left: Trophy + Progress bar */}
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <Trophy className="h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" />
-            <div className="h-2.5 w-full max-w-[140px] overflow-hidden rounded-full bg-white/15">
+    <div className="flex min-h-screen flex-col justify-between bg-[#f5f6f4] px-4 py-5 text-[#111815] sm:px-6 sm:py-8">
+      <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col space-y-5">
+        {/* 1. TOP HUD BAR */}
+        <header className="flex items-center justify-between gap-3 rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] px-4 py-3 shadow-sm">
+          {/* Left: Reactive Mascot + Green-to-Violet Progress Bar */}
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <LexiMascot variant="dark" mood={mascotMood} className="h-8 w-8 shrink-0" />
+            <div className="h-2 w-full max-w-[160px] overflow-hidden rounded-full bg-[#f5f6f4]">
               <motion.div
-                className="h-full rounded-full bg-emerald-400"
+                className="h-full rounded-full bg-gradient-to-r from-[#15803d] to-[#7c3aed]"
                 initial={false}
                 animate={{ width: `${progressPct}%` }}
                 transition={{ type: 'spring', stiffness: 260, damping: 28 }}
@@ -781,48 +779,58 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             </div>
           </div>
 
-          {/* Center: Live Total LexiPoints (with Owner stealth trigger) */}
+          {/* Center: Live LexiPoints Green-Mint Pill (with Owner stealth trigger) */}
           <div
             onClick={ownerEligible ? handleExercisePointsClick : undefined}
             onTouchStart={ownerEligible ? handleExerciseTouchStart : undefined}
             onTouchEnd={ownerEligible ? handleExerciseTouchEnd : undefined}
             onTouchCancel={ownerEligible ? handleExerciseTouchEnd : undefined}
             data-testid="practice-lexipoints"
-            className="select-none text-center font-mono-tabular text-sm sm:text-base font-bold text-emerald-400"
+            className="cursor-default select-none rounded-full bg-[#dcfce7] px-3.5 py-1.5 text-center tabular-nums text-xs font-bold text-[#0e3b2c] sm:text-sm"
           >
             <span data-testid="practice-total-points">
               {liveTotalPoints.toLocaleString('cs-CZ')} LexiPoints
             </span>
           </div>
 
-          {/* Right: Consecutive Answer Streak + ThumbsUp + Sound toggle */}
+          {/* Right: Consecutive Answer Streak + Sound toggle */}
           <div className="flex flex-1 items-center justify-end gap-2">
             <span
               data-testid="practice-streak"
               title={t.practice.nextMilestoneHint(remainingToMilestone, nextMilestoneBonus)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1 font-mono-tabular text-xs sm:text-sm font-bold text-white"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 tabular-nums text-xs font-bold ${
+                answerStreak > 0
+                  ? 'bg-[#ede9fe] text-[#4c1d95]'
+                  : 'bg-[#f5f6f4] text-[#5f6b65]'
+              }`}
             >
               <span>{answerStreak}</span>
-              <ThumbsUp className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
 
             <button
               type="button"
               onClick={onToggleSound}
               aria-label={soundEnabled ? t.settings.muted : t.settings.enabled}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
+              className="btn-pill-outline inline-flex h-9 w-9 items-center justify-center"
             >
               {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
           </div>
         </header>
 
-        {/* Sub-info row: Lesson title + Mode badge + Next milestone */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-          <span>
-            {pkg.title} · {t.practice.modeTypeLabels[activeEightType]}
-          </span>
-          <span className="font-mono-tabular text-amber-700 dark:text-amber-400">
+        {/* Sub-info Row: Package Title · Mode Label · Points Tier · Next Milestone */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-[#5f6b65]">
+            <span className="font-bold text-[#111815]">{pkg.title}</span>
+            <span>·</span>
+            <span>{t.practice.modeTypeLabels[activeEightType]}</span>
+            <span>·</span>
+            <span className="tabular-nums rounded-full bg-[#dcfce7] px-2 py-0.5 font-bold text-[#15803d]">
+              +{currentBasePoints} b.
+            </span>
+          </div>
+          <span className="tabular-nums text-[11px] font-medium text-[#5f6b65]">
             {t.practice.nextMilestoneHint(remainingToMilestone, nextMilestoneBonus)}
           </span>
         </div>
@@ -838,39 +846,39 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               initial={{ opacity: 0, y: -6, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.14 }}
-              className="flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-400 bg-amber-100 px-4 py-3 text-sm font-bold text-amber-950 shadow-sm"
+              transition={{ duration: 0.16 }}
+              className="flex items-center justify-center gap-2 rounded-2xl border border-[#15803d]/30 bg-[#dcfce7] px-4 py-3 text-xs font-bold text-[#0e3b2c] sm:text-sm"
             >
-              <Sparkles className="h-4 w-4 text-amber-600 shrink-0" aria-hidden="true" />
+              <Sparkles className="h-4 w-4 shrink-0 text-[#15803d]" aria-hidden="true" />
               <span>{t.practice.milestoneToast(milestoneBanner.streak, milestoneBanner.bonus)}</span>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* 2. HLAVNÍ HERNÍ PLOCHA (TYPES A–H) */}
-        <div className="my-auto rounded-3xl border border-black/[0.08] bg-white/95 p-5 shadow-md sm:p-7 dark:border-white/[0.1] dark:bg-[#111827]">
-          {/* TYPE A: Zvol správný překlad (5-6 stacked blue buttons) */}
+        {/* 2. MAIN EDITORIAL EXERCISE CARD (TYPES A–H) */}
+        <div className="my-auto rounded-[2rem] border border-[#e2e6e3] bg-[#ffffff] p-6 shadow-sm sm:p-9">
+          {/* TYPE A: Zvol správný překlad */}
           {activeEightType === 'A_choice' && currentEntry && (
-            <div className="space-y-4">
-              <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="space-y-6">
+              <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
                 {t.practice.chooseCorrectTranslation}
               </p>
 
-              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#166534] px-5 py-4 text-white shadow-sm">
-                <span className="text-lg sm:text-xl font-bold tracking-tight mx-auto">
-                  &gt; {currentEntry.item.term} &lt;
+              <div className="flex items-center justify-between gap-4 border-b border-[#e2e6e3] pb-6">
+                <span className="mx-auto text-center text-3xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
+                  {currentEntry.item.term}
                 </span>
                 <button
                   type="button"
                   onClick={() => speakItemTerm(currentEntry.item)}
                   aria-label={`${t.practice.pronounce} ${currentEntry.item.term}`}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c] transition-colors hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
-                  <Volume2 className="h-4 w-4" />
+                  <Volume2 className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {typeAOptions.map((option) => {
                   const isCorrectOpt =
                     option.trim().toLowerCase() ===
@@ -879,17 +887,17 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   const showStealth = effectiveAutoHint && isCorrectOpt && !choiceFeedback;
 
                   let btnClass =
-                    'bg-[#2563c9] hover:bg-blue-700 text-white border-transparent';
+                    'border-transparent bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed] hover:bg-[#ede9fe]';
                   if (choiceFeedback) {
                     if (isCorrectOpt) {
-                      btnClass = 'bg-emerald-600 text-white border-emerald-400';
+                      btnClass = 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c]';
                     } else if (isPicked) {
-                      btnClass = 'bg-red-600 text-white border-red-400';
+                      btnClass = 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]';
                     } else {
-                      btnClass = 'bg-slate-200 text-slate-500 border-transparent';
+                      btnClass = 'border-transparent bg-[#f5f6f4] text-[#5f6b65]/45';
                     }
                   } else if (showStealth) {
-                    btnClass = 'bg-[#2563c9] text-white ring-2 ring-amber-300';
+                    btnClass = 'border-[#15803d]/60 border-dashed bg-[#dcfce7]/50 text-[#0e3b2c]';
                   }
 
                   return (
@@ -898,7 +906,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       disabled={Boolean(choiceFeedback)}
                       onClick={() => handleTypeAClick(option)}
-                      className={`w-full min-h-[48px] rounded-2xl border px-4 py-3 text-center text-sm sm:text-base font-bold shadow-xs transition-all active:scale-[0.99] ${btnClass}`}
+                      className={`min-h-[52px] rounded-2xl border-[1.5px] px-4 py-3 text-center text-sm font-semibold transition-all active:scale-[0.99] sm:text-base ${btnClass}`}
                     >
                       {option}
                     </button>
@@ -908,20 +916,20 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             </div>
           )}
 
-          {/* TYPE B: Vyber správně napsané slovo (Pravopis / Chytáky) */}
+          {/* TYPE B: Vyber správně napsané slovo */}
           {activeEightType === 'B_spelling' && currentEntry && (
-            <div className="space-y-4">
-              <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="space-y-6">
+              <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
                 {t.practice.chooseCorrectSpelling}
               </p>
 
-              <div className="rounded-2xl border border-slate-200 bg-slate-100 px-5 py-5 text-center dark:border-slate-700 dark:bg-slate-800">
-                <p className="text-xl font-bold text-slate-900 dark:text-white">
+              <div className="border-b border-[#e2e6e3] pb-6 text-center">
+                <p className="text-3xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
                   {currentEntry.item.translation}
                 </p>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {typeBOptions.map((option) => {
                   const isCorrectOpt =
                     option.trim().toLowerCase() ===
@@ -929,17 +937,18 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   const isPicked = selectedChoice === option;
                   const showStealth = effectiveAutoHint && isCorrectOpt && !choiceFeedback;
 
-                  let btnClass = 'bg-[#2563c9] hover:bg-blue-700 text-white';
+                  let btnClass =
+                    'border-transparent bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed] hover:bg-[#ede9fe]';
                   if (choiceFeedback) {
                     if (isCorrectOpt) {
-                      btnClass = 'bg-emerald-600 text-white';
+                      btnClass = 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c]';
                     } else if (isPicked) {
-                      btnClass = 'bg-red-600 text-white';
+                      btnClass = 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]';
                     } else {
-                      btnClass = 'bg-slate-200 text-slate-500';
+                      btnClass = 'border-transparent bg-[#f5f6f4] text-[#5f6b65]/45';
                     }
                   } else if (showStealth) {
-                    btnClass = 'bg-[#2563c9] text-white ring-2 ring-amber-300';
+                    btnClass = 'border-[#15803d]/60 border-dashed bg-[#dcfce7]/50 text-[#0e3b2c]';
                   }
 
                   return (
@@ -948,7 +957,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       disabled={Boolean(choiceFeedback)}
                       onClick={() => handleTypeBClick(option)}
-                      className={`w-full min-h-[52px] rounded-2xl px-4 py-3 text-center text-base font-bold shadow-xs transition-all active:scale-[0.99] ${btnClass}`}
+                      className={`min-h-[54px] w-full rounded-2xl border-[1.5px] px-5 py-3.5 text-center text-base font-semibold transition-all active:scale-[0.99] sm:text-lg ${btnClass}`}
                     >
                       {option}
                     </button>
@@ -960,13 +969,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
           {/* TYPE C: Najdi všechny dvojice (Pexeso) */}
           {activeEightType === 'C_pexeso' && (
-            <div className="space-y-4">
-              <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="space-y-5">
+              <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
                 {t.practice.findAllPairs}
               </p>
 
-              {/* Top row: 4 teal-blue ? cards (foreign term) */}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {pairRoundItems.map((it) => {
                   const isMatched = pairMatchedIds.has(it.id);
                   const isSelected = selectedTopId === it.id;
@@ -979,14 +987,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       disabled={isMatched}
                       onClick={() => handlePairTileTap('top', it.id)}
-                      className={`min-h-[82px] rounded-2xl p-2.5 text-center text-xs sm:text-sm font-bold text-white shadow-xs transition-all ${
+                      className={`min-h-[84px] rounded-2xl border-[1.5px] p-3 text-center text-xs font-semibold transition-all sm:text-sm ${
                         isMatched
-                          ? 'bg-emerald-600 opacity-50'
+                          ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-65'
                           : isWrong
-                            ? 'bg-red-600'
+                            ? 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
                             : isSelected
-                              ? 'bg-[#0891b2] ring-3 ring-amber-300'
-                              : 'bg-[#0e7490] hover:bg-[#0891b2]'
+                              ? 'border-[#7c3aed] bg-[#ede9fe] text-[#4c1d95]'
+                              : 'border-transparent bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed]'
                       }`}
                     >
                       {isFlipped ? it.term : '?'}
@@ -995,17 +1003,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 })}
               </div>
 
-              {/* Bottom row: 4 deep-blue ? cards (Czech translation) */}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {pairBottomItems.map((it) => {
                   const isMatched = pairMatchedIds.has(it.id);
                   const isSelected = selectedBottomId === it.id;
                   const isWrong = wrongPairIds?.[1] === it.id;
                   const isFlipped = isMatched || isSelected || isWrong;
                   const isStealthHint =
-                    effectiveAutoHint &&
-                    selectedTopId === it.id &&
-                    !isMatched;
+                    effectiveAutoHint && selectedTopId === it.id && !isMatched;
 
                   return (
                     <button
@@ -1013,16 +1018,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       disabled={isMatched}
                       onClick={() => handlePairTileTap('bottom', it.id)}
-                      className={`min-h-[82px] rounded-2xl p-2.5 text-center text-xs sm:text-sm font-bold text-white shadow-xs transition-all ${
+                      className={`min-h-[84px] rounded-2xl border-[1.5px] p-3 text-center text-xs font-semibold transition-all sm:text-sm ${
                         isMatched
-                          ? 'bg-emerald-600 opacity-50'
+                          ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-65'
                           : isWrong
-                            ? 'bg-red-600'
+                            ? 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
                             : isSelected
-                              ? 'bg-[#2563c9] ring-3 ring-amber-300'
+                              ? 'border-[#7c3aed] bg-[#ede9fe] text-[#4c1d95]'
                               : isStealthHint
-                                ? 'bg-[#1e3a8a] ring-2 ring-amber-300'
-                                : 'bg-[#1e3a8a] hover:bg-[#2563c9]'
+                                ? 'border-[#15803d]/60 border-dashed bg-[#dcfce7]/50 text-[#0e3b2c]'
+                                : 'border-transparent bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed]'
                       }`}
                     >
                       {isFlipped ? it.translation : '?'}
@@ -1033,15 +1038,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             </div>
           )}
 
-          {/* TYPE D: Označ správný pár (3 dark-green Czech top + 3 blue foreign bottom) */}
+          {/* TYPE D: Označ správný pár */}
           {activeEightType === 'D_pairs' && (
-            <div className="space-y-4">
-              <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="space-y-5">
+              <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
                 {t.practice.matchCorrectPair}
               </p>
 
-              {/* Top: 3 dark green Czech buttons */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {pairRoundItems.map((it) => {
                   const isMatched = pairMatchedIds.has(it.id);
                   const isSelected = selectedTopId === it.id;
@@ -1053,14 +1057,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       disabled={isMatched}
                       onClick={() => handlePairTileTap('top', it.id)}
-                      className={`w-full min-h-[46px] rounded-2xl px-4 py-2.5 text-center text-sm font-bold text-white transition-all ${
+                      className={`min-h-[48px] w-full rounded-2xl border-[1.5px] px-4 py-2.5 text-center text-sm font-semibold transition-all ${
                         isMatched
-                          ? 'bg-emerald-500 opacity-40'
+                          ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-55'
                           : isWrong
-                            ? 'bg-red-600'
+                            ? 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
                             : isSelected
-                              ? 'bg-[#15803d] ring-3 ring-amber-300'
-                              : 'bg-[#166534] hover:bg-[#15803d]'
+                              ? 'border-[#7c3aed] bg-[#ede9fe] text-[#4c1d95]'
+                              : 'border-transparent bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed]'
                       }`}
                     >
                       {it.translation}
@@ -1069,10 +1073,9 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 })}
               </div>
 
-              <div className="h-px bg-slate-200 dark:bg-slate-700" />
+              <div className="h-px bg-[#e2e6e3]" />
 
-              {/* Bottom: 3 blue foreign term buttons */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {pairBottomItems.map((it) => {
                   const isMatched = pairMatchedIds.has(it.id);
                   const isSelected = selectedBottomId === it.id;
@@ -1081,21 +1084,21 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                     effectiveAutoHint && selectedTopId === it.id && !isMatched;
 
                   return (
-                    <div key={`pair-bot-${it.id}`} className="flex items-center gap-2">
+                    <div key={`pair-bot-${it.id}`} className="flex items-center gap-2.5">
                       <button
                         type="button"
                         disabled={isMatched}
                         onClick={() => handlePairTileTap('bottom', it.id)}
-                        className={`flex-1 min-h-[46px] rounded-2xl px-4 py-2.5 text-center text-sm font-bold text-white transition-all ${
+                        className={`min-h-[48px] flex-1 rounded-2xl border-[1.5px] px-4 py-2.5 text-center text-sm font-semibold transition-all ${
                           isMatched
-                            ? 'bg-emerald-500 opacity-40'
+                            ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-55'
                             : isWrong
-                              ? 'bg-red-600'
+                              ? 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
                               : isSelected
-                                ? 'bg-blue-500 ring-3 ring-amber-300'
+                                ? 'border-[#7c3aed] bg-[#ede9fe] text-[#4c1d95]'
                                 : isStealthHint
-                                  ? 'bg-[#2563c9] ring-2 ring-amber-300'
-                                  : 'bg-[#2563c9] hover:bg-blue-700'
+                                  ? 'border-[#15803d]/60 border-dashed bg-[#dcfce7]/50 text-[#0e3b2c]'
+                                  : 'border-transparent bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed]'
                         }`}
                       >
                         {it.term}
@@ -1104,7 +1107,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                         type="button"
                         onClick={() => speakItemTerm(it)}
                         aria-label={`${t.practice.pronounce} ${it.term}`}
-                        className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-blue-600 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
+                        className="inline-flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-2xl bg-[#dcfce7] text-[#0e3b2c] transition-colors hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                       >
                         <Volume2 className="h-4 w-4" />
                       </button>
@@ -1117,26 +1120,24 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
           {/* TYPE E: Doplň chybějící písmena */}
           {activeEightType === 'E_missing_letters' && currentEntry && typeEPuzzle && (
-            <div className="space-y-5">
-              <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="space-y-6">
+              <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
                 {t.practice.fillMissingLetters}
               </p>
 
-              {/* Gray Czech meaning box */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-100 px-5 py-4 text-center dark:border-slate-700 dark:bg-slate-800">
-                <p className="text-lg font-bold text-slate-900 dark:text-white">
+              <div className="border-b border-[#e2e6e3] pb-5 text-center">
+                <p className="text-3xl font-bold leading-tight text-[#111815] sm:text-[2.2rem]">
                   {currentEntry.item.translation}
                 </p>
               </div>
 
-              {/* Blue word box with blanks */}
               <div
-                className={`flex flex-wrap items-center justify-center gap-1 rounded-2xl px-5 py-4 font-mono-tabular text-2xl font-bold text-white shadow-sm ${
+                className={`flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border px-5 py-5 tabular-nums text-2xl font-bold sm:text-3xl ${
                   missingFeedback === 'correct'
-                    ? 'bg-emerald-600'
+                    ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c]'
                     : missingFeedback === 'wrong'
-                      ? 'bg-red-600'
-                      : 'bg-[#2563c9]'
+                      ? 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
+                      : 'border-[#e2e6e3] bg-[#f5f6f4] text-[#111815]'
                 }`}
               >
                 {typeEPuzzle.slots.map((slot) => {
@@ -1148,14 +1149,19 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   }
                   const blankPos = typeEPuzzle.blankIndices.indexOf(slot.index);
                   const chosenId = filledLetterIds[blankPos];
+                  const isNextCursor = blankPos === filledLetterIds.length;
                   const chosenChar = chosenId
                     ? typeEPuzzle.letterBank.find((b) => b.id === chosenId)?.char ?? '_'
                     : '_';
                   return (
                     <span
                       key={slot.index}
-                      className={`inline-flex min-w-[22px] justify-center border-b-2 px-0.5 ${
-                        chosenId ? 'border-amber-300 text-amber-200' : 'border-white/70 text-white/70'
+                      className={`inline-flex min-w-[26px] justify-center border-b-2 px-1 ${
+                        chosenId
+                          ? 'border-[#15803d] text-[#15803d]'
+                          : isNextCursor
+                            ? 'border-[#7c3aed] text-[#7c3aed]'
+                            : 'border-[#5f6b65]/35 text-[#5f6b65]/45'
                       }`}
                     >
                       {chosenChar}
@@ -1164,8 +1170,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 })}
               </div>
 
-              {/* Dark gray square letter buttons */}
-              <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
                 {typeEPuzzle.letterBank.map((tile) => {
                   const used = filledLetterIds.includes(tile.id);
                   return (
@@ -1174,10 +1179,10 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       disabled={used || Boolean(missingFeedback)}
                       onClick={() => handleMissingLetterTap(tile.id)}
-                      className={`flex h-12 w-12 items-center justify-center rounded-xl font-mono-tabular text-lg font-bold text-white shadow-xs transition-all ${
+                      className={`flex h-12 w-12 items-center justify-center rounded-2xl border text-lg font-bold transition-all ${
                         used
-                          ? 'bg-slate-300 text-slate-500 opacity-35'
-                          : 'bg-[#374151] hover:bg-slate-700 active:scale-95'
+                          ? 'border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65]/30 opacity-45'
+                          : 'border-[#e2e6e3] bg-[#ffffff] text-[#111815] hover:border-[#7c3aed] hover:bg-[#ede9fe] hover:text-[#4c1d95] active:scale-95'
                       }`}
                     >
                       {tile.char}
@@ -1189,7 +1194,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   disabled={filledLetterIds.length === 0 || Boolean(missingFeedback)}
                   onClick={() => setFilledLetterIds((prev) => prev.slice(0, -1))}
                   aria-label={t.practice.backspace}
-                  className="flex h-12 items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                  className="btn-pill-outline flex h-12 items-center justify-center gap-1.5 px-4 text-xs font-semibold disabled:opacity-35"
                 >
                   <Delete className="h-4 w-4" />
                   <span>{t.practice.clearWord}</span>
@@ -1200,23 +1205,27 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
           {/* TYPE F: Co je na obrázku? */}
           {activeEightType === 'F_visual' && currentEntry && typeFCue && (
-            <form onSubmit={handleTypingSubmit} className="space-y-4">
-              <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <form onSubmit={handleTypingSubmit} className="space-y-5">
+              <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
                 {t.practice.whatsInPicture}
               </p>
 
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-800/70">
-                <span className="text-6xl leading-none" role="img" aria-label={currentEntry.item.translation}>
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-6 text-center">
+                <span
+                  className="text-6xl leading-none"
+                  role="img"
+                  aria-label={currentEntry.item.translation}
+                >
                   {typeFCue.emoji}
                 </span>
-                <p className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">
+                <p className="mt-4 text-3xl font-bold text-[#111815]">
                   {currentEntry.item.translation}
                 </p>
-                <p className="mt-1 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1.5 text-xs font-medium text-[#5f6b65]">
                   {t.practice.startsWith} „{currentEntry.item.term.slice(0, 2)}…“
                 </p>
                 {effectiveAutoHint && (
-                  <p className="mt-1 font-mono-tabular text-xs text-blue-600">
+                  <p className="mt-1.5 text-xs font-bold text-[#15803d]">
                     {currentEntry.item.term}
                   </p>
                 )}
@@ -1229,52 +1238,52 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 disabled={Boolean(translateResult)}
                 placeholder={t.practice.typePlaceholder}
                 autoFocus
-                className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-center text-base font-bold text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-5 py-4 text-center text-xl font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
               />
 
               {translateResult && (
                 <div
                   className={`rounded-2xl border px-4 py-3 text-center text-sm font-bold ${
                     translateResult.isCorrect
-                      ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
-                      : 'border-red-400 bg-red-50 text-red-800'
+                      ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c]'
+                      : 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
                   }`}
                 >
                   {translateResult.isCorrect
-                    ? `${t.practice.exactMatch} (+1 b.)`
+                    ? `${t.practice.exactMatch} (+${currentBasePoints} b.)`
                     : `${t.practice.expected}: ${currentEntry.item.term}`}
                 </div>
               )}
 
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-2xl bg-[#2563c9] px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-blue-700"
+                className="btn-pill-forest h-12 w-full text-xs font-semibold uppercase tracking-[0.12em]"
               >
                 {translateResult ? t.practice.continueBtn : t.practice.checkAnswer}
               </button>
             </form>
           )}
 
-          {/* TYPE G: Přelož (2 Body - Psaní na klávesnici) */}
+          {/* TYPE G: Přelož (Exact keyboard typing) */}
           {activeEightType === 'G_typing' && currentEntry && (
-            <form onSubmit={handleTypingSubmit} className="space-y-4">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+            <form onSubmit={handleTypingSubmit} className="space-y-5">
+              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.12em] text-[#5f6b65]">
                 <span>{t.practice.typeCorrectTranslation}</span>
                 <button
                   type="button"
                   onClick={onToggleDiacritics}
-                  className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  className="rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-3 py-1 text-[10px] font-semibold text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:text-[#111815]"
                 >
                   {t.practice.accents}: {diacriticsLenient ? t.practice.lenient : t.practice.strict}
                 </button>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-slate-100 px-5 py-5 text-center dark:border-slate-700 dark:bg-slate-800">
-                <p className="text-xl font-bold text-slate-900 dark:text-white">
+              <div className="border-b border-[#e2e6e3] pb-6 pt-2 text-center">
+                <p className="text-3xl font-bold leading-tight text-[#111815] sm:text-[2.4rem]">
                   {currentEntry.item.translation}
                 </p>
                 {effectiveAutoHint && (
-                  <p className="mt-1.5 font-mono-tabular text-xs text-blue-600">
+                  <p className="mt-2 text-xs font-bold text-[#15803d]">
                     {currentEntry.item.term}
                   </p>
                 )}
@@ -1287,53 +1296,53 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 disabled={Boolean(translateResult)}
                 placeholder={t.practice.typePlaceholder}
                 autoFocus
-                className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-center text-base font-bold text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-5 py-4 text-center text-xl font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
               />
 
               {translateResult && (
                 <div
                   className={`rounded-2xl border px-4 py-3 text-center text-sm font-bold ${
                     translateResult.isCorrect
-                      ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
-                      : 'border-red-400 bg-red-50 text-red-800'
+                      ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c]'
+                      : 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
                   }`}
                 >
                   {translateResult.isCorrect
-                    ? `${t.practice.exactMatch} (+2 b.)`
+                    ? `${t.practice.exactMatch} (+${currentBasePoints} b.)`
                     : `${t.practice.expected}: ${currentEntry.item.term}`}
                 </div>
               )}
 
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-2xl bg-[#2563c9] px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-blue-700"
+                className="btn-pill-forest h-12 w-full text-xs font-semibold uppercase tracking-[0.12em]"
               >
                 {translateResult ? t.practice.continueBtn : t.practice.checkAnswer}
               </button>
             </form>
           )}
 
-          {/* TYPE H: Vyslechni a napiš (2 Body - TTS cizojazyčný poslech) */}
+          {/* TYPE H: Vyslechni a napiš (TTS foreign listening + typing) */}
           {activeEightType === 'H_listening' && currentEntry && (
-            <form onSubmit={handleTypingSubmit} className="space-y-4">
-              <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <form onSubmit={handleTypingSubmit} className="space-y-5">
+              <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
                 {t.practice.listenAndTypePrompt}
               </p>
 
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-cyan-200 bg-cyan-50/70 p-6 dark:border-cyan-500/30 dark:bg-cyan-950/30">
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-7">
                 <button
                   type="button"
                   onClick={() => speakItemTerm(currentEntry.item)}
                   aria-label={`${t.practice.pronounce} ${currentEntry.item.term}`}
-                  className="inline-flex h-20 w-20 items-center justify-center rounded-full bg-[#2563c9] text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
+                  className="inline-flex h-20 w-20 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c] shadow-sm transition-all hover:scale-105 hover:bg-[#0e3b2c] hover:text-[#ffffff] active:scale-95"
                 >
-                  <Volume2 className="h-9 w-9" />
+                  <Volume2 className="h-8 w-8" />
                 </button>
-                <span className="mt-2.5 text-xs font-semibold text-cyan-900 dark:text-cyan-200">
+                <span className="mt-3 text-xs font-semibold text-[#5f6b65]">
                   {t.practice.playAudio} ({resolveLang(currentEntry.item)})
                 </span>
                 {effectiveAutoHint && (
-                  <span className="mt-1 font-mono-tabular text-xs text-blue-700">
+                  <span className="mt-1.5 text-xs font-bold text-[#15803d]">
                     {currentEntry.item.term}
                   </span>
                 )}
@@ -1346,19 +1355,19 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 disabled={Boolean(translateResult)}
                 placeholder={t.practice.typePlaceholder}
                 autoFocus
-                className="w-full rounded-2xl border-2 border-slate-200 bg-white px-4 py-3.5 text-center text-base font-bold text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-5 py-4 text-center text-xl font-semibold text-[#111815] placeholder:text-[#5f6b65]/50 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
               />
 
               {translateResult && (
                 <div
                   className={`rounded-2xl border px-4 py-3 text-center text-sm font-bold ${
                     translateResult.isCorrect
-                      ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
-                      : 'border-red-400 bg-red-50 text-red-800'
+                      ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c]'
+                      : 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
                   }`}
                 >
                   {translateResult.isCorrect
-                    ? `${t.practice.exactMatch} (+2 b.)`
+                    ? `${t.practice.exactMatch} (+${currentBasePoints} b.)`
                     : `${t.practice.expected}: ${currentEntry.item.term} (${currentEntry.item.translation})`}
                 </div>
               )}
@@ -1366,7 +1375,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <div className="space-y-2.5">
                 <button
                   type="submit"
-                  className="w-full min-h-[48px] rounded-2xl bg-[#2563c9] px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-blue-700"
+                  className="btn-pill-forest h-12 w-full text-xs font-semibold uppercase tracking-[0.12em]"
                 >
                   {translateResult ? t.practice.continueBtn : t.practice.checkAnswer}
                 </button>
@@ -1375,7 +1384,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   <button
                     type="button"
                     onClick={handleCantListenSkip}
-                    className="w-full min-h-[44px] rounded-2xl bg-[#0891b2] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-cyan-700"
+                    className="btn-pill-outline h-10 w-full text-xs font-semibold"
                   >
                     {t.practice.cantListenNow}
                   </button>
@@ -1386,55 +1395,63 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         </div>
       </div>
 
-      {/* 3. SPODNÍ OVLÁDACÍ LIŠTA: Slider [1 Bod <-> 2 Body] + "Uložit a odejít" */}
-      <footer className="mx-auto mt-6 w-full max-w-2xl space-y-3">
-        {/* Centered Mode Slider */}
+      {/* 3. BOTTOM CONTROL BAR */}
+      <footer className="mx-auto mt-6 w-full max-w-[680px] space-y-3.5">
         <div className="flex justify-center">
-          <div
-            role="group"
-            aria-label={t.dashboard.difficultyLabel}
-            className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white p-1.5 shadow-sm dark:border-white/[0.1] dark:bg-[#111827]"
-          >
-            <button
-              type="button"
-              data-testid="slider-1pt"
-              aria-pressed={difficulty === '1pt'}
-              onClick={() => handleSwitchDifficulty('1pt')}
-              className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs sm:text-sm font-bold transition-all ${
-                difficulty === '1pt'
-                  ? 'bg-orange-500 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
-              }`}
+          {isFirstCompletionMode ? (
+            <div
+              data-testid="first-completion-locked-notice"
+              className="inline-flex items-center gap-2 rounded-full bg-[#ede9fe] px-5 py-2 text-xs font-bold text-[#4c1d95]"
             >
-              {t.practice.sliderOnePt}
-            </button>
-            <button
-              type="button"
-              data-testid="slider-2pt"
-              aria-pressed={difficulty === '2pt'}
-              onClick={() => handleSwitchDifficulty('2pt')}
-              className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs sm:text-sm font-bold transition-all ${
-                difficulty === '2pt'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
-              }`}
+              <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t.practice.firstCompletionLocked}</span>
+            </div>
+          ) : (
+            <div
+              role="group"
+              aria-label={t.dashboard.difficultyLabel}
+              className="inline-flex items-center gap-1 rounded-full border border-[#e2e6e3] bg-[#ffffff] p-1"
             >
-              {t.practice.sliderTwoPts}
-            </button>
-          </div>
+              <button
+                type="button"
+                data-testid="slider-1pt"
+                aria-pressed={difficulty === '1pt'}
+                onClick={() => handleSwitchDifficulty('1pt')}
+                className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-bold tracking-wide transition-all ${
+                  difficulty === '1pt'
+                    ? 'bg-[#15803d] text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {t.practice.sliderOnePtGames}
+              </button>
+              <button
+                type="button"
+                data-testid="slider-2pt"
+                aria-pressed={difficulty === '2pt'}
+                onClick={() => handleSwitchDifficulty('2pt')}
+                className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-bold tracking-wide transition-all ${
+                  difficulty === '2pt'
+                    ? 'bg-[#7c3aed] text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {t.practice.sliderTwoPtsTyping}
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Full-width Yellow-Orange "Uložit a odejít" */}
         <button
           type="button"
           disabled={exitingSave}
           onClick={handleSaveAndExit}
           data-testid="save-and-exit-btn"
-          className="flex min-h-[50px] w-full items-center justify-between rounded-2xl bg-amber-500 px-5 py-3 text-sm sm:text-base font-bold text-slate-950 shadow-md transition-transform hover:bg-amber-400 active:scale-[0.99] disabled:opacity-60"
+          className="btn-pill-outline flex min-h-[48px] w-full items-center justify-between px-6 text-xs font-semibold tracking-wide disabled:opacity-60 sm:text-sm"
         >
-          <DoorOpen className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <DoorOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t.practice.saveAndExit}</span>
-          <Save className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
         </button>
       </footer>
     </div>

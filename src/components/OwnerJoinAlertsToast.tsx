@@ -40,20 +40,20 @@ export const OwnerJoinAlertsToast: React.FC<OwnerJoinAlertsToastProps> = ({
               transition={{ duration: 0.18 }}
               role="status"
               data-testid="stealth-online-alert"
-              className="pointer-events-auto flex items-center justify-between gap-3 rounded-xl border border-black/[0.08] bg-white/95 px-4 py-3 text-xs font-medium text-slate-900 shadow-sm backdrop-blur-md dark:border-white/[0.1] dark:bg-[#111827]/95 dark:text-slate-100"
+              className="pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border border-[#e2e6e3] bg-[#ffffff] px-4 py-3 text-xs font-semibold text-[#111815] shadow-lg shadow-[#0e3b2c]/10"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.75)]"
+                  className="presence-live-dot h-2.5 w-2.5 shrink-0 rounded-full"
                 />
-                <span className="truncate font-mono-tabular">{message}</span>
+                <span className="truncate tabular-nums">{message}</span>
               </div>
               <button
                 type="button"
                 onClick={() => onDismiss(alert.id)}
                 aria-label={t.common.close}
-                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 shrink-0"
+                className="shrink-0 rounded-full p-1 text-[#5f6b65] transition-colors hover:bg-[#f5f6f4] hover:text-[#111815]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

@@ -1,6 +1,7 @@
 export type UserRole = 'owner' | 'teacher' | 'student';
 
 export type ExerciseMode =
+  | 'first_completion'
   | 'mixed'
   | 'flashcard'
   | 'multiple_choice'
@@ -8,7 +9,7 @@ export type ExerciseMode =
   | 'letter_builder'
   | 'speed_match';
 
-export type SingleExerciseMode = Exclude<ExerciseMode, 'mixed'>;
+export type SingleExerciseMode = Exclude<ExerciseMode, 'mixed' | 'first_completion'>;
 
 export type PracticeDifficulty = '1pt' | '2pt';
 

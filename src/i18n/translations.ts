@@ -18,10 +18,12 @@ export interface Translations {
   };
   nav: {
     dashboard: string;
+    packages: string;
     leaderboard: string;
     studio: string;
     settings: string;
     startPractice: string;
+    signOutShort: string;
     switchToLight: string;
     switchToDark: string;
   };
@@ -157,9 +159,14 @@ export interface Translations {
     switchFormatMatch: string;
     mode1PtBadge: string;
     mode2PtBadge: string;
+    mode3PtBadge: string;
+    firstCompletionLocked: string;
+    firstCompletionBadge: string;
     saveAndExit: string;
     sliderOnePt: string;
     sliderTwoPts: string;
+    sliderOnePtGames: string;
+    sliderTwoPtsTyping: string;
     cantListenNow: string;
     listenAndTypePrompt: string;
     typeCorrectTranslation: string;
@@ -210,7 +217,11 @@ export interface Translations {
     repeatBanner: string;
     tabToComplete: (count: number) => string;
     tabForPractice: (count: number) => string;
+    tabToCompleteFull: (count: number) => string;
+    tabForPracticeFull: (count: number) => string;
     completedBadge: string;
+    uncompletedTag: string;
+    launchLessonBtn: string;
     practiceBtn: string;
     wordListTitle: string;
     legendUnstarted: string;
@@ -224,6 +235,7 @@ export interface Translations {
     selectAtLeastOne: string;
     classLeaderboardTitle: string;
     yourPlace: (rank: number, total: number) => string;
+    yourRankShort: string;
     viewFullLeaderboard: string;
     backBtn: string;
     mistakesQuickLabel: string;
@@ -234,6 +246,12 @@ export interface Translations {
     sessionsCompletedLabel: string;
     storyModalTitle: string;
     nextStoryCard: string;
+    emptyCompletedTitle: string;
+    emptyCompletedSubtitle: string;
+    emptyToCompleteTitle: string;
+    emptyToCompleteSubtitle: string;
+    classLabelPrefix: string;
+    unlimitedHeroSub: string;
   };
   leaderboard: {
     title: string;
@@ -403,10 +421,12 @@ const cs: Translations = {
   },
   nav: {
     dashboard: 'Přehled',
+    packages: 'Balíčky',
     leaderboard: 'Žebříček',
-    studio: 'Studio',
+    studio: 'Správa třídy',
     settings: 'Nastavení',
     startPractice: 'Procvičovat',
+    signOutShort: 'Odhlásit',
     switchToLight: 'Přepnout na světlý režim',
     switchToDark: 'Přepnout na tmavý režim',
   },
@@ -547,9 +567,14 @@ const cs: Translations = {
     switchFormatMatch: 'Přiřazování',
     mode1PtBadge: '+1 bod za odpověď',
     mode2PtBadge: '+2 body za odpověď',
+    mode3PtBadge: '+3 body za odpověď',
+    firstCompletionLocked: 'První plnění • +3 body za odpověď (přepínač uzamčen)',
+    firstCompletionBadge: 'První plnění · +3 b.',
     saveAndExit: 'Uložit a odejít',
     sliderOnePt: '1 Bod',
     sliderTwoPts: '2 Body',
+    sliderOnePtGames: '1 Bod (Hry)',
+    sliderTwoPtsTyping: '2 Body (Psaní)',
     cantListenNow: 'Teď nemůžu poslouchat',
     listenAndTypePrompt: 'Vyslechni a napiš',
     typeCorrectTranslation: 'Přelož',
@@ -562,14 +587,14 @@ const cs: Translations = {
     playAudio: 'Přehrát výslovnost',
     clearWord: 'Smazat',
     modeTypeLabels: {
-      A_choice: 'Zvol správný překlad (+1 b.)',
-      B_spelling: 'Pravopis / Chytáky (+1 b.)',
-      C_pexeso: 'Pexeso dvojic (+1 b.)',
-      D_pairs: 'Označ správný pár (+1 b.)',
-      E_missing_letters: 'Doplň písmena (+1 b.)',
-      F_visual: 'Co je na obrázku? (+1 b.)',
-      G_typing: 'Přelož psaním (+2 b.)',
-      H_listening: 'Vyslechni a napiš (+2 b.)',
+      A_choice: 'Zvol správný překlad',
+      B_spelling: 'Pravopis / Chytáky',
+      C_pexeso: 'Pexeso dvojic',
+      D_pairs: 'Označ správný pár',
+      E_missing_letters: 'Doplň chybějící písmena',
+      F_visual: 'Co je na obrázku?',
+      G_typing: 'Přelož psaním',
+      H_listening: 'Vyslechni a napiš',
     },
     modeLabels: {
       flashcard: '3D kartička',
@@ -596,26 +621,31 @@ const cs: Translations = {
     myCharts: 'Moje grafy',
     chartsSub: 'Přesnost a zvládnuté balíky',
     packageListTitle: 'Seznam balíků',
-    filterPlaceholder: 'Filtr',
-    repeatBanner: 'Balíky si můžeš kdykoli neomezeně procvičit.',
+    filterPlaceholder: 'Filtrovat balíčky...',
+    repeatBanner: 'Splněné balíky si můžeš kdykoli neomezeně procvičit za 1 nebo 2 body.',
     tabToComplete: (count) => `Ke splnění (${count})`,
     tabForPractice: (count) => `K procvičování (${count})`,
-    completedBadge: 'Splněno',
+    tabToCompleteFull: (count) => `Ke splnění (${count}) • 3 Body`,
+    tabForPracticeFull: (count) => `K procvičování (${count}) • 1 / 2 Body`,
+    completedBadge: 'SPLNĚNO ✓',
+    uncompletedTag: 'KE SPLNĚNÍ • 3 BODY',
+    launchLessonBtn: 'Spustit lekci',
     practiceBtn: 'Procvičit',
     wordListTitle: 'Přehled slovíček v balíku',
     legendUnstarted: 'nezačaté',
-    legendCurrent: 'aktuální úroveň',
+    legendCurrent: 'rozpracované',
     legendCompleted: 'splněno',
     showLabel: 'Zobrazit:',
     showAll: 'Všechny',
-    practiceMultipleBtn: 'Procvičovat vícero balíků',
+    practiceMultipleBtn: 'Procvičit vícero balíků',
     practiceSelectedBtn: (count) => `Spustit vybrané balíky (${count})`,
     cancelMultiSelect: 'Zrušit výběr',
     selectAtLeastOne: 'Vyberte alespoň jeden balík k procvičování.',
     classLeaderboardTitle: 'Žebříček třídy',
     yourPlace: (rank, total) => `Tvoje místo: ${rank}. z ${total}.`,
-    viewFullLeaderboard: 'Zobrazit celý žebříček >',
-    backBtn: '< Zpět',
+    yourRankShort: 'Tvoje pořadí v žebříčku',
+    viewFullLeaderboard: 'Zobrazit celý žebříček',
+    backBtn: 'Zpět nahoru',
     mistakesQuickLabel: 'Chybná slovíčka',
     joinClassTitle: 'Připojit se do třídy kódem',
     chartsModalTitle: 'Moje grafy a statistiky',
@@ -624,6 +654,12 @@ const cs: Translations = {
     sessionsCompletedLabel: 'Dokončené relace',
     storyModalTitle: 'Příběhy a věty z lekcí',
     nextStoryCard: 'Další věta',
+    emptyCompletedTitle: 'Zatím žádné splněné balíčky',
+    emptyCompletedSubtitle: 'Nejprve dokončete některý z balíčků v záložce Ke splnění (+3 body za slovíčko).',
+    emptyToCompleteTitle: 'Všechny balíčky jsou splněné',
+    emptyToCompleteSubtitle: 'Skvělá práce! Přejděte do záložky K procvičování pro neomezené opakování.',
+    classLabelPrefix: 'Třída',
+    unlimitedHeroSub: 'Neomezené procvičování slovní zásoby',
   },
   leaderboard: {
     title: 'Žebříček třídy',
@@ -794,11 +830,13 @@ const en: Translations = {
     offline: 'Offline',
   },
   nav: {
-    dashboard: 'Dashboard',
+    dashboard: 'Overview',
+    packages: 'Packages',
     leaderboard: 'Leaderboard',
-    studio: 'Studio',
+    studio: 'Class Studio',
     settings: 'Settings',
     startPractice: 'Start Practice',
+    signOutShort: 'Sign Out',
     switchToLight: 'Switch to light theme',
     switchToDark: 'Switch to dark theme',
   },
@@ -938,9 +976,14 @@ const en: Translations = {
     switchFormatMatch: 'Matching',
     mode1PtBadge: '+1 pt per answer',
     mode2PtBadge: '+2 pts per answer',
+    mode3PtBadge: '+3 pts per answer',
+    firstCompletionLocked: 'First Completion • +3 pts per answer (difficulty locked)',
+    firstCompletionBadge: 'First Pass · +3 pts',
     saveAndExit: 'Save & Exit',
     sliderOnePt: '1 Pt',
     sliderTwoPts: '2 Pts',
+    sliderOnePtGames: '1 Pt (Games)',
+    sliderTwoPtsTyping: '2 Pts (Typing)',
     cantListenNow: "Can't listen right now",
     listenAndTypePrompt: 'Listen and type',
     typeCorrectTranslation: 'Translate',
@@ -953,14 +996,14 @@ const en: Translations = {
     playAudio: 'Play pronunciation',
     clearWord: 'Clear',
     modeTypeLabels: {
-      A_choice: 'Choose translation (+1 pt)',
-      B_spelling: 'Spelling trap (+1 pt)',
-      C_pexeso: 'Memory pairs (+1 pt)',
-      D_pairs: 'Match the pair (+1 pt)',
-      E_missing_letters: 'Missing letters (+1 pt)',
-      F_visual: 'Picture prompt (+1 pt)',
-      G_typing: 'Type translation (+2 pts)',
-      H_listening: 'Listen & type (+2 pts)',
+      A_choice: 'Choose translation',
+      B_spelling: 'Spelling trap',
+      C_pexeso: 'Memory pairs',
+      D_pairs: 'Match the pair',
+      E_missing_letters: 'Missing letters',
+      F_visual: 'Picture prompt',
+      G_typing: 'Type translation',
+      H_listening: 'Listen & type',
     },
     modeLabels: {
       flashcard: 'flashcard',
@@ -987,15 +1030,19 @@ const en: Translations = {
     myCharts: 'My Charts',
     chartsSub: 'Accuracy & mastered packs',
     packageListTitle: 'Package List',
-    filterPlaceholder: 'Filter',
-    repeatBanner: 'You can practice any package unlimited times.',
+    filterPlaceholder: 'Filter packages...',
+    repeatBanner: 'Completed packages can be practiced unlimited times for 1 or 2 pts.',
     tabToComplete: (count) => `To Complete (${count})`,
     tabForPractice: (count) => `For Practice (${count})`,
-    completedBadge: 'Completed',
+    tabToCompleteFull: (count) => `To Complete (${count}) • 3 Pts`,
+    tabForPracticeFull: (count) => `For Practice (${count}) • 1 / 2 Pts`,
+    completedBadge: 'COMPLETED ✓',
+    uncompletedTag: 'TO COMPLETE • 3 PTS',
+    launchLessonBtn: 'Start Lesson',
     practiceBtn: 'Practice',
     wordListTitle: 'Package Word List',
     legendUnstarted: 'unstarted',
-    legendCurrent: 'current level',
+    legendCurrent: 'in progress',
     legendCompleted: 'completed',
     showLabel: 'Show:',
     showAll: 'All',
@@ -1005,8 +1052,9 @@ const en: Translations = {
     selectAtLeastOne: 'Select at least one package to practice.',
     classLeaderboardTitle: 'Class Leaderboard',
     yourPlace: (rank, total) => `Your place: ${rank}. of ${total}.`,
-    viewFullLeaderboard: 'View full leaderboard >',
-    backBtn: '< Back',
+    yourRankShort: 'Your leaderboard rank',
+    viewFullLeaderboard: 'View full leaderboard',
+    backBtn: 'Back to top',
     mistakesQuickLabel: 'Missed Words',
     joinClassTitle: 'Join a class with a code',
     chartsModalTitle: 'My Charts & Stats',
@@ -1015,6 +1063,12 @@ const en: Translations = {
     sessionsCompletedLabel: 'Completed sessions',
     storyModalTitle: 'Lesson Sentences & Stories',
     nextStoryCard: 'Next sentence',
+    emptyCompletedTitle: 'No completed packages yet',
+    emptyCompletedSubtitle: 'Complete a package in To Complete first (+3 pts per word).',
+    emptyToCompleteTitle: 'All packages completed',
+    emptyToCompleteSubtitle: 'Great work! Switch to For Practice for unlimited repetitions.',
+    classLabelPrefix: 'Class',
+    unlimitedHeroSub: 'Unlimited vocabulary practice',
   },
   leaderboard: {
     title: 'Classroom Leaderboard',

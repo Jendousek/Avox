@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LandingPage } from './components/LandingPage';
 import { LeaderboardView } from './components/LeaderboardView';
+import { LuxuryBackdrop } from './components/LuxuryBackdrop';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PasswordRecoveryModal } from './components/PasswordRecoveryModal';
 import { PracticeArena } from './components/PracticeArena';
@@ -100,6 +101,7 @@ export default function App() {
   const [stealthModalOpen, setStealthModalOpen] = useState(false);
   const [stealthBoosts, setStealthBoosts] = useState<OwnerStealthBoosts>(loadOwnerBoosts);
   const [ownerAlerts, setOwnerAlerts] = useState<OwnerOnlineAlert[]>([]);
+  const [headerClassName, setHeaderClassName] = useState<string | undefined>(undefined);
 
   const t = useMemo(() => getTranslations(preferences.language), [preferences.language]);
   const stealthBoostsRef = useRef(stealthBoosts);
@@ -120,11 +122,7 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (preferences.theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    root.classList.remove('dark');
     root.lang = preferences.language;
     try {
       localStorage.setItem(PREFS_KEY, JSON.stringify(preferences));
@@ -495,8 +493,8 @@ export default function App() {
 
   if (loadingSession) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] dark:bg-[#0B0F19]">
-        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
+      <div className="editorial-stage flex min-h-screen items-center justify-center bg-[#ffffff] text-[#111815]">
+        <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#5f6b65]">
           {t.common.loading}
         </div>
       </div>
@@ -542,16 +540,32 @@ export default function App() {
         ? 'dashboard'
         : activeView;
 
+  const resolvedActiveClassName = headerClassName ?? participatingClasses[0]?.name;
+
+  const handleScrollToPackages = () => {
+    setActiveView('dashboard');
+    window.setTimeout(() => {
+      document
+        .getElementById('package-list-section')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100">
+    <div className="editorial-stage relative min-h-screen bg-[#ffffff] text-[#111815]">
+      <LuxuryBackdrop />
+
       {safeView !== 'practice' && (
         <Header
           user={currentUser}
           activeView={safeView}
+          activeClassName={resolvedActiveClassName}
           language={preferences.language}
           onChangeLanguage={handleChangeLanguage}
           onNavigate={setActiveView}
+          onScrollToPackages={handleScrollToPackages}
           onStartQuickPractice={handleStartQuickPractice}
+          onSignOut={handleSignOut}
           onOpenStealthModal={
             ownerEligible ? () => setStealthModalOpen(true) : undefined
           }
@@ -559,7 +573,7 @@ export default function App() {
         />
       )}
 
-      <main>
+      <main className="relative z-10">
         {safeView === 'dashboard' && (
           <HomeDashboard
             user={currentUser}
@@ -581,6 +595,7 @@ export default function App() {
             onOpenStealthModal={
               ownerEligible ? () => setStealthModalOpen(true) : undefined
             }
+            onActiveClassChange={setHeaderClassName}
             t={t}
           />
         )}
@@ -592,6 +607,7 @@ export default function App() {
             items={activePracticeItems}
             packageLangMap={packageLangMap}
             isMistakeDrill={activePracticePkg.id === MISTAKES_PKG_ID}
+            isFirstCompletion={activePracticeMode === 'first_completion'}
             initialMode={activePracticeMode}
             initialEightType={activeEightType}
             answerStreak={answerStreak}

@@ -1,5 +1,7 @@
 import type {
+  EightModeType,
   ExerciseMode,
+  PracticeDifficulty,
   SessionCard,
   SingleExerciseMode,
   VocabItem,
@@ -59,12 +61,78 @@ export function getStreakMilestoneBonus(streak: number): number {
   return 480 * Math.pow(2, stepsBeyond40);
 }
 
+export const FIRST_COMPLETION_EIGHT_CYCLE: EightModeType[] = [
+  'A_choice',
+  'E_missing_letters',
+  'D_pairs',
+  'G_typing',
+  'B_spelling',
+  'C_pexeso',
+  'F_visual',
+  'H_listening',
+];
+
+export const ONE_PT_EIGHT_CYCLE: EightModeType[] = [
+  'A_choice',
+  'B_spelling',
+  'C_pexeso',
+  'D_pairs',
+  'E_missing_letters',
+];
+
+export const TWO_PT_EIGHT_CYCLE: EightModeType[] = [
+  'G_typing',
+  'H_listening',
+  'F_visual',
+];
+
+/**
+ * Returns the ordered exercise cycle for a practice session:
+ * - First completion (uncompleted pack): rotates all 8 modes (choice, pairs, letters, typing, listening, visual).
+ * - Unlocked 1pt mode: strictly the 5 click/tap minigames without full-word typing.
+ * - Unlocked 2pt mode: strictly the 3 exact keyboard-typing exercises (translate, listen & write, visual).
+ */
+export function getPracticeModeCycle(
+  isFirstCompletion: boolean,
+  difficulty: PracticeDifficulty,
+  itemCount: number
+): EightModeType[] {
+  const allowPairs = itemCount >= 2;
+  if (isFirstCompletion) {
+    return allowPairs
+      ? FIRST_COMPLETION_EIGHT_CYCLE
+      : FIRST_COMPLETION_EIGHT_CYCLE.filter((m) => m !== 'C_pexeso' && m !== 'D_pairs');
+  }
+  if (difficulty === '2pt') {
+    return TWO_PT_EIGHT_CYCLE;
+  }
+  return allowPairs
+    ? ONE_PT_EIGHT_CYCLE
+    : ONE_PT_EIGHT_CYCLE.filter((m) => m !== 'C_pexeso' && m !== 'D_pairs');
+}
+
+/**
+ * Returns base LexiPoints awarded per correct answer:
+ * - +3 pts during first-time completion of an uncompleted package
+ * - +2 pts in 2-point exact typing mode
+ * - +1 pt in 1-point click/choice minigame mode
+ */
+export function getPointsPerCorrectAnswer(
+  isFirstCompletion: boolean,
+  difficulty: PracticeDifficulty
+): number {
+  if (isFirstCompletion) return 3;
+  return difficulty === '2pt' ? 2 : 1;
+}
+
 /**
  * Returns base points per correct answer:
+ * - 3 points during first completion ('first_completion')
  * - 2 points for typing mode ('smart_translate')
  * - 1 point for matching / multiple choice ('speed_match', 'multiple_choice', etc.)
  */
 export function getBasePointsForMode(mode: ExerciseMode): number {
+  if (mode === 'first_completion') return 3;
   return mode === 'smart_translate' ? 2 : 1;
 }
 
@@ -179,7 +247,7 @@ export function buildSessionQueue(
 ): SessionCard[] {
   return items.map((item, idx) => {
     const resolvedMode: SingleExerciseMode =
-      mode === 'mixed'
+      mode === 'mixed' || mode === 'first_completion'
         ? SINGLE_MODES[idx % SINGLE_MODES.length]
         : mode === 'speed_match'
           ? 'speed_match'

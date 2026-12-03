@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Lenis from 'lenis';
 import {
   ArrowLeft,
@@ -9,14 +9,14 @@ import {
 import {
   AnimatePresence,
   motion,
-  useScroll,
-  useTransform,
 } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { AppLanguage } from '../types';
+import { speakWord } from '../utils/sound';
 import { AuthScreen } from './AuthScreen';
-import { IntroCurtain, LexiFlowLogoMark } from './IntroCurtain';
+import { IntroCurtain } from './IntroCurtain';
 import { LandingMenuOverlay } from './LandingMenuOverlay';
+import { LexiMascot } from './LexiMascot';
 
 interface LandingPageProps {
   theme: 'light' | 'dark';
@@ -34,18 +34,27 @@ interface LandingPageProps {
 const HERO_SLIDES = [
   {
     tag: 'REŽIM 1 BOD',
+    tagEn: '1 PT MODE',
     title: 'Výběr, pexeso, doplňování i vizuální nápovědy.',
+    titleEn: 'Multiple choice, matching pairs, letter fill & visual cues.',
     metric: '6 typů cvičení',
+    metricEn: '6 exercise modes',
   },
   {
     tag: 'REŽIM 2 BODY',
+    tagEn: '2 PTS MODE',
     title: 'Psaní překladu na klávesnici a diktát rodilým hlasem.',
+    titleEn: 'Active translation typing and native-voice dictation.',
     metric: '2× bodový zisk',
+    metricEn: '2× score multiplier',
   },
   {
     tag: 'STREAK BONUSY',
+    tagEn: 'STREAK MILESTONES',
     title: 'Každých 5 správných odpovědí v řadě násobí tvé skóre.',
-    metric: '+5 až +1920 b.',
+    titleEn: 'Every 5 consecutive answers multiplies your session score.',
+    metric: '+5 až +480+ b.',
+    metricEn: '+5 to +480+ pts',
   },
 ];
 
@@ -53,38 +62,47 @@ const SHOWCASE_SLIDES = [
   {
     index: '#01',
     title: 'Učení formou hry',
+    titleEn: 'Playful Recall',
     desc: 'Střídej pexeso, chytáky s pravopisem, doplňování písmen i poslechové diktáty bez stereotypu.',
+    descEn: 'Rotate matching pairs, spelling traps, letter hints, and dictation with zero friction.',
     badge: '100%',
     badgeLabel: 'Výslovnost rodilým hlasem (TTS)',
+    badgeLabelEn: 'Native-voice pronunciation (TTS)',
     word: 'el café',
+    ttsLang: 'es-ES',
     meaning: 'káva · +2 body',
-    image: '/src/assets/images/showcase_learning_card_1796287682530.jpg',
-    ghostTop: ['CHYTRÉ', 'RYCHLÉ-'],
-    ghostBottom: ['EFEKTIVNÍ', 'UČENÍ'],
+    meaningEn: 'coffee · +2 pts',
+    gradient: 'from-[#0e3b2c] via-[#15803d] to-[#4c1d95]',
   },
   {
     index: '#02',
     title: 'Poslech i psaní',
+    titleEn: 'Listen & Type',
     desc: 'Každý reproduktor vysloví cizojazyčné slovíčko správným přízvukem — nikdy ne český překlad.',
+    descEn: 'Every audio trigger speaks the target-language term directly — never the translation.',
     badge: '2×',
     badgeLabel: 'Rychlejší postup za psaní',
+    badgeLabelEn: 'Faster progression for typing',
     word: 'la moneda',
+    ttsLang: 'es-ES',
     meaning: 'mince · +2 body',
-    image: '/src/assets/images/classroom_decks_card_1796287682300.jpg',
-    ghostTop: ['SLYŠÍŠ', 'PÍŠEŠ'],
-    ghostBottom: ['MLUVÍŠ', 'CHÁPEŠ'],
+    meaningEn: 'coin · +2 pts',
+    gradient: 'from-[#15803d] via-[#0e3b2c] to-[#7c3aed]',
   },
   {
     index: '#03',
     title: 'Žebříček a série',
+    titleEn: 'Rankings & Streaks',
     desc: 'Sbírej LexiPoints do třídního pódia a chraň svou sérii při cestě za rekordním bonusem.',
+    descEn: 'Climb your classroom podium with LexiPoints and protect your streak to unlock bonuses.',
     badge: '∞',
     badgeLabel: 'Neomezené opakování balíků',
+    badgeLabelEn: 'Unlimited deck replays',
     word: 'le billet',
+    ttsLang: 'fr-FR',
     meaning: 'jízdenka · série +20 b.',
-    image: '/src/assets/images/leaderboard_podium_card_1796287682744.jpg',
-    ghostTop: ['TVOJE', 'TŘÍDA'],
-    ghostBottom: ['TVŮJ', 'POKROK'],
+    meaningEn: 'ticket · streak +20 pts',
+    gradient: 'from-[#4c1d95] via-[#7c3aed] to-[#0e3b2c]',
   },
 ];
 
@@ -92,26 +110,46 @@ const PROGRAM_ROWS = [
   {
     num: '01',
     title: 'Režim 1 Bod — Výběr, pexeso & chytáky',
-    detail: 'Šest hravých forem: výběr z 5 možností, pravopisné chytáky, pexeso, párování, doplňování písmen i obrázky.',
+    titleEn: '1 Pt Mode — Choice, Pairs & Spelling Traps',
+    detail:
+      'Šest hravých forem: výběr z možností, pravopisné chytáky, pexeso, párování, doplňování písmen i obrázky.',
+    detailEn:
+      'Six interactive formats: multiple choice, spelling traps, memory match, pairs, letter fill, and visual prompts.',
     tag: '+1 bod',
+    tagEn: '+1 pt',
   },
   {
     num: '02',
     title: 'Režim 2 Body — Psaní & poslech rodilého hlasu',
-    detail: 'Plné aktivní vybavení slovíčka psaním na klávesnici nebo čistým poslechem cizojazyčného TTS hlasu.',
+    titleEn: '2 Pts Mode — Typing & Native Audio',
+    detail:
+      'Plné aktivní vybavení slovíčka psaním na klávesnici nebo čistým poslechem cizojazyčného TTS hlasu.',
+    detailEn:
+      'Active keyboard recall and audio-first target pronunciation exercises.',
     tag: '+2 body',
+    tagEn: '+2 pts',
   },
   {
     num: '03',
     title: 'Série & Bonusy — Násobící se odměny za sérii',
-    detail: 'Při 5, 10, 15, 20… správných odpovědích v řadě přičítáš okamžitý jednorázový bonus od +5 až po tisíce bodů.',
+    titleEn: 'Streaks & Milestones — Escalating Bonuses',
+    detail:
+      'Při 5, 10, 15, 20… správných odpovědích v řadě přičítáš okamžitý jednorázový bonus od +5 až po stovky bodů.',
+    detailEn:
+      'Hit 5, 10, 15, 20… correct answers in a row to unlock escalating milestone rewards.',
     tag: 'Streak bonus',
+    tagEn: 'Streak bonus',
   },
   {
     num: '04',
     title: 'Spaced Repetition — Chytré opakování chyb',
-    detail: 'Chybná slovíčka se automaticky vrací v lekci i ve speciálním balíku chyb, dokud je bezpečně neovládneš.',
+    titleEn: 'Spaced Repetition — Smart Mistake Recovery',
+    detail:
+      'Chybná slovíčka se automaticky vrací v lekci i ve speciálním balíku chyb, dokud je bezpečně neovládneš.',
+    detailEn:
+      'Missed words automatically resurface inside your session and error deck until mastered.',
     tag: 'Adaptivní paměť',
+    tagEn: 'Adaptive memory',
   },
 ];
 
@@ -141,29 +179,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [showcaseSlide, setShowcaseSlide] = useState(0);
   const [activeProgram, setActiveProgram] = useState(0);
 
-  const heroSectionRef = useRef<HTMLElement | null>(null);
-  const showcaseRef = useRef<HTMLElement | null>(null);
-
-  const { scrollYProgress: heroScroll } = useScroll({
-    target: heroSectionRef,
-    offset: ['start start', 'end start'],
-  });
-  const heroBgY = useTransform(heroScroll, [0, 1], ['0%', '14%']);
-
-  const { scrollYProgress: showcaseScroll } = useScroll({
-    target: showcaseRef,
-    offset: ['start end', 'end start'],
-  });
-  const ghostLeftX = useTransform(showcaseScroll, [0, 1], ['-4%', '5%']);
-  const ghostRightX = useTransform(showcaseScroll, [0, 1], ['5%', '-4%']);
-
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
     const lenis = new Lenis({
-      duration: 1.05,
+      duration: 1.0,
       smoothWheel: true,
     });
 
@@ -187,11 +209,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  const isCs = language === 'cs';
   const currentShowcase = SHOWCASE_SLIDES[showcaseSlide];
   const currentHeroSlide = HERO_SLIDES[heroSlide];
 
   return (
-    <div className="min-h-screen bg-[#ffffff] text-[#0a0a0a] selection:bg-[#2563c9]/15 selection:text-[#0f2f63]">
+    <div className="editorial-stage min-h-screen overflow-x-clip p-2 sm:p-3 selection:bg-[#bef264] selection:text-[#0e3b2c]">
       <IntroCurtain
         visible={showCurtain}
         onFinish={() => setShowCurtain(false)}
@@ -205,148 +228,154 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         onChangeLanguage={onChangeLanguage}
       />
 
-      {/* Outer white architectural frame */}
-      <main className="p-2 sm:p-3 space-y-2 sm:space-y-3 overflow-x-clip">
-        {/* A + B) HERO SECTION & HEADER */}
-        <section
-          ref={heroSectionRef}
-          className="relative flex min-h-[calc(100svh-1rem)] sm:min-h-[calc(100svh-1.5rem)] flex-col justify-between overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] bg-[#0f2f63] text-white"
-        >
-          {/* Parallax Background Visual Plate */}
-          <motion.div
-            style={{ y: heroBgY }}
-            className="pointer-events-none absolute inset-0"
-            aria-hidden="true"
-          >
-            <img
-              src="/src/assets/images/hero_study_plate_1796287681544.jpg"
-              alt=""
-              referrerPolicy="no-referrer"
-              className="h-[112%] w-full object-cover opacity-55"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#0f2f63]/85 via-[#0f2f63]/55 to-[#0f2f63]/95" />
-          </motion.div>
-
-          {/* A) Site Header inside Hero */}
-          <header className="relative z-20 flex items-center justify-between px-5 pt-5 sm:px-9 sm:pt-7">
+      <main className="mx-auto max-w-[1440px] space-y-6 sm:space-y-8">
+        {/* HERO CARD (#0e3b2c forest green framed card) */}
+        <section className="editorial-hero-gradient relative flex min-h-[calc(100svh-1.5rem)] flex-col justify-between overflow-hidden rounded-[2rem] px-5 py-5 text-[#ffffff] sm:px-10 sm:py-8">
+          {/* Top Transparent Header inside Hero */}
+          <header className="relative z-20 flex items-center justify-between gap-4">
             <nav
-              aria-label="Hlavní navigace"
-              className="hidden lg:flex items-center gap-7 text-sm font-medium text-white/85"
+              aria-label={isCs ? 'Hlavní navigace' : 'Primary navigation'}
+              className="hidden items-center gap-7 text-sm font-medium text-white/80 lg:flex"
             >
               <a
                 href="#programs"
-                className="transition-colors hover:text-white"
+                className="whitespace-nowrap transition-colors hover:text-[#ffffff]"
               >
-                Režimy učení
+                {isCs ? 'Režimy učení' : 'Learning Modes'}
               </a>
               <a
                 href="#facilities"
-                className="transition-colors hover:text-white"
+                className="whitespace-nowrap transition-colors hover:text-[#ffffff]"
               >
-                Třídy a balíčky
+                {isCs ? 'Třídy a balíčky' : 'Classes & Decks'}
+              </a>
+              <a
+                href="#testimonials"
+                className="whitespace-nowrap transition-colors hover:text-[#ffffff]"
+              >
+                {isCs ? 'Jak to funguje' : 'How It Works'}
               </a>
             </nav>
 
             <a
               href="#hero-title"
-              className="flex items-center gap-2.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2"
+              className="flex shrink-0 items-center gap-2.5 text-[#ffffff] lg:absolute lg:left-1/2 lg:-translate-x-1/2"
             >
-              <LexiFlowLogoMark className="h-6 w-6 text-white" />
-              <span className="text-xs sm:text-sm font-medium tracking-[0.2em] uppercase text-white">
+              <LexiMascot variant="light" mood="happy" className="h-8 w-8" />
+              <span className="text-sm font-bold uppercase tracking-[0.2em]">
                 LEXIFLOW
               </span>
             </a>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-2.5">
+              <div className="hidden items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur-md sm:flex">
+                <button
+                  type="button"
+                  onClick={() => onChangeLanguage('cs')}
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    language === 'cs'
+                      ? 'bg-[#ffffff] text-[#0e3b2c]'
+                      : 'text-white/75 hover:text-[#ffffff]'
+                  }`}
+                >
+                  CZ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeLanguage('en')}
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    language === 'en'
+                      ? 'bg-[#ffffff] text-[#0e3b2c]'
+                      : 'text-white/75 hover:text-[#ffffff]'
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
                 data-testid="landing-login-btn"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white px-4 py-2 text-xs sm:text-sm font-medium text-[#0f2f63] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                className="inline-flex h-10 items-center rounded-full border border-white/20 bg-white/15 px-5 text-xs font-semibold text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] whitespace-nowrap sm:text-sm"
               >
-                <span>Přihlásit se</span>
+                {isCs ? 'Přihlásit se' : 'Sign In'}
               </button>
 
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
-                aria-label="Otevřít menu"
-                className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
+                aria-label={isCs ? 'Otevřít menu' : 'Open menu'}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/15 text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] lg:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
             </div>
           </header>
 
-          {/* Center Oversized Editorial Title */}
-          <div className="relative z-10 px-5 py-8 sm:px-9 sm:py-12">
-            <div className="mb-4 flex items-center gap-3">
-              <span className="inline-block h-2 w-2 rounded-full bg-[#c2e029]" />
-              <span className="font-mono-tabular text-xs uppercase tracking-[0.18em] text-white/75">
-                Interaktivní trénink slovní zásoby
-              </span>
-            </div>
+          {/* Subtle Editorial Watermark Maskot behind bottom-right */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 top-16 opacity-[0.06] sm:right-12"
+          >
+            <LexiMascot variant="light" className="h-[22rem] w-[22rem]" />
+          </div>
 
+          {/* Center Monumental Display Headline */}
+          <div className="relative z-10 my-auto py-10 sm:py-14">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#bef264]">
+              {isCs
+                ? 'INTERAKTIVNÍ TRÉNINK SLOVNÍ ZÁSOBY'
+                : 'INTERACTIVE VOCABULARY TRAINING'}
+            </p>
             <h1
               id="hero-title"
-              className="font-medium uppercase tracking-[-0.04em] text-white leading-[1.02] text-[clamp(3.15rem,11.5vw,11.5rem)]"
+              className="mt-4 text-[clamp(3.2rem,10.5vw,9.5rem)] font-bold uppercase leading-[0.88] tracking-[-0.04em] text-[#ffffff]"
             >
-              <span className="block overflow-hidden pt-[0.06em]">
-                <motion.span
-                  initial={{ y: '105%' }}
-                  animate={{ y: '0%' }}
-                  transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: showCurtain ? 1.15 : 0.05 }}
-                  className="block"
-                >
-                  OVLÁDNI
-                </motion.span>
-              </span>
-              <span className="block overflow-hidden pt-[0.04em]">
-                <motion.span
-                  initial={{ y: '105%' }}
-                  animate={{ y: '0%' }}
-                  transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], delay: showCurtain ? 1.28 : 0.14 }}
-                  className="block text-[#5790e6]"
-                >
-                  JAZYK
-                </motion.span>
-              </span>
+              {isCs ? 'OVLÁDNI JAZYK' : 'MASTER WORDS'}
             </h1>
           </div>
 
-          {/* Bottom Split: Tagline + CTA on Left, Feature Slider + Community Card on Right */}
-          <div className="relative z-10 grid grid-cols-1 items-end gap-6 px-5 pb-6 sm:px-9 sm:pb-9 lg:grid-cols-12">
-            <div className="lg:col-span-5 space-y-5">
-              <p className="text-2xl sm:text-3xl font-medium leading-[1.15] tracking-tight text-white">
-                Uč se chytře,
+          {/* Bottom Split Row: Subtitle + Lime CTA left | 2 Frosted Glass Cards right */}
+          <div className="relative z-10 grid grid-cols-1 items-end gap-8 border-t border-white/15 pt-7 lg:grid-cols-12">
+            <div className="space-y-5 lg:col-span-5">
+              <p className="text-xl font-semibold leading-snug text-[#ffffff] sm:text-2xl">
+                {isCs ? 'Uč se přirozeně,' : 'Learn naturally,'}
                 <br />
-                Sbírej body
+                <span className="text-[#bef264]">
+                  {isCs ? 'Sbírej body.' : 'Collect points.'}
+                </span>
               </p>
 
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
                 data-testid="landing-start-cta"
-                className="inline-flex min-h-[50px] items-center gap-3 rounded-full bg-[#c2e029] px-7 py-3 text-sm font-medium text-[#0a0a0a] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                className="btn-pill-lime inline-flex h-12 items-center gap-2.5 px-7 text-sm font-semibold whitespace-nowrap"
               >
-                <span>Začít procvičovat</span>
+                <span>{isCs ? 'Začít procvičovat' : 'Start Practicing'}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="lg:col-span-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {/* Auto-advancing Glass Feature Slider */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+              {/* Auto-Rotating Feature Card */}
               <div className="flex flex-col justify-between rounded-[1.5rem] border border-white/15 bg-white/10 p-5 backdrop-blur-md">
-                <div className="flex items-center justify-end">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#bef264]">
+                    {isCs ? currentHeroSlide.tag : currentHeroSlide.tagEn}
+                  </span>
                   <div className="flex items-center gap-1.5">
                     {HERO_SLIDES.map((s, idx) => (
                       <button
                         key={s.tag}
                         type="button"
                         onClick={() => setHeroSlide(idx)}
-                        aria-label={s.tag}
+                        aria-label={isCs ? s.tag : s.tagEn}
                         className={`h-1.5 rounded-full transition-all ${
-                          idx === heroSlide ? 'w-5 bg-white' : 'w-1.5 bg-white/35'
+                          idx === heroSlide
+                            ? 'w-5 bg-[#bef264]'
+                            : 'w-1.5 bg-white/30'
                         }`}
                       />
                     ))}
@@ -359,537 +388,539 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.25 }}
-                    className="mt-2 space-y-2"
+                    transition={{ duration: 0.22 }}
+                    className="mt-4 space-y-2"
                   >
-                    <span className="block font-mono-tabular text-[11px] font-medium tracking-[0.16em] text-[#c2e029]">
-                      {currentHeroSlide.tag}
-                    </span>
-                    <p className="text-base font-medium leading-snug text-white">
-                      {currentHeroSlide.title}
+                    <p className="text-base font-medium leading-snug text-[#ffffff]">
+                      {isCs ? currentHeroSlide.title : currentHeroSlide.titleEn}
                     </p>
-                    <p className="font-mono-tabular text-xs text-white/70">
-                      {currentHeroSlide.metric}
+                    <p className="tabular-nums text-xs font-semibold text-white/70">
+                      {isCs ? currentHeroSlide.metric : currentHeroSlide.metricEn}
                     </p>
                   </motion.div>
                 </AnimatePresence>
               </div>
 
-              {/* Community / 8+ Card */}
+              {/* 8+ Modes Metric Card */}
               <div className="flex items-center justify-between gap-4 rounded-[1.5rem] border border-white/15 bg-white/10 p-5 backdrop-blur-md">
-                <div className="space-y-3">
-                  <div className="flex items-center">
-                    <span className="font-mono-tabular text-3xl font-medium tracking-tight text-white">
+                <div className="space-y-1.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="tabular-nums text-4xl font-bold text-[#ffffff]">
                       8+
                     </span>
-                    <div className="ml-3 flex -space-x-2" aria-hidden="true">
-                      <span className="h-6 w-6 rounded-full border-2 border-[#0f2f63] bg-[#5790e6]" />
-                      <span className="h-6 w-6 rounded-full border-2 border-[#0f2f63] bg-[#c2e029]" />
-                      <span className="h-6 w-6 rounded-full border-2 border-[#0f2f63] bg-[#0b6e97]" />
-                      <span className="h-6 w-6 rounded-full border-2 border-[#0f2f63] bg-[#ffffff]" />
-                    </div>
+                    <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#bef264]">
+                      {isCs ? 'REŽIMŮ' : 'MODES'}
+                    </span>
                   </div>
-                  <p className="text-sm font-medium leading-snug text-white/85">
-                    Herních režimů v jedné aplikaci
+                  <p className="text-sm leading-snug text-white/75">
+                    {isCs
+                      ? 'Herních režimů v jedné aplikaci'
+                      : 'Interactive training modes in one flow'}
                   </p>
                 </div>
 
-                <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-white/20 bg-[#2563c9]/40">
-                  <img
-                    src="/src/assets/images/hero_community_thumb_1796287683910.jpg"
-                    alt="Ukázka herních režimů"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
+                <div className="flex shrink-0 -space-x-2.5" aria-hidden="true">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0e3b2c] bg-[#7c3aed] text-xs font-bold text-white">
+                    A
+                  </span>
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0e3b2c] bg-[#bef264] text-xs font-bold text-[#0e3b2c]">
+                    B
+                  </span>
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#0e3b2c] bg-[#ffffff] text-xs font-bold text-[#0e3b2c]">
+                    C
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* C) CAROUSEL SHOWCASE */}
-        <section
-          ref={showcaseRef}
-          className="relative overflow-hidden rounded-[1.5rem] sm:rounded-[2rem] bg-[#ffffff] px-5 py-16 sm:px-10 sm:py-24 border border-[#e6e8ec]"
-        >
-          <div className="mx-auto max-w-6xl">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-              <div className="space-y-2">
-                <span className="font-mono-tabular text-xs uppercase tracking-[0.16em] text-[#717784]">
-                  Navrženo pro rychlé zapamatování
-                </span>
-                <h2 className="text-3xl sm:text-5xl font-medium tracking-tight text-[#0a0a0a]">
-                  Osm cest ke slovíčku,
-                  <br />
-                  jeden plynulý rytmus
-                </h2>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowcaseSlide(
-                      (prev) => (prev - 1 + SHOWCASE_SLIDES.length) % SHOWCASE_SLIDES.length
-                    )
-                  }
-                  aria-label="Předchozí karta"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e6e8ec] bg-white text-[#0a0a0a] transition-colors hover:bg-[#f4f4f4]"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-                <div className="flex items-center gap-1.5 px-1">
-                  {SHOWCASE_SLIDES.map((s, idx) => (
-                    <button
-                      key={s.index}
-                      type="button"
-                      onClick={() => setShowcaseSlide(idx)}
-                      aria-label={`Ukázka ${s.index}`}
-                      className={`h-2 rounded-full transition-all ${
-                        idx === showcaseSlide ? 'w-7 bg-[#2563c9]' : 'w-2 bg-[#d7dae1]'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowcaseSlide((prev) => (prev + 1) % SHOWCASE_SLIDES.length)
-                  }
-                  aria-label="Další karta"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e6e8ec] bg-white text-[#0a0a0a] transition-colors hover:bg-[#f4f4f4]"
-                >
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Opposing Parallax Ghost Typography + Tilted Center Card */}
-            <div className="relative mt-14 flex min-h-[430px] sm:min-h-[500px] items-center justify-center overflow-hidden rounded-[1.5rem] bg-[#f4f4f4] px-4 py-10">
-              {/* Background ghost text layers */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex flex-col justify-between py-6 select-none overflow-hidden"
-              >
-                <motion.div
-                  style={{ x: ghostLeftX }}
-                  className="whitespace-nowrap text-[clamp(3.2rem,9vw,7.5rem)] font-medium leading-[0.88] tracking-[-0.04em] text-[#d7dae1]"
-                >
-                  {currentShowcase.ghostTop[0]} · {currentShowcase.ghostTop[1]}
-                </motion.div>
-                <motion.div
-                  style={{ x: ghostRightX }}
-                  className="whitespace-nowrap text-right text-[clamp(3.2rem,9vw,7.5rem)] font-medium leading-[0.88] tracking-[-0.04em] text-[#d7dae1]"
-                >
-                  {currentShowcase.ghostBottom[0]} · {currentShowcase.ghostBottom[1]}
-                </motion.div>
-              </div>
-
-              {/* Left TTS badge */}
-              <div className="relative z-10 grid w-full max-w-5xl grid-cols-1 items-center gap-8 lg:grid-cols-12">
-                <div className="lg:col-span-4 flex flex-col items-start gap-4">
-                  <div className="flex h-24 w-24 flex-col items-center justify-center rounded-full border border-[#e6e8ec] bg-white shadow-sm">
-                    <span className="font-mono-tabular text-2xl font-medium text-[#2563c9]">
-                      {currentShowcase.badge}
-                    </span>
-                  </div>
-                  <p className="max-w-[210px] text-sm font-medium text-[#0a0a0a]">
-                    {currentShowcase.badgeLabel}
-                  </p>
-                </div>
-
-                {/* Tilted Center Feature Card */}
-                <div className="lg:col-span-4 flex justify-center">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={currentShowcase.index}
-                      initial={{ opacity: 0, rotate: 2, scale: 0.96 }}
-                      animate={{ opacity: 1, rotate: 6, scale: 1 }}
-                      exit={{ opacity: 0, rotate: 9, scale: 0.96 }}
-                      transition={{ duration: 0.35 }}
-                      className="relative aspect-[3/4] w-64 sm:w-72 overflow-hidden rounded-[1.5rem] bg-[#2563c9] p-5 text-white shadow-2xl"
-                    >
-                      <img
-                        src={currentShowcase.image}
-                        alt={currentShowcase.title}
-                        referrerPolicy="no-referrer"
-                        className="absolute inset-0 h-full w-full object-cover opacity-35"
-                      />
-                      <div className="relative z-10 flex h-full flex-col justify-between">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono-tabular text-xs uppercase tracking-[0.14em] text-white/80">
-                            {currentShowcase.index}
-                          </span>
-                          <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm">
-                            <Volume2 className="h-4 w-4" />
-                          </span>
-                        </div>
-
-                        <div className="rounded-2xl bg-white/15 p-4 backdrop-blur-md">
-                          <p className="text-2xl font-medium tracking-tight">
-                            {currentShowcase.word}
-                          </p>
-                          <p className="mt-1 text-xs text-white/85">
-                            {currentShowcase.meaning}
-                          </p>
-                        </div>
-                      </div>
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-
-                {/* Right #01 Info Card */}
-                <div className="lg:col-span-4">
-                  <div className="rounded-[1.5rem] border border-[#e6e8ec] bg-white p-6">
-                    <span className="font-mono-tabular text-xs font-medium text-[#2563c9]">
-                      {currentShowcase.index}
-                    </span>
-                    <h3 className="mt-2 text-xl font-medium text-[#0a0a0a]">
-                      {currentShowcase.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-[#717784]">
-                      {currentShowcase.desc}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* D) LEARNING MODES (#programs) */}
-        <section
-          id="programs"
-          className="rounded-[1.5rem] sm:rounded-[2rem] bg-[#f4f4f4] px-5 py-16 sm:px-10 sm:py-24"
-        >
-          <div className="mx-auto max-w-6xl">
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-              <div className="lg:col-span-4 space-y-3">
-                <span className="font-mono-tabular text-xs uppercase tracking-[0.16em] text-[#717784]">
-                  Herní režimy
-                </span>
-                <h2 className="text-3xl sm:text-5xl font-medium leading-[1.05] text-[#0a0a0a]">
-                  Postaveno pro
-                  <br />
-                  každou úroveň
-                </h2>
-              </div>
-
-              <div className="lg:col-span-8 divide-y divide-[#e6e8ec] border-y border-[#e6e8ec]">
-                {PROGRAM_ROWS.map((row, idx) => {
-                  const isActive = activeProgram === idx;
-                  return (
-                    <button
-                      key={row.num}
-                      type="button"
-                      onClick={() => setActiveProgram(idx)}
-                      className="group flex w-full flex-col gap-3 py-6 text-left transition-colors sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex items-start gap-5">
-                        <span
-                          className={`font-mono-tabular pt-1 text-sm font-medium transition-colors ${
-                            isActive ? 'text-[#2563c9]' : 'text-[#717784]'
-                          }`}
-                        >
-                          {row.num}
-                        </span>
-                        <div>
-                          <h3 className="text-lg sm:text-xl font-medium text-[#0a0a0a] group-hover:text-[#2563c9] transition-colors">
-                            {row.title}
-                          </h3>
-                          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#717784]">
-                            {row.detail}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`font-mono-tabular self-start sm:self-center shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                          isActive
-                            ? 'bg-[#0f2f63] text-white'
-                            : 'bg-white text-[#0a0a0a] border border-[#e6e8ec]'
-                        }`}
-                      >
-                        {row.tag}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* E) CLASSES & PACKAGES (#facilities) */}
-        <section
-          id="facilities"
-          className="relative -mt-6 sm:-mt-10 rounded-[1.5rem] sm:rounded-[2rem] bg-[#ffffff] px-5 py-16 sm:px-10 sm:py-24 border border-[#e6e8ec]"
-        >
-          <div className="mx-auto max-w-6xl">
-            <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12">
-              <div className="lg:col-span-5 space-y-5">
-                <span className="font-mono-tabular text-xs uppercase tracking-[0.16em] text-[#717784]">
-                  Třídy & balíčky
-                </span>
-                <h2 className="text-3xl sm:text-5xl font-medium leading-[1.03] text-[#0a0a0a]">
-                  Tvoje třídy
-                  <br />
-                  a vlastní
-                  <br />
-                  balíčky
-                </h2>
-                <p className="max-w-md text-base leading-relaxed text-[#717784]">
-                  Připoj se kódem do své třídy, procvičuj zadané balíčky kolikrát chceš a sleduj svůj posun na přehledném žebříčku třídy.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="inline-flex min-h-[46px] items-center gap-2.5 rounded-full bg-[#0f2f63] px-6 py-2.5 text-sm font-medium text-white transition-transform hover:scale-[1.02]"
-                >
-                  <span>Vstoupit do třídy</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="lg:col-span-7 grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div className="group relative aspect-[3/4] overflow-hidden rounded-[1.5rem] bg-[#f4f4f4]">
-                  <img
-                    src="/src/assets/images/classroom_decks_card_1796287682300.jpg"
-                    alt="Třídní balíčky"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a]/80 via-[#0a0a0a]/15 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-                    <span className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[#c2e029]">
-                      01 · Učitelské studio
-                    </span>
-                    <h3 className="mt-1.5 text-2xl font-medium">Třídní balíčky</h3>
-                    <p className="mt-1 text-sm text-white/80">
-                      Přehled slovíček s výslovností, filtr i mixování více balíků najednou.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="group relative aspect-[3/4] overflow-hidden rounded-[1.5rem] bg-[#f4f4f4] sm:mt-10">
-                  <img
-                    src="/src/assets/images/leaderboard_podium_card_1796287682744.jpg"
-                    alt="Žebříček a série"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0f2f63]/85 via-[#0f2f63]/15 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-                    <span className="font-mono-tabular text-[11px] uppercase tracking-[0.16em] text-[#c2e029]">
-                      02 · Živé pódium
-                    </span>
-                    <h3 className="mt-1.5 text-2xl font-medium">Žebříček a série</h3>
-                    <p className="mt-1 text-sm text-white/80">
-                      Stupně vítězů v každé třídě, aktivní dny a okamžitý přehled bodů.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* F) STATS BAND */}
-        <section className="rounded-[1.5rem] sm:rounded-[2rem] bg-[#0f2f63] px-5 py-16 text-white sm:px-10 sm:py-20">
-          <div className="mx-auto max-w-6xl">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-white/15 pb-8">
-              <div>
-                <span className="font-mono-tabular text-xs uppercase tracking-[0.16em] text-[#c2e029]">
-                  V číslech
-                </span>
-                <h2 className="mt-2 text-3xl sm:text-5xl font-medium leading-tight">
-                  Systém, který
-                  <br />
-                  drží skóre
-                </h2>
-              </div>
-              <p className="max-w-sm text-sm text-white/75">
-                Přesné přičítání bodů za každou odpověď a plynulé přepínání obtížnosti kdykoli během lekce.
-              </p>
-            </div>
-
-            <div className="mt-10 grid grid-cols-2 gap-8 lg:grid-cols-4">
-              {[
-                { value: '8', label: 'Herních režimů cvičení' },
-                { value: '2×', label: 'Body za psaní překladu' },
-                { value: '∞', label: 'Opakování splněných balíků' },
-                { value: '480+', label: 'Bonus za sérii 40 odpovědí' },
-              ].map((stat) => (
-                <div key={stat.label} className="space-y-2">
-                  <p className="font-mono-tabular text-4xl sm:text-6xl font-medium tracking-tight text-white">
-                    {stat.value}
-                  </p>
-                  <p className="text-sm text-white/70">{stat.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* G) TESTIMONIALS */}
-        <section
-          id="testimonials"
-          className="rounded-[1.5rem] sm:rounded-[2rem] bg-[#ffffff] px-5 py-16 sm:px-10 sm:py-24 border border-[#e6e8ec]"
-        >
-          <div className="mx-auto max-w-6xl">
+        {/* INTERACTIVE VOCABULARY SHOWCASE & KINETIC TYPOGRAPHY */}
+        <section className="rounded-[2rem] bg-[#ffffff] px-4 py-12 sm:px-10 sm:py-20">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-2">
-              <span className="font-mono-tabular text-xs uppercase tracking-[0.16em] text-[#717784]">
-                Jak to funguje v praxi
+              <span className="inline-flex rounded-full bg-[#ede9fe] px-3.5 py-1 text-xs font-semibold text-[#4c1d95]">
+                {isCs ? 'NAVRŽENO PRO RYCHLÉ ZAPAMATOVÁNÍ' : 'BUILT FOR FAST RECALL'}
               </span>
-              <h2 className="text-3xl sm:text-5xl font-medium leading-[1.08] text-[#0a0a0a]">
-                Oblíbené u
+              <h2 className="text-3xl font-bold leading-tight tracking-tight text-[#111815] sm:text-5xl">
+                {isCs ? 'Osm cest ke slovíčku,' : 'Eight paths to mastery,'}
                 <br />
-                studentů i samouků
+                <span className="text-[#15803d]">
+                  {isCs ? 'jeden plynulý rytmus' : 'one focused rhythm'}
+                </span>
               </h2>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
-              {[
-                {
-                  name: 'Honza',
-                  role: 'Gymnázium · Španělština',
-                  quote:
-                    'Přepínání mezi pexesem za 1 bod a psaním za 2 body mě konečně přimělo dotáhnout sérii až na 30 odpovědí v řadě.',
-                },
-                {
-                  name: 'Mamka',
-                  role: 'Samouk · Francouzština',
-                  quote:
-                    'Tlačítko poslechu vždy přečte přesně francouzské slovo a když zrovna nemůžu mít zvuk, jedním kliknutím pokračuji dál.',
-                },
-                {
-                  name: 'Třída Trupky',
-                  role: 'Třídní žebříček',
-                  quote:
-                    'Díky neomezenému procvičování splněných balíků si můžeme před testem kdykoli spojit více lekcí do jednoho mixu.',
-                },
-              ].map((item) => (
-                <article
-                  key={item.name}
-                  className="flex flex-col justify-between rounded-[1.5rem] border border-[#e6e8ec] bg-[#f4f4f4] p-7 transition-transform duration-300 hover:-translate-y-1.5"
-                >
-                  <p className="text-base leading-relaxed text-[#0a0a0a]">
-                    „{item.quote}“
-                  </p>
-                  <div className="mt-7 border-t border-[#e6e8ec] pt-4">
-                    <p className="text-sm font-medium text-[#0a0a0a]">{item.name}</p>
-                    <p className="text-xs text-[#717784]">{item.role}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setShowcaseSlide(
+                    (prev) => (prev - 1 + SHOWCASE_SLIDES.length) % SHOWCASE_SLIDES.length
+                  )
+                }
+                aria-label={isCs ? 'Předchozí karta' : 'Previous card'}
+                className="btn-pill-outline inline-flex h-11 w-11 items-center justify-center"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
 
-        {/* H) FOOTER */}
-        <footer
-          id="contact"
-          className="rounded-[1.5rem] sm:rounded-[2rem] bg-[#0f2f63] px-5 py-14 text-white sm:px-10 sm:py-20"
-        >
-          <div className="mx-auto max-w-6xl">
-            <div className="flex flex-col gap-8 border-b border-white/15 pb-12 lg:flex-row lg:items-end lg:justify-between">
-              <div>
-                <span className="font-mono-tabular text-xs uppercase tracking-[0.16em] text-[#c2e029]">
-                  Začni hned
-                </span>
-                <h2 className="mt-2 text-4xl sm:text-6xl font-medium leading-[1.02]">
-                  Připraveni
-                  <br />
-                  procvičovat?
-                </h2>
+              <div className="flex items-center gap-1.5 px-1">
+                {SHOWCASE_SLIDES.map((s, idx) => (
+                  <button
+                    key={s.index}
+                    type="button"
+                    onClick={() => setShowcaseSlide(idx)}
+                    aria-label={s.index}
+                    className={`h-2 rounded-full transition-all ${
+                      idx === showcaseSlide
+                        ? 'w-7 bg-[#15803d]'
+                        : 'w-2 bg-[#e2e6e3]'
+                    }`}
+                  />
+                ))}
               </div>
 
               <button
                 type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="inline-flex min-h-[52px] self-start lg:self-end items-center gap-3 rounded-full bg-[#c2e029] px-7 py-3 text-sm font-medium text-[#0a0a0a] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                onClick={() =>
+                  setShowcaseSlide((prev) => (prev + 1) % SHOWCASE_SLIDES.length)
+                }
+                aria-label={isCs ? 'Další karta' : 'Next card'}
+                className="btn-pill-outline inline-flex h-11 w-11 items-center justify-center"
               >
-                <span>Otevřít aplikaci</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="relative mt-12 overflow-hidden rounded-[2rem] border border-[#e2e6e3] bg-[#f5f6f4] px-5 py-12 sm:px-10 sm:py-16">
+            {/* Giant Kinetic Typography Backdrop */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none overflow-hidden whitespace-nowrap text-center text-[clamp(2.5rem,7.5vw,6.5rem)] font-bold uppercase tracking-tight text-[#111815]/[0.05]"
+            >
+              {isCs
+                ? 'CHYTRÉ · PŘIROZENÉ · EFEKTIVNÍ · UČENÍ'
+                : 'SMART · NATURAL · FOCUSED · LEARNING'}
+            </div>
+
+            <div className="relative z-10 -mt-8 grid grid-cols-1 items-center gap-8 sm:-mt-12 lg:grid-cols-12">
+              {/* Circular Badge Left */}
+              <div className="flex flex-col items-start gap-4 lg:col-span-4">
+                <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-[#0e3b2c] text-center shadow-lg">
+                  <span className="tabular-nums text-3xl font-bold text-[#bef264]">
+                    {currentShowcase.badge}
+                  </span>
+                </div>
+                <p className="max-w-[240px] text-sm font-medium text-[#5f6b65]">
+                  {isCs ? currentShowcase.badgeLabel : currentShowcase.badgeLabelEn}
+                </p>
+              </div>
+
+              {/* Tilted Botanical-Violet Flashcard Center */}
+              <div className="flex justify-center lg:col-span-4">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentShowcase.index}
+                    initial={{ opacity: 0, y: 10, rotate: 1 }}
+                    animate={{ opacity: 1, y: 0, rotate: 2.5 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.28 }}
+                    className={`flex aspect-[3/4] w-full max-w-[280px] flex-col justify-between rounded-[1.75rem] bg-gradient-to-br ${currentShowcase.gradient} p-6 text-[#ffffff] shadow-2xl shadow-[#0e3b2c]/25`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#bef264]">
+                        {currentShowcase.ttsLang}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => speakWord(currentShowcase.word, currentShowcase.ttsLang)}
+                        aria-label={isCs ? 'Přehrát výslovnost' : 'Play pronunciation'}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#ffffff] text-[#0e3b2c] shadow-sm transition-transform hover:scale-105"
+                      >
+                        <Volume2 className="h-5 w-5" />
+                      </button>
+                    </div>
+
+                    <div className="flex justify-center py-2">
+                      <LexiMascot variant="light" mood="happy" className="h-20 w-20 opacity-90" />
+                    </div>
+
+                    <div className="border-t border-white/20 pt-4">
+                      <p className="text-3xl font-bold tracking-tight text-[#ffffff]">
+                        {currentShowcase.word}
+                      </p>
+                      <p className="mt-1.5 text-sm font-medium text-white/80">
+                        {isCs ? currentShowcase.meaning : currentShowcase.meaningEn}
+                      </p>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Lavender Chip & Details Right */}
+              <div className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 lg:col-span-4">
+                <span className="inline-flex rounded-full bg-[#ede9fe] px-3 py-1 text-xs font-bold text-[#4c1d95]">
+                  {currentShowcase.index}
+                </span>
+                <h3 className="mt-4 text-xl font-bold text-[#111815]">
+                  {isCs ? currentShowcase.title : currentShowcase.titleEn}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#5f6b65]">
+                  {isCs ? currentShowcase.desc : currentShowcase.descEn}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* LEARNING MODES (#programs) */}
+        <section
+          id="programs"
+          className="rounded-[2rem] bg-[#f5f6f4] px-5 py-14 sm:px-10 sm:py-20"
+        >
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+            <div className="space-y-3 lg:col-span-4">
+              <span className="inline-flex rounded-full bg-[#dcfce7] px-3.5 py-1 text-xs font-semibold text-[#0e3b2c]">
+                {isCs ? 'HERNÍ REŽIMY' : 'LEARNING MODES'}
+              </span>
+              <h2 className="text-3xl font-bold leading-tight tracking-tight text-[#111815] sm:text-5xl">
+                {isCs ? 'Postaveno pro každé slovíčko' : 'Built for every word'}
+              </h2>
+            </div>
+
+            <div className="divide-y divide-[#e2e6e3] border-y border-[#e2e6e3] lg:col-span-8">
+              {PROGRAM_ROWS.map((row, idx) => {
+                const isActive = activeProgram === idx;
+                return (
+                  <button
+                    key={row.num}
+                    type="button"
+                    onClick={() => setActiveProgram(idx)}
+                    className="group flex w-full flex-col gap-3 py-6 text-left transition-colors sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex items-start gap-5">
+                      <span
+                        className={`tabular-nums pt-0.5 text-sm font-bold transition-colors ${
+                          isActive ? 'text-[#7c3aed]' : 'text-[#5f6b65]/60'
+                        }`}
+                      >
+                        {row.num}
+                      </span>
+                      <div>
+                        <h3 className="text-lg font-bold text-[#111815] transition-colors group-hover:text-[#0e3b2c] sm:text-xl">
+                          {isCs ? row.title : row.titleEn}
+                        </h3>
+                        <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#5f6b65]">
+                          {isCs ? row.detail : row.detailEn}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 self-start sm:self-center">
+                      <span
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                          isActive
+                            ? 'bg-[#0e3b2c] text-[#ffffff]'
+                            : 'bg-[#ffffff] text-[#5f6b65] border border-[#e2e6e3]'
+                        }`}
+                      >
+                        {isCs ? row.tag : row.tagEn}
+                      </span>
+                      <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#0e3b2c]" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* CLASSES & PACKAGES (#facilities) */}
+        <section
+          id="facilities"
+          className="rounded-[2rem] bg-[#ffffff] px-4 py-12 sm:px-10 sm:py-20"
+        >
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            <div className="space-y-5 lg:col-span-5">
+              <span className="inline-flex rounded-full bg-[#ede9fe] px-3.5 py-1 text-xs font-semibold text-[#4c1d95]">
+                {isCs ? 'TŘÍDY & BALÍČKY' : 'CLASSES & DECKS'}
+              </span>
+              <h2 className="text-3xl font-bold leading-tight tracking-tight text-[#111815] sm:text-5xl">
+                {isCs ? 'Tvoje třídy a vlastní balíčky' : 'Your classes and custom decks'}
+              </h2>
+              <p className="max-w-md text-base leading-relaxed text-[#5f6b65]">
+                {isCs
+                  ? 'Připoj se kódem do své třídy, procvičuj zadané balíčky kolikrát chceš a sleduj svůj posun na přehledném žebříčku třídy.'
+                  : 'Join your classroom by code, replay completed decks without limits, and track your live rank among classmates.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="btn-pill-forest inline-flex h-12 items-center gap-2.5 px-7 text-sm font-semibold whitespace-nowrap"
+              >
+                <span>{isCs ? 'Vstoupit do třídy' : 'Enter Classroom'}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-3 text-sm">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <LexiFlowLogoMark className="h-6 w-6 text-white" />
-                  <span className="font-medium tracking-[0.18em] uppercase">LEXIFLOW</span>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-7">
+              <div className="flex min-h-[280px] flex-col justify-between rounded-[1.75rem] bg-[#0e3b2c] p-7 text-[#ffffff] transition-transform duration-300 hover:-translate-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-[#bef264]">
+                    {isCs ? '01 · BALÍČKY' : '01 · DECKS'}
+                  </span>
+                  <LexiMascot variant="light" className="h-10 w-10" />
                 </div>
-                <p className="max-w-xs text-white/65">
-                  Moderní trénink slovní zásoby pro školní třídy i samostatné učení jazyků.
-                </p>
+                <div className="pt-8">
+                  <h3 className="text-2xl font-bold">
+                    {isCs ? 'Třídní balíčky' : 'Classroom Decks'}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/75">
+                    {isCs
+                      ? 'Přehled slovíček s výslovností, filtr i mixování více balíků najednou.'
+                      : 'Word lists with pronunciation, search, and multi-deck custom mixes.'}
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-2 text-white/75">
-                <p className="font-mono-tabular text-xs uppercase tracking-[0.14em] text-white/45">
-                  Navigace
-                </p>
-                <ul className="space-y-1.5">
-                  <li>
-                    <a href="#programs" className="hover:text-white">
-                      Režimy učení
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#facilities" className="hover:text-white">
-                      Třídy a balíčky
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#testimonials" className="hover:text-white">
-                      Recenze
-                    </a>
-                  </li>
-                </ul>
+              <div className="flex min-h-[280px] flex-col justify-between rounded-[1.75rem] bg-[#4c1d95] p-7 text-[#ffffff] transition-transform duration-300 hover:-translate-y-1 sm:mt-8">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-[#ede9fe]">
+                    {isCs ? '02 · PÓDIUM' : '02 · PODIUM'}
+                  </span>
+                  <span className="tabular-nums text-2xl font-bold text-[#bef264]">
+                    #1
+                  </span>
+                </div>
+                <div className="pt-8">
+                  <h3 className="text-2xl font-bold">
+                    {isCs ? 'Žebříček a série' : 'Leaderboard & Streaks'}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/80">
+                    {isCs
+                      ? 'Stupně vítězů v každé třídě, aktivní stav online a okamžitý přehled bodů.'
+                      : 'Live classroom podium, online presence indicators, and real-time scores.'}
+                  </p>
+                </div>
               </div>
+            </div>
+          </div>
+        </section>
 
-              <div className="space-y-2 text-white/75">
-                <p className="font-mono-tabular text-xs uppercase tracking-[0.14em] text-white/45">
-                  Vstup
+        {/* STATS BAND (#0e3b2c rounded card) */}
+        <section className="rounded-[2rem] bg-[#0e3b2c] px-5 py-14 text-[#ffffff] sm:px-10 sm:py-16">
+          <div className="flex flex-col gap-4 border-b border-white/15 pb-8 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#bef264]">
+                {isCs ? 'V ČÍSLECH' : 'BY THE NUMBERS'}
+              </span>
+              <h2 className="mt-2 text-3xl font-bold leading-tight sm:text-5xl">
+                {isCs ? 'Systém, který drží skóre' : 'Precision scoring built in'}
+              </h2>
+            </div>
+            <p className="max-w-sm text-sm text-white/75">
+              {isCs
+                ? 'Přesné přičítání bodů za každou odpověď a plynulé přepínání obtížnosti kdykoli během lekce.'
+                : 'Exact point accounting per response with seamless mode switching during practice.'}
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-2 gap-6 lg:grid-cols-4">
+            {[
+              {
+                value: '8',
+                label: isCs ? 'Herních režimů cvičení' : 'Interactive exercise modes',
+              },
+              {
+                value: '2×',
+                label: isCs ? 'Body za psaní překladu' : 'Points for active typing',
+              },
+              {
+                value: '∞',
+                label: isCs ? 'Opakování splněných balíků' : 'Replays on completed decks',
+              },
+              {
+                value: '480+',
+                label: isCs ? 'Bonus za sérii 40 odpovědí' : 'Bonus for 40-answer streak',
+              },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-[1.5rem] border border-white/15 bg-white/5 p-6"
+              >
+                <p className="tabular-nums text-4xl font-bold text-[#bef264] sm:text-5xl">
+                  {stat.value}
                 </p>
+                <p className="mt-2 text-sm text-white/80">{stat.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* TESTIMONIALS (#testimonials) */}
+        <section
+          id="testimonials"
+          className="rounded-[2rem] bg-[#ffffff] px-4 py-12 sm:px-10 sm:py-20"
+        >
+          <div className="space-y-2">
+            <span className="inline-flex rounded-full bg-[#dcfce7] px-3.5 py-1 text-xs font-semibold text-[#0e3b2c]">
+              {isCs ? 'JAK TO FUNGUJE V PRAXI' : 'IN PRACTICE'}
+            </span>
+            <h2 className="text-3xl font-bold leading-tight tracking-tight text-[#111815] sm:text-5xl">
+              {isCs ? 'Oblíbené u studentů i samouků' : 'Loved by students and self-learners'}
+            </h2>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {[
+              {
+                name: 'Honza',
+                role: isCs ? 'Gymnázium · Španělština' : 'High School · Spanish',
+                quote: isCs
+                  ? 'Přepínání mezi pexesem za 1 bod a psaním za 2 body mě konečně přimělo dotáhnout sérii až na 30 odpovědí v řadě.'
+                  : 'Switching between 1-pt games and 2-pt typing finally pushed me to hit a 30-answer streak.',
+              },
+              {
+                name: 'Mamka',
+                role: isCs ? 'Samouk · Francouzština' : 'Self-Learner · French',
+                quote: isCs
+                  ? 'Tlačítko poslechu vždy přečte přesně francouzské slovo a když zrovna nemůžu mít zvuk, jedním kliknutím pokračuji dál.'
+                  : 'The audio button always pronounces the French word cleanly, and I can skip audio whenever needed.',
+              },
+              {
+                name: 'Třída Trupky',
+                role: isCs ? 'Třídní žebříček' : 'Classroom Leaderboard',
+                quote: isCs
+                  ? 'Díky neomezenému procvičování splněných balíků si můžeme před testem kdykoli spojit více lekcí do jednoho mixu.'
+                  : 'Unlimited replays on completed decks let us combine multiple units into one review mix before tests.',
+              },
+            ].map((item) => (
+              <article
+                key={item.name}
+                className="flex flex-col justify-between rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] p-7 transition-colors hover:border-[#15803d]"
+              >
+                <p className="text-base leading-relaxed text-[#111815]">
+                  „{item.quote}“
+                </p>
+                <div className="mt-7 border-t border-[#e2e6e3] pt-4">
+                  <p className="text-sm font-bold text-[#0e3b2c]">{item.name}</p>
+                  <p className="text-xs font-medium text-[#5f6b65]">{item.role}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* FOOTER (#0e3b2c rounded card) */}
+        <footer
+          id="contact"
+          className="rounded-[2rem] bg-[#0e3b2c] px-5 py-12 text-[#ffffff] sm:px-10 sm:py-16"
+        >
+          <div className="flex flex-col gap-8 border-b border-white/15 pb-10 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#bef264]">
+                {isCs ? 'ZAČNI HNED' : 'START NOW'}
+              </span>
+              <h2 className="mt-2 text-4xl font-bold leading-tight sm:text-6xl">
+                {isCs ? 'Připraveni procvičovat?' : 'Ready to practice?'}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="btn-pill-lime inline-flex h-12 items-center gap-2.5 self-start px-7 text-sm font-semibold whitespace-nowrap lg:self-end"
+            >
+              <span>{isCs ? 'Otevřít aplikaci' : 'Open App'}</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-8 text-sm sm:grid-cols-3">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2.5">
+                <LexiMascot variant="light" className="h-7 w-7" />
+                <span className="text-xs font-bold uppercase tracking-[0.2em]">
+                  LEXIFLOW
+                </span>
+              </div>
+              <p className="max-w-xs text-white/75">
+                {isCs
+                  ? 'Moderní trénink slovní zásoby pro školní třídy i samostatné učení jazyků.'
+                  : 'Editorial vocabulary training for classrooms and independent learners.'}
+              </p>
+            </div>
+
+            <div className="space-y-2 text-white/75">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-white/50">
+                {isCs ? 'Navigace' : 'Navigation'}
+              </p>
+              <ul className="space-y-1.5">
+                <li>
+                  <a href="#programs" className="transition-colors hover:text-[#ffffff]">
+                    {isCs ? 'Režimy učení' : 'Learning Modes'}
+                  </a>
+                </li>
+                <li>
+                  <a href="#facilities" className="transition-colors hover:text-[#ffffff]">
+                    {isCs ? 'Třídy a balíčky' : 'Classes & Decks'}
+                  </a>
+                </li>
+                <li>
+                  <a href="#testimonials" className="transition-colors hover:text-[#ffffff]">
+                    {isCs ? 'Jak to funguje' : 'How It Works'}
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-2 text-white/75">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-white/50">
+                {isCs ? 'Vstup a jazyk' : 'Access & Language'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="block text-left transition-colors hover:text-[#ffffff]"
+              >
+                {isCs ? 'Přihlásit se do třídy' : 'Sign in to classroom'}
+              </button>
+              <div className="flex items-center gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  className="block text-left hover:text-white"
+                  onClick={() => onChangeLanguage('cs')}
+                  className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                    language === 'cs'
+                      ? 'bg-[#bef264] text-[#0e3b2c]'
+                      : 'border border-white/20 text-white/75 hover:text-[#ffffff]'
+                  }`}
                 >
-                  Přihlásit se do třídy
+                  CZ
                 </button>
-                <div className="pt-2 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onChangeLanguage('cs')}
-                    className={`rounded-full px-2.5 py-0.5 text-xs ${
-                      language === 'cs' ? 'bg-white text-[#0f2f63] font-medium' : 'text-white/70'
-                    }`}
-                  >
-                    CZ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeLanguage('en')}
-                    className={`rounded-full px-2.5 py-0.5 text-xs ${
-                      language === 'en' ? 'bg-white text-[#0f2f63] font-medium' : 'text-white/70'
-                    }`}
-                  >
-                    EN
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => onChangeLanguage('en')}
+                  className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                    language === 'en'
+                      ? 'bg-[#bef264] text-[#0e3b2c]'
+                      : 'border border-white/20 text-white/75 hover:text-[#ffffff]'
+                  }`}
+                >
+                  EN
+                </button>
               </div>
             </div>
+          </div>
 
-            <div className="mt-12 border-t border-white/10 pt-6 text-xs text-white/50">
-              © 2026 LexiFlow. Všechna práva vyhrazena.
-            </div>
+          <div className="mt-10 border-t border-white/15 pt-6 text-xs text-white/55">
+            © 2026 LexiFlow. {isCs ? 'Všechna práva vyhrazena.' : 'All rights reserved.'}
           </div>
         </footer>
       </main>
 
-      {/* Auth Modal triggered from Login / CTA buttons */}
+      {/* Auth Modal */}
       <AnimatePresence>
         {authModalOpen && (
           <motion.div
@@ -901,7 +932,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.auth.signIn}
-            className="fixed inset-0 z-[180] flex items-center justify-center bg-[#0f2f63]/70 p-4 backdrop-blur-sm overflow-y-auto"
+            className="fixed inset-0 z-[180] flex items-center justify-center overflow-y-auto bg-[#0e3b2c]/60 p-4 backdrop-blur-sm"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.97, y: 10 }}

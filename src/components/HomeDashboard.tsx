@@ -5,11 +5,9 @@ import {
   BookOpen,
   Calendar,
   Check,
-  CheckCircle2,
   Flame,
   Gamepad2,
   GraduationCap,
-  Home,
   Layers,
   NotebookPen,
   Plus,
@@ -62,6 +60,7 @@ interface HomeDashboardProps {
   onJoinClass: (code: string) => Promise<void>;
   onNavigateLeaderboard: () => void;
   onOpenStealthModal?: () => void;
+  onActiveClassChange?: (className: string | undefined) => void;
   t: Translations;
 }
 
@@ -83,6 +82,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onJoinClass,
   onNavigateLeaderboard,
   onOpenStealthModal,
+  onActiveClassChange,
   t,
 }) => {
   const ownerEligible = isOwnerEmail(user.email);
@@ -92,7 +92,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const [packageTab, setPackageTab] = useState<'todo' | 'practice'>('todo');
   const [filterQuery, setFilterQuery] = useState('');
   const [displayLimit, setDisplayLimit] = useState<5 | 10 | 'all'>(5);
-  const [cardDifficulties, setCardDifficulties] = useState<Record<string, PracticeDifficulty>>({});
 
   // Multi-select packages mode
   const [multiSelectActive, setMultiSelectActive] = useState(false);
@@ -165,6 +164,17 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const resolvedClass =
     classes.find((c) => c.id === activeClassId) ?? classes[0] ?? null;
 
+  const selectClass = (nextId: string) => {
+    setActiveClassId(nextId);
+    if (onActiveClassChange) {
+      if (nextId === 'all') {
+        onActiveClassChange(t.dashboard.allClassrooms);
+      } else {
+        onActiveClassChange(classes.find((c) => c.id === nextId)?.name);
+      }
+    }
+  };
+
   const classPackages = useMemo(() => {
     if (activeClassId === 'all' || !resolvedClass) return packages;
     return packages.filter((p) => p.classId === resolvedClass.id);
@@ -212,16 +222,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     });
   }, [classPackages, itemsByPackage, progressMap]);
 
+  // Strict WocaBee two-state split:
+  // State A: Uncompleted packages -> "Ke splnění" (+3 pts, locked difficulty)
+  // State B: Completed packages -> "K procvičování" (unlimited repeats, unlocked 1pt / 2pt slider)
   const toCompletePackages = useMemo(
     () => packagesWithMeta.filter((entry) => entry.masteryState !== 'completed'),
     [packagesWithMeta]
   );
 
-  const practicePackages = useMemo(() => {
-    // "K procvičování" includes all packages (especially completed ones, available infinitely)
-    const completed = packagesWithMeta.filter((e) => e.masteryState === 'completed');
-    return completed.length > 0 ? completed : packagesWithMeta;
-  }, [packagesWithMeta]);
+  const practicePackages = useMemo(
+    () => packagesWithMeta.filter((entry) => entry.masteryState === 'completed'),
+    [packagesWithMeta]
+  );
 
   const activeTabList =
     packageTab === 'todo' ? toCompletePackages : practicePackages;
@@ -251,7 +263,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     ).size;
   }, [mistakes, vocabItems]);
 
-  // Daily word of the day (deterministic by day + user)
   const wotdEntry = useMemo(() => {
     if (vocabItems.length === 0) return null;
     const daySeed = Number(todayIso.replace(/-/g, '')) || 1;
@@ -260,7 +271,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     return { item, pkg };
   }, [vocabItems, packages, todayIso]);
 
-  // Story / Context sentence cards
   const storyCards = useMemo(() => {
     return vocabItems
       .filter((v) => v.exampleSentence.trim().length > 0)
@@ -270,7 +280,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
       }));
   }, [vocabItems, packages]);
 
-  // Class Podium Leaderboard
   const leaderboardEntries = useMemo(() => {
     const targetClsId = resolvedClass?.id ?? classes[0]?.id;
     if (!targetClsId) return [];
@@ -332,71 +341,72 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     });
   };
 
-  const launchDifficulty = (pkg: VocabPackage, diff: PracticeDifficulty, eightType?: EightModeType) => {
+  const launchDifficulty = (
+    pkg: VocabPackage,
+    diff: PracticeDifficulty,
+    eightType?: EightModeType
+  ) => {
     const mode: ExerciseMode = diff === '2pt' ? 'smart_translate' : 'multiple_choice';
     onStartPractice(pkg, mode, eightType);
   };
 
   const wordListItems = wordListPkg ? itemsByPackage.get(wordListPkg.id) ?? [] : [];
 
+  const heroClassTitle =
+    activeClassId === 'all'
+      ? t.dashboard.allClassrooms
+      : resolvedClass?.name ?? 'Trupky';
+
+  const heroSubtitle = resolvedClass?.languagePair
+    ? `${resolvedClass.languagePair} · ${t.classroomUi.unlimitedHeroSub}`
+    : t.classroomUi.unlimitedHeroSub;
+
   return (
-    <div className="bg-honeycomb min-h-[calc(100vh-4rem)] pb-24 md:pb-14">
-      <div className="mx-auto max-w-4xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
-        {/* 1. HORNÍ HLAVIČKA TŘÍDY */}
-        <header className="space-y-4">
-          {/* Top Breadcrumb + Class Switcher + Join Class */}
+    <div className="min-h-[calc(100vh-68px)] bg-[#ffffff] pb-24 text-[#111815] md:pb-16">
+      <div className="mx-auto max-w-[1440px] space-y-10 px-4 py-6 sm:px-8 sm:py-8">
+        {/* 1. FOREST-GREEN CLASS HERO BANNER */}
+        <section className="editorial-hero-gradient rounded-[2rem] p-6 text-[#ffffff] sm:p-9">
+          {/* Class Switcher + Join Classroom */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <nav aria-label="Drobečková navigace" className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300">
-              <button
-                type="button"
-                onClick={() => setActiveClassId(classes[0]?.id ?? 'all')}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-black/[0.08] text-slate-700 shadow-2xs hover:bg-slate-50 dark:bg-[#111827] dark:border-white/[0.1] dark:text-slate-200"
-                aria-label="Domů"
-              >
-                <Home className="h-4 w-4" />
-              </button>
-              <span className="text-slate-400">/</span>
-              {classes.length <= 1 ? (
-                <span className="font-bold text-slate-900 dark:text-slate-50">
-                  {resolvedClass?.name ?? 'Trupky'}
-                </span>
-              ) : (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {classes.map((cls) => (
-                    <button
-                      key={cls.id}
-                      type="button"
-                      onClick={() => setActiveClassId(cls.id)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                        activeClassId === cls.id
-                          ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                          : 'bg-white border border-black/[0.08] text-slate-700 hover:bg-slate-50 dark:bg-[#111827] dark:border-white/[0.1] dark:text-slate-300'
-                      }`}
-                    >
-                      {cls.name}
-                    </button>
-                  ))}
+            <div className="flex flex-wrap items-center gap-2">
+              {classes.map((cls) => {
+                const selected = activeClassId === cls.id;
+                return (
                   <button
+                    key={cls.id}
                     type="button"
-                    onClick={() => setActiveClassId('all')}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                      activeClassId === 'all'
-                        ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                        : 'bg-white border border-black/[0.08] text-slate-600 hover:bg-slate-50 dark:bg-[#111827] dark:border-white/[0.1] dark:text-slate-300'
+                    onClick={() => selectClass(cls.id)}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      selected
+                        ? 'bg-[#ffffff] text-[#0e3b2c]'
+                        : 'border border-white/20 bg-white/10 text-white/80 hover:bg-white/20 hover:text-[#ffffff]'
                     }`}
                   >
-                    {t.dashboard.allClassrooms}
+                    {cls.name}
                   </button>
-                </div>
+                );
+              })}
+              {classes.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => selectClass('all')}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    activeClassId === 'all'
+                      ? 'bg-[#ffffff] text-[#0e3b2c]'
+                      : 'border border-white/20 bg-white/10 text-white/80 hover:bg-white/20 hover:text-[#ffffff]'
+                  }`}
+                >
+                  {t.dashboard.allClassrooms}
+                </button>
               )}
-            </nav>
+            </div>
 
             <button
               type="button"
               onClick={() => setJoinOpen((prev) => !prev)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 dark:border-white/[0.1] dark:bg-[#111827] dark:text-slate-200"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 text-xs font-semibold text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] whitespace-nowrap"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.dashboard.joinClass}</span>
             </button>
           </div>
@@ -405,9 +415,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           {joinOpen && (
             <form
               onSubmit={handleJoinSubmit}
-              className="flex flex-wrap items-center gap-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-sm dark:border-white/[0.1] dark:bg-[#111827]"
+              className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md"
             >
-              <label htmlFor="join-class-code" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <label
+                htmlFor="join-class-code"
+                className="text-xs font-semibold uppercase tracking-wider text-white/85"
+              >
                 {t.classroomUi.joinClassTitle}:
               </label>
               <input
@@ -417,12 +430,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                 placeholder={t.dashboard.joinPlaceholder}
-                className="font-mono-tabular w-40 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold tracking-wider text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="tabular-nums w-44 rounded-full border border-white/25 bg-[#ffffff] px-4 py-2 text-xs font-bold tracking-widest text-[#111815] placeholder:text-[#5f6b65]/60 outline-none focus:border-[#bef264]"
               />
               <button
                 type="submit"
                 disabled={joining}
-                className="rounded-lg bg-[#2563c9] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                className="btn-pill-lime h-9 px-5 text-xs font-semibold disabled:opacity-50"
               >
                 {joining ? t.dashboard.joining : t.dashboard.joinClass}
               </button>
@@ -432,68 +445,111 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           {(joinError || joinSuccess) && (
             <div
               role={joinError ? 'alert' : 'status'}
-              className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+              className={`mt-4 rounded-2xl px-4 py-2.5 text-xs font-semibold ${
                 joinError
-                  ? 'border-red-500/20 bg-red-50 text-red-700'
-                  : 'border-emerald-500/20 bg-emerald-50 text-emerald-700'
+                  ? 'bg-[#fee2e2] text-[#dc2626]'
+                  : 'bg-[#bef264] text-[#0e3b2c]'
               }`}
             >
               {joinError || joinSuccess}
             </div>
           )}
 
-          {/* Centered Dark-Brown Graduation Cap Badge + LexiPoints & Moje poznámky */}
-          <div className="flex flex-col items-center gap-3 pt-1 text-center">
-            <div
-              onClick={ownerEligible ? handlePointsClick : undefined}
-              onTouchStart={ownerEligible ? handlePointsTouchStart : undefined}
-              onTouchEnd={ownerEligible ? handlePointsTouchEnd : undefined}
-              onTouchCancel={ownerEligible ? handlePointsTouchEnd : undefined}
-              data-testid="dashboard-lexipoints-badge"
-              className="inline-flex select-none items-center gap-3 rounded-2xl bg-[#533522] px-6 py-3 text-white shadow-md ring-1 ring-black/10"
-            >
-              <GraduationCap className="h-6 w-6 text-amber-200 shrink-0" aria-hidden="true" />
-              <span className="font-mono-tabular text-xl sm:text-2xl font-bold tracking-tight">
-                {user.lexiPoints.toLocaleString('cs-CZ')} LexiPoints
-              </span>
+          {/* Hero Split Row */}
+          <div className="mt-7 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#bef264]">
+                  {t.classroomUi.classLabelPrefix}
+                </span>
+                {resolvedClass?.languagePair && (
+                  <span className="rounded-full bg-[#7c3aed]/70 px-3 py-1 text-[11px] font-semibold text-[#ffffff]">
+                    {resolvedClass.languagePair}
+                  </span>
+                )}
+              </div>
+              <h1 className="text-4xl font-bold leading-[1.02] tracking-tight text-[#ffffff] sm:text-6xl">
+                {heroClassTitle}
+              </h1>
+              <p className="max-w-xl text-sm text-white/75 sm:text-base">
+                {heroSubtitle}
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setNotesOpen(true)}
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-1.5 text-xs font-semibold text-amber-950 shadow-2xs transition-colors hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
+            {/* Right: 3 Frosted Glass Stat Cells (preserving Stealth Trigger on LexiPoints) */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {/* LexiPoints Cell */}
+              <div
+                onClick={ownerEligible ? handlePointsClick : undefined}
+                onTouchStart={ownerEligible ? handlePointsTouchStart : undefined}
+                onTouchEnd={ownerEligible ? handlePointsTouchEnd : undefined}
+                onTouchCancel={ownerEligible ? handlePointsTouchEnd : undefined}
+                data-testid="dashboard-lexipoints-badge"
+                className="flex min-w-[168px] select-none flex-col justify-between rounded-[1.25rem] border border-white/15 bg-white/10 px-5 py-4 backdrop-blur-md"
               >
-                <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.classroomUi.myNotes}</span>
-              </button>
-
-              {mistakeVocabCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onStartPracticeMistakes('multiple_choice')}
-                  className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-1.5 text-xs font-semibold text-rose-800 shadow-2xs transition-colors hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200"
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-white/75">
+                  <GraduationCap className="h-3.5 w-3.5 text-[#bef264]" aria-hidden="true" />
+                  <span>LexiPoints</span>
+                </div>
+                <p className="tabular-nums mt-1.5 text-2xl font-bold text-[#ffffff]">
+                  {user.lexiPoints.toLocaleString('cs-CZ')}
+                </p>
+                <p
+                  data-testid="today-points-strip"
+                  className="tabular-nums mt-1 text-xs font-semibold text-[#bef264]"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {t.classroomUi.mistakesQuickLabel} ({mistakeVocabCount})
-                  </span>
-                </button>
-              )}
+                  {t.classroomUi.todayEarned(todayEarned)}
+                </p>
+              </div>
+
+              {/* Daily Streak Cell */}
+              <div className="flex min-w-[144px] flex-col justify-between rounded-[1.25rem] border border-white/15 bg-white/10 px-5 py-4 backdrop-blur-md">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white/75">
+                  <Flame
+                    className={`h-3.5 w-3.5 ${
+                      user.dailyStreak > 0 ? 'text-[#bef264]' : 'text-white/50'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{t.dashboard.dailyStreak}</span>
+                </div>
+                <p className="tabular-nums mt-1.5 text-2xl font-bold text-[#ffffff]">
+                  {user.dailyStreak}
+                </p>
+                <p className="mt-1 text-xs text-white/75">
+                  {t.dashboard.consecutiveDays(user.dailyStreak)}
+                </p>
+              </div>
+
+              {/* Class Rank Cell */}
+              <div className="flex min-w-[144px] flex-col justify-between rounded-[1.25rem] border border-white/15 bg-white/10 px-5 py-4 backdrop-blur-md">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white/75">
+                  <Trophy className="h-3.5 w-3.5 text-[#bef264]" aria-hidden="true" />
+                  <span>{t.classroomUi.yourRankShort}</span>
+                </div>
+                <p className="tabular-nums mt-1.5 text-2xl font-bold text-[#ffffff]">
+                  {myRankEntry ? `#${myRankEntry.rank}` : '—'}
+                </p>
+                <p className="tabular-nums mt-1 text-xs text-white/75">
+                  {myRankEntry
+                    ? `${myRankEntry.classPoints.toLocaleString('cs-CZ')} ${t.common.pts}`
+                    : '—'}
+                </p>
+              </div>
             </div>
           </div>
-        </header>
+        </section>
 
-        {/* 2. SEKCE PROCVIČOVÁNÍ */}
-        <section aria-labelledby="practice-tiles-heading" className="space-y-3">
+        {/* 2. STUDIO TOOLS & PRACTICE MODULES */}
+        <section aria-labelledby="practice-tiles-heading" className="space-y-4">
           <h2
             id="practice-tiles-heading"
-            className="text-xs font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400"
+            className="text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]"
           >
-            {t.classroomUi.practiceSectionTitle}
+            {t.classroomUi.practiceSectionTitle} &amp; {t.classroomUi.myOverviewTitle}
           </h2>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {/* Slovíčko dne */}
             <button
               type="button"
@@ -501,53 +557,53 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 setWotdRevealed(false);
                 setWotdOpen(true);
               }}
-              className="group flex items-center justify-between rounded-2xl border-2 border-rose-200 bg-rose-50/95 p-4 text-left shadow-xs transition-transform hover:-translate-y-0.5 active:scale-[0.99] dark:border-rose-500/30 dark:bg-rose-950/40"
+              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
             >
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-xs">
-                  <Calendar className="h-5 w-5" />
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#dcfce7] text-[#15803d]">
+                  <Calendar className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <div>
-                  <p className="text-sm font-bold text-rose-950 dark:text-rose-100">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111815]">
                     {t.classroomUi.wordOfDay}
                   </p>
-                  <p className="text-xs text-rose-700/80 dark:text-rose-300">
+                  <p className="truncate text-xs text-[#5f6b65]">
                     {wotdEntry?.item.term ?? '—'}
                   </p>
                 </div>
               </div>
               <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
                   wotdDoneToday
-                    ? 'border-emerald-500 bg-emerald-500 text-white'
-                    : 'border-rose-300 bg-white dark:bg-transparent'
+                    ? 'bg-[#dcfce7] text-[#15803d]'
+                    : 'border border-[#e2e6e3] bg-[#f5f6f4] text-transparent'
                 }`}
                 aria-label={wotdDoneToday ? t.classroomUi.wordOfDayDone : undefined}
               >
-                {wotdDoneToday && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                {wotdDoneToday && <Check className="h-4 w-4 stroke-[2.5]" />}
               </span>
             </button>
 
-            {/* QuickGames / Rychlé hry */}
+            {/* QuickGames */}
             <button
               type="button"
               onClick={() => setQuickGamesOpen(true)}
-              className="group flex items-center justify-between rounded-2xl border-2 border-cyan-200 bg-cyan-50/95 p-4 text-left shadow-xs transition-transform hover:-translate-y-0.5 active:scale-[0.99] dark:border-cyan-500/30 dark:bg-cyan-950/40"
+              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
             >
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-600 text-white shadow-xs">
-                  <Gamepad2 className="h-5 w-5" />
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#7c3aed]">
+                  <Gamepad2 className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <div>
-                  <p className="text-sm font-bold text-cyan-950 dark:text-cyan-100">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111815]">
                     {t.classroomUi.quickGames}
                   </p>
-                  <p className="text-xs font-medium text-cyan-800/80 dark:text-cyan-300">
-                    {t.classroomUi.gamesAvailable(6)}
+                  <p className="text-xs text-[#5f6b65]">
+                    {t.classroomUi.gamesAvailable(8)}
                   </p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-cyan-700 transition-transform group-hover:translate-x-0.5 dark:text-cyan-300" />
+              <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#7c3aed]" />
             </button>
 
             {/* Příběhy a kontext */}
@@ -557,105 +613,116 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 setStoryIndex(0);
                 setStoriesOpen(true);
               }}
-              className="group flex items-center justify-between rounded-2xl border-2 border-indigo-200 bg-indigo-50/95 p-4 text-left shadow-xs transition-transform hover:-translate-y-0.5 active:scale-[0.99] dark:border-indigo-500/30 dark:bg-indigo-950/40"
+              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
             >
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-                  <Sparkles className="h-5 w-5" />
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#dcfce7] text-[#15803d]">
+                  <Sparkles className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <div>
-                  <p className="text-sm font-bold text-indigo-950 dark:text-indigo-100">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111815]">
                     {t.classroomUi.aiStories}
                   </p>
-                  <p className="text-xs text-indigo-800/80 dark:text-indigo-300">
+                  <p className="truncate text-xs text-[#5f6b65]">
                     {t.classroomUi.aiStoriesSub}
                   </p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-indigo-700 transition-transform group-hover:translate-x-0.5 dark:text-indigo-300" />
+              <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#15803d]" />
             </button>
-          </div>
-        </section>
 
-        {/* 3. SEKCE MŮJ PŘEHLED */}
-        <section aria-labelledby="overview-heading" className="space-y-3">
-          <h2
-            id="overview-heading"
-            className="text-xs font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400"
-          >
-            {t.classroomUi.myOverviewTitle}
-          </h2>
-
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            {/* Aktivní dny + Dnes získáno X bodů */}
-            <div className="flex flex-col justify-between overflow-hidden rounded-2xl border-2 border-amber-200 bg-white shadow-xs dark:border-amber-500/30 dark:bg-[#111827]">
-              <div className="flex items-center justify-between p-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
-                    <Flame className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      {t.classroomUi.activeDays}
-                    </p>
-                    <p className="font-mono-tabular text-2xl font-bold text-slate-900 dark:text-white">
-                      {user.dailyStreak}{' '}
-                      <span className="text-sm font-medium text-slate-500">
-                        {t.dashboard.consecutiveDays(user.dailyStreak)}
-                      </span>
-                    </p>
-                  </div>
+            {/* Moje poznámky */}
+            <button
+              type="button"
+              onClick={() => setNotesOpen(true)}
+              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
+            >
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#f5f6f4] text-[#0e3b2c]">
+                  <NotebookPen className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111815]">
+                    {t.classroomUi.myNotes}
+                  </p>
+                  <p className="truncate text-xs text-[#5f6b65]">
+                    {notesText.trim() || t.classroomUi.notesPlaceholder}
+                  </p>
                 </div>
               </div>
-
-              <div
-                data-testid="today-points-strip"
-                className="border-t border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-950/50 dark:text-emerald-300"
-              >
-                {t.classroomUi.todayEarned(todayEarned)}
-              </div>
-            </div>
+              <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#0e3b2c]" />
+            </button>
 
             {/* Moje grafy */}
             <button
               type="button"
               onClick={() => setChartsOpen(true)}
-              className="group flex items-center justify-between rounded-2xl border-2 border-purple-200 bg-purple-50/95 p-4 text-left shadow-xs transition-transform hover:-translate-y-0.5 active:scale-[0.99] dark:border-purple-500/30 dark:bg-purple-950/40"
+              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
             >
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white">
-                  <BarChart3 className="h-5 w-5" />
+              <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#7c3aed]">
+                  <BarChart3 className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <div>
-                  <p className="text-sm font-bold text-purple-950 dark:text-purple-100">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#111815]">
                     {t.classroomUi.myCharts}
                   </p>
-                  <p className="text-xs text-purple-800/80 dark:text-purple-300">
+                  <p className="text-xs text-[#5f6b65]">
                     {t.classroomUi.chartsSub}
                   </p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-purple-700 transition-transform group-hover:translate-x-0.5 dark:text-purple-300" />
+              <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#7c3aed]" />
             </button>
+
+            {/* Chybná slovíčka (optional drill tile when mistakes exist) */}
+            {mistakeVocabCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onStartPracticeMistakes('multiple_choice')}
+                className="group flex items-center justify-between rounded-[1.5rem] border border-[#dc2626]/25 bg-[#fee2e2]/45 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#dc2626]"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fee2e2] text-[#dc2626]">
+                    <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#111815]">
+                      {t.classroomUi.mistakesQuickLabel}
+                    </p>
+                    <p className="tabular-nums text-xs font-semibold text-[#dc2626]">
+                      {t.dashboard.cardsCount(mistakeVocabCount)}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[#dc2626] transition-transform group-hover:translate-x-1" />
+              </button>
+            )}
           </div>
         </section>
 
-        {/* 4. SEKCE SEZNAM BALÍKŮ */}
+        {/* 3. PACKAGE GALLERY SECTION (Strict Two-State Tabs: Ke splnění & K procvičování) */}
         <section
+          id="package-list-section"
           aria-labelledby="package-list-heading"
-          className="space-y-4 rounded-3xl border border-black/[0.08] bg-white/95 p-5 shadow-sm sm:p-6 dark:border-white/[0.08] dark:bg-[#111827]"
+          className="space-y-6"
         >
-          {/* Heading + Filter */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2
-              id="package-list-heading"
-              className="text-xl font-bold text-slate-900 dark:text-white"
-            >
-              {t.classroomUi.packageListTitle}
-            </h2>
+          {/* Editorial Section Header + Pill Search */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#15803d]">
+                {t.classroomUi.repeatBanner}
+              </p>
+              <h2
+                id="package-list-heading"
+                className="mt-1 text-3xl font-bold tracking-tight text-[#111815] sm:text-4xl"
+              >
+                {t.classroomUi.packageListTitle}
+              </h2>
+            </div>
 
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5f6b65]" />
               <label htmlFor="package-filter-input" className="sr-only">
                 {t.classroomUi.filterPlaceholder}
               </label>
@@ -665,14 +732,14 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
                 placeholder={t.classroomUi.filterPlaceholder}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="w-full rounded-full border border-[#e2e6e3] bg-[#f5f6f4] py-2.5 pl-10 pr-9 text-sm text-[#111815] placeholder:text-[#5f6b65]/65 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
               />
               {filterQuery && (
                 <button
                   type="button"
                   onClick={() => setFilterQuery('')}
                   aria-label={t.common.close}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5f6b65] hover:text-[#111815]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -680,173 +747,170 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
           </div>
 
-          {/* Green info banner */}
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <span>{t.classroomUi.repeatBanner}</span>
-          </div>
-
-          {/* 2 Tabs: Ke splnění (N) & K procvičování (N) */}
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1.5 dark:bg-slate-900">
+          {/* Segmented Pill Filter Tabs */}
+          <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#f5f6f4] p-1.5">
             <button
               type="button"
+              data-testid="tab-todo"
               onClick={() => setPackageTab('todo')}
-              className={`min-h-[42px] rounded-xl px-3 py-2 text-xs sm:text-sm font-bold transition-colors ${
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 packageTab === 'todo'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-[#1e293b] dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
+                  ? 'bg-[#0e3b2c] text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
               }`}
             >
-              {t.classroomUi.tabToComplete(toCompletePackages.length)}
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${
+                  packageTab === 'todo' ? 'bg-[#bef264]' : 'bg-[#15803d]/40'
+                }`}
+              />
+              <span>{t.classroomUi.tabToCompleteFull(toCompletePackages.length)}</span>
             </button>
+
             <button
               type="button"
+              data-testid="tab-practice"
               onClick={() => setPackageTab('practice')}
-              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold transition-colors ${
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 packageTab === 'practice'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-[#1e293b] dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
+                  ? 'bg-[#4c1d95] text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
               }`}
             >
-              <Gamepad2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              <span>{t.classroomUi.tabForPractice(practicePackages.length)}</span>
+              <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+              <span>{t.classroomUi.tabForPracticeFull(practicePackages.length)}</span>
             </button>
           </div>
 
-          {/* Package Cards List */}
+          {/* Package Cards Grid */}
           {filteredPackages.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center dark:border-slate-700">
-              <BookOpen className="mx-auto h-8 w-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                {t.dashboard.emptyTitle}
+            <div className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] p-12 text-center">
+              <BookOpen className="mx-auto h-8 w-8 text-[#5f6b65]" />
+              <p className="mt-3 text-xl font-bold text-[#111815]">
+                {packageTab === 'todo'
+                  ? t.classroomUi.emptyToCompleteTitle
+                  : t.classroomUi.emptyCompletedTitle}
               </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1.5 text-sm text-[#5f6b65]">
                 {t.dashboard.emptySubtitle}
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {filteredPackages.map(({ pkg, items, prog, masteryState }) => {
                 const isCompleted = masteryState === 'completed';
                 const isMultiChecked = selectedMultiIds.has(pkg.id);
-                const cardDiff = cardDifficulties[pkg.id] ?? '1pt';
 
                 return (
                   <article
                     key={pkg.id}
                     data-testid={`package-card-${pkg.id}`}
-                    className={`rounded-2xl border-2 p-4 sm:p-5 transition-colors ${
-                      isCompleted
-                        ? 'border-emerald-300 bg-emerald-50/85 dark:border-emerald-500/40 dark:bg-emerald-950/25'
-                        : 'border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/50'
-                    }`}
+                    className="editorial-card editorial-card-hover flex flex-col justify-between p-6"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
-                        {multiSelectActive && (
-                          <input
-                            type="checkbox"
-                            checked={isMultiChecked}
-                            onChange={() => toggleMultiId(pkg.id)}
-                            aria-label={`Vybrat balík ${pkg.title}`}
-                            className="mt-1 h-5 w-5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                          />
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                              {pkg.title}
-                            </h3>
-                            {items.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setWordListPkg(pkg)}
-                                title={t.classroomUi.wordListTitle}
-                                data-testid={`pkg-wordlist-${pkg.id}`}
-                                aria-label={`${t.classroomUi.wordListTitle} — ${pkg.title}`}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#2563c9] text-white shadow-xs transition-transform hover:scale-105 active:scale-95"
-                              >
-                                <Search className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                            <span className="inline-flex items-center gap-1 font-mono-tabular">
-                              <Layers className="h-3.5 w-3.5" />
-                              {t.dashboard.cardsCount(items.length)}
-                            </span>
-                            <span>·</span>
-                            <span className="font-mono-tabular">{pkg.targetLang}</span>
-                            {prog && prog.completedSessions > 0 && (
-                              <>
-                                <span>·</span>
-                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                  {t.dashboard.completedCount(prog.completedSessions)}
-                                </span>
-                              </>
-                            )}
-                          </div>
+                    <div>
+                      {/* Top Status Pill + Hexagon Mastery Row */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          {multiSelectActive && (
+                            <input
+                              type="checkbox"
+                              checked={isMultiChecked}
+                              onChange={() => toggleMultiId(pkg.id)}
+                              aria-label={`Vybrat balík ${pkg.title}`}
+                              className="h-4 w-4 rounded border-[#e2e6e3] accent-[#15803d]"
+                            />
+                          )}
+                          <span
+                            className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] ${
+                              isCompleted
+                                ? 'bg-[#dcfce7] text-[#0e3b2c]'
+                                : 'bg-[#ede9fe] text-[#4c1d95]'
+                            }`}
+                          >
+                            {isCompleted
+                              ? t.classroomUi.completedBadge
+                              : t.classroomUi.uncompletedTag}
+                          </span>
                         </div>
+
+                        <HexagonMasteryRow state={masteryState} />
                       </div>
 
-                      {/* Top-right Mastery Indicator: Splněno + 3 Hexagons */}
-                      <div className="flex flex-col items-end gap-1.5 shrink-0">
-                        {isCompleted && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                            <Trophy className="h-3 w-3" />
-                            <span>{t.classroomUi.completedBadge}</span>
-                          </span>
+                      {/* Title + Word List Magnifier */}
+                      <div className="mt-5 flex items-start justify-between gap-3">
+                        <h3 className="text-2xl font-bold leading-snug tracking-tight text-[#111815]">
+                          {pkg.title}
+                        </h3>
+
+                        {items.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setWordListPkg(pkg)}
+                            title={t.classroomUi.wordListTitle}
+                            data-testid={`pkg-wordlist-${pkg.id}`}
+                            aria-label={`${t.classroomUi.wordListTitle} — ${pkg.title}`}
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
+                          >
+                            <Search className="h-4 w-4" />
+                          </button>
                         )}
-                        <HexagonMasteryRow state={masteryState} />
+                      </div>
+
+                      {/* Metadata Line */}
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-medium text-[#5f6b65]">
+                        <span className="inline-flex items-center gap-1.5 tabular-nums">
+                          <Layers className="h-3.5 w-3.5" />
+                          {t.dashboard.cardsCount(items.length)}
+                        </span>
+                        <span>·</span>
+                        <span>{pkg.targetLang}</span>
+                        {prog && prog.completedSessions > 0 && (
+                          <>
+                            <span>·</span>
+                            <span className="tabular-nums font-semibold text-[#15803d]">
+                              {t.dashboard.completedCount(prog.completedSessions)}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
-                      {/* Compact 1 Bod / 2 Body mode pill */}
-                      <div
-                        className="inline-flex rounded-xl border border-black/[0.08] bg-white p-0.5 dark:border-white/[0.1] dark:bg-slate-800"
-                        role="group"
-                        aria-label={`${t.dashboard.difficultyLabel} — ${pkg.title}`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCardDifficulties((p) => ({ ...p, [pkg.id]: '1pt' }))
-                          }
-                          aria-pressed={cardDiff === '1pt'}
-                          className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
-                            cardDiff === '1pt'
-                              ? 'bg-orange-500 text-white'
-                              : 'text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          {t.practice.sliderOnePt}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCardDifficulties((p) => ({ ...p, [pkg.id]: '2pt' }))
-                          }
-                          aria-pressed={cardDiff === '2pt'}
-                          className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
-                            cardDiff === '2pt'
-                              ? 'bg-emerald-600 text-white'
-                              : 'text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          {t.practice.sliderTwoPts}
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={items.length === 0}
-                        onClick={() => launchDifficulty(pkg, cardDiff)}
-                        className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#2563c9] px-5 py-2 text-sm font-bold text-white shadow-sm transition-transform hover:bg-blue-700 active:scale-[0.98] disabled:opacity-40"
-                      >
-                        <Gamepad2 className="h-4 w-4" aria-hidden="true" />
-                        <span>{t.classroomUi.practiceBtn}</span>
-                      </button>
+                    {/* Card Bottom CTA Bar */}
+                    <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#e2e6e3] pt-4">
+                      {!isCompleted ? (
+                        <>
+                          <span className="text-xs font-semibold text-[#5f6b65]">
+                            {t.practice.firstCompletionBadge}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={items.length === 0}
+                            data-testid={`launch-todo-${pkg.id}`}
+                            onClick={() => onStartPractice(pkg, 'first_completion')}
+                            className="btn-pill-forest inline-flex h-10 items-center justify-center gap-2 px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-40"
+                          >
+                            <span>{t.classroomUi.launchLessonBtn}</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="tabular-nums text-xs font-semibold text-[#5f6b65]">
+                            1 / 2 {t.common.pts}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={items.length === 0}
+                            data-testid={`launch-practice-${pkg.id}`}
+                            onClick={() => launchDifficulty(pkg, '1pt')}
+                            className="btn-pill-violet inline-flex h-10 items-center justify-center gap-2 px-5 text-xs whitespace-nowrap disabled:opacity-40"
+                          >
+                            <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{t.classroomUi.practiceBtn}</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </article>
                 );
@@ -854,9 +918,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
           )}
 
-          {/* Legend + Show count [5] [10] [Všechny] */}
-          <div className="flex flex-col gap-3 border-t border-black/[0.06] pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.08]">
-            <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-600 dark:text-slate-400">
+          {/* Legend + Display Limit + Multi-Package Action */}
+          <div className="flex flex-col gap-4 border-t border-[#e2e6e3] pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#5f6b65]">
               <span className="inline-flex items-center gap-1.5">
                 <SingleHexagon tone="gray" size="sm" />
                 <span>{t.classroomUi.legendUnstarted}</span>
@@ -871,17 +935,17 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-              <span>{t.classroomUi.showLabel}</span>
+            <div className="flex items-center gap-1.5 text-xs text-[#5f6b65]">
+              <span className="font-medium">{t.classroomUi.showLabel}</span>
               {([5, 10, 'all'] as const).map((lim) => (
                 <button
                   key={String(lim)}
                   type="button"
                   onClick={() => setDisplayLimit(lim)}
-                  className={`rounded-lg px-2.5 py-1 font-mono-tabular transition-colors ${
+                  className={`tabular-nums rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                     displayLimit === lim
-                      ? 'bg-[#2563c9] text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                      ? 'bg-[#0e3b2c] text-[#ffffff]'
+                      : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:text-[#111815]'
                   }`}
                 >
                   {lim === 'all' ? t.classroomUi.showAll : lim}
@@ -890,7 +954,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
           </div>
 
-          {/* Multi-package practice button */}
           <div className="pt-1">
             {!multiSelectActive ? (
               <button
@@ -900,13 +963,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   setMultiSelectActive(true);
                   setSelectedMultiIds(new Set(classPackages.slice(0, 2).map((p) => p.id)));
                 }}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#2563c9] px-5 py-3 text-sm font-bold text-white shadow-sm transition-transform hover:bg-blue-700 active:scale-[0.99] disabled:opacity-40"
+                className="btn-pill-outline flex h-12 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-40"
               >
-                <Layers className="h-4 w-4" />
+                <Layers className="h-4 w-4 text-[#15803d]" />
                 <span>{t.classroomUi.practiceMultipleBtn}</span>
               </button>
             ) : (
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex flex-col gap-2.5 sm:flex-row">
                 <button
                   type="button"
                   disabled={selectedMultiIds.size === 0}
@@ -917,7 +980,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       onStartMultiPackagePractice(chosen, 'multiple_choice');
                     }
                   }}
-                  className="flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-40"
+                  className="btn-pill-forest flex h-12 flex-1 items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-40"
                 >
                   <Gamepad2 className="h-4 w-4" />
                   <span>{t.classroomUi.practiceSelectedBtn(selectedMultiIds.size)}</span>
@@ -925,7 +988,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setMultiSelectActive(false)}
-                  className="min-h-[46px] rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="btn-pill-outline h-12 px-6 text-xs font-semibold"
                 >
                   {t.classroomUi.cancelMultiSelect}
                 </button>
@@ -934,42 +997,40 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </div>
         </section>
 
-        {/* 5. SEKCE ŽEBŘÍČEK TŘÍDY (Pódium) */}
+        {/* 4. CLASS LEADERBOARD PODIUM & ROSTER */}
         <section
           aria-labelledby="podium-heading"
-          className="space-y-5 rounded-3xl border border-black/[0.08] bg-white/95 p-5 shadow-sm sm:p-6 dark:border-white/[0.08] dark:bg-[#111827]"
+          className="space-y-7 rounded-[2rem] border border-[#e2e6e3] bg-[#f5f6f4] p-6 sm:p-8"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
-                <Trophy className="h-5 w-5" />
-              </div>
-              <div>
-                <h2
-                  id="podium-heading"
-                  className="text-lg font-bold text-slate-900 dark:text-white"
-                >
-                  {t.classroomUi.classLeaderboardTitle}
-                </h2>
-                {myRankEntry && (
-                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    {t.classroomUi.yourPlace(myRankEntry.rank, leaderboardEntries.length)}
-                  </p>
-                )}
-              </div>
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e2e6e3] pb-6">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#7c3aed]">
+                {resolvedClass?.name ?? t.nav.leaderboard}
+              </p>
+              <h2
+                id="podium-heading"
+                className="mt-1 text-3xl font-bold tracking-tight text-[#111815] sm:text-4xl"
+              >
+                {t.classroomUi.classLeaderboardTitle}
+              </h2>
+              {myRankEntry && (
+                <p className="mt-1.5 text-xs font-medium text-[#5f6b65]">
+                  {t.classroomUi.yourPlace(myRankEntry.rank, leaderboardEntries.length)}
+                </p>
+              )}
             </div>
 
             {myRankEntry && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 font-mono-tabular text-xs font-bold text-amber-900 dark:bg-amber-950/40 dark:border-amber-500/30 dark:text-amber-200">
+              <div className="tabular-nums rounded-full bg-[#dcfce7] px-4 py-2 text-xs font-bold text-[#0e3b2c]">
                 {myRankEntry.classPoints.toLocaleString('cs-CZ')} {t.common.pts}
               </div>
             )}
           </div>
 
-          {/* 3-Step Visual Podium */}
+          {/* 3-Column Podium */}
           {podiumTop3.length > 0 && (
-            <div className="grid grid-cols-3 items-end gap-2 sm:gap-4 pt-3">
-              {/* 2nd Place (Left) */}
+            <div className="grid grid-cols-3 items-end gap-3 pt-4 sm:gap-5">
+              {/* 2nd Place */}
               {(() => {
                 const second = podiumTop3[1];
                 return (
@@ -983,25 +1044,27 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                           offlineLabel={t.common.offline}
                           highlight={second.userId === user.id}
                         />
-                        <p className="mt-1.5 max-w-full truncate text-xs font-bold text-slate-900 dark:text-white">
+                        <p className="mt-2 max-w-full truncate text-xs font-bold text-[#111815] sm:text-sm">
                           {second.displayName}
                         </p>
-                        <p className="font-mono-tabular text-[11px] font-semibold text-slate-500">
+                        <p className="tabular-nums text-[11px] font-semibold text-[#5f6b65]">
                           {second.classPoints.toLocaleString('cs-CZ')}
                         </p>
-                        <div className="mt-2 flex h-20 w-full flex-col items-center justify-center rounded-t-2xl bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-100">
-                          <span className="text-xl" aria-hidden="true">🥈</span>
-                          <span className="font-mono-tabular text-xs font-bold">2.</span>
+                        <div className="mt-3 flex h-24 w-full flex-col items-center justify-center rounded-t-2xl border border-b-0 border-[#7c3aed]/35 bg-[#ffffff]">
+                          <span className="text-2xl font-bold text-[#7c3aed]">2</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#5f6b65]">
+                            #02
+                          </span>
                         </div>
                       </>
                     ) : (
-                      <div className="h-20 w-full rounded-t-2xl bg-slate-100 dark:bg-slate-800/40" />
+                      <div className="h-24 w-full rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]/60" />
                     )}
                   </div>
                 );
               })()}
 
-              {/* 1st Place (Center, Tallest Gold) */}
+              {/* 1st Place (Forest Green #0e3b2c + Lime #bef264) */}
               {(() => {
                 const first = podiumTop3[0];
                 return (
@@ -1015,15 +1078,17 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                           offlineLabel={t.common.offline}
                           highlight={first.userId === user.id}
                         />
-                        <p className="mt-1.5 max-w-full truncate text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                        <p className="mt-2 max-w-full truncate text-xs font-bold text-[#0e3b2c] sm:text-sm">
                           {first.displayName}
                         </p>
-                        <p className="font-mono-tabular text-xs font-bold text-amber-600 dark:text-amber-400">
+                        <p className="tabular-nums text-xs font-bold text-[#15803d]">
                           {first.classPoints.toLocaleString('cs-CZ')}
                         </p>
-                        <div className="mt-2 flex h-28 w-full flex-col items-center justify-center rounded-t-2xl bg-amber-400 text-amber-950 shadow-sm">
-                          <span className="text-2xl" aria-hidden="true">🥇</span>
-                          <span className="font-mono-tabular text-xs font-bold">1.</span>
+                        <div className="mt-3 flex h-32 w-full flex-col items-center justify-center rounded-t-2xl bg-[#0e3b2c] text-[#ffffff]">
+                          <span className="text-3xl font-bold text-[#bef264]">1</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+                            #01
+                          </span>
                         </div>
                       </>
                     )}
@@ -1031,7 +1096,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 );
               })()}
 
-              {/* 3rd Place (Right) */}
+              {/* 3rd Place */}
               {(() => {
                 const third = podiumTop3[2];
                 return (
@@ -1045,19 +1110,21 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                           offlineLabel={t.common.offline}
                           highlight={third.userId === user.id}
                         />
-                        <p className="mt-1.5 max-w-full truncate text-xs font-bold text-slate-900 dark:text-white">
+                        <p className="mt-2 max-w-full truncate text-xs font-bold text-[#111815] sm:text-sm">
                           {third.displayName}
                         </p>
-                        <p className="font-mono-tabular text-[11px] font-semibold text-slate-500">
+                        <p className="tabular-nums text-[11px] font-semibold text-[#5f6b65]">
                           {third.classPoints.toLocaleString('cs-CZ')}
                         </p>
-                        <div className="mt-2 flex h-16 w-full flex-col items-center justify-center rounded-t-2xl bg-amber-700/20 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-                          <span className="text-lg" aria-hidden="true">🥉</span>
-                          <span className="font-mono-tabular text-xs font-bold">3.</span>
+                        <div className="mt-3 flex h-20 w-full flex-col items-center justify-center rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]">
+                          <span className="text-xl font-bold text-[#5f6b65]">3</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#5f6b65]">
+                            #03
+                          </span>
                         </div>
                       </>
                     ) : (
-                      <div className="h-16 w-full rounded-t-2xl bg-slate-100 dark:bg-slate-800/40" />
+                      <div className="h-20 w-full rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]/60" />
                     )}
                   </div>
                 );
@@ -1065,19 +1132,59 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
           )}
 
-          {/* Action Buttons: Zobrazit celý žebříček > & < Zpět */}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between pt-2">
+          {/* Hairline Class Members Preview */}
+          {leaderboardEntries.length > 0 && (
+            <ul className="divide-y divide-[#e2e6e3] overflow-hidden rounded-2xl border border-[#e2e6e3] bg-[#ffffff]">
+              {leaderboardEntries.slice(0, 5).map((entry) => {
+                const isSelf = entry.userId === user.id;
+                return (
+                  <li
+                    key={entry.userId}
+                    className={`flex items-center justify-between gap-3 px-4 py-3 text-sm ${
+                      isSelf ? 'bg-[#dcfce7]/40' : ''
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="tabular-nums w-7 text-xs font-bold text-[#5f6b65]">
+                        #{entry.rank}
+                      </span>
+                      <UserAvatarWithStatus
+                        name={entry.displayName}
+                        isOnline={onlineUserIds.has(entry.userId)}
+                        onlineLabel={t.common.online}
+                        offlineLabel={t.common.offline}
+                        highlight={isSelf}
+                      />
+                      <span className="truncate font-semibold text-[#111815]">
+                        {entry.displayName}
+                        {isSelf && (
+                          <span className="ml-1.5 text-xs font-semibold text-[#15803d]">
+                            ({t.common.you})
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <span className="tabular-nums text-xs font-bold text-[#0e3b2c]">
+                      {entry.classPoints.toLocaleString('cs-CZ')} {t.common.pts}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="order-2 sm:order-1 min-h-[42px] rounded-xl border border-amber-200 bg-amber-50 px-5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
+              className="btn-pill-outline order-2 h-10 px-5 text-xs font-semibold sm:order-1"
             >
               {t.classroomUi.backBtn}
             </button>
             <button
               type="button"
               onClick={onNavigateLeaderboard}
-              className="order-1 sm:order-2 min-h-[42px] flex-1 sm:flex-initial rounded-xl bg-emerald-600 px-6 py-2 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-emerald-500"
+              className="btn-pill-forest order-1 h-10 px-6 text-xs font-semibold sm:order-2"
             >
               {t.classroomUi.viewFullLeaderboard}
             </button>
@@ -1095,18 +1202,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.myNotes}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
           >
-            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-[#111827]">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+            <div className="w-full max-w-lg rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+              <div className="flex items-center justify-between border-b border-[#e2e6e3] pb-4">
+                <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.myNotes}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setNotesOpen(false)}
                   aria-label={t.common.close}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1116,16 +1223,16 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 value={notesText}
                 onChange={(e) => setNotesText(e.target.value)}
                 placeholder={t.classroomUi.notesPlaceholder}
-                className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="mt-4 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 text-sm text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]"
               />
               <div className="mt-4 flex items-center justify-between">
-                <span className="text-xs font-medium text-emerald-600">
+                <span className="text-xs font-semibold text-[#15803d]">
                   {notesSavedToast ? t.classroomUi.notesSaved : ''}
                 </span>
                 <button
                   type="button"
                   onClick={handleSaveNotes}
-                  className="rounded-xl bg-[#2563c9] px-5 py-2 text-xs font-bold text-white hover:bg-blue-700"
+                  className="btn-pill-forest h-10 px-6 text-xs font-semibold"
                 >
                   {t.common.save}
                 </button>
@@ -1145,26 +1252,26 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.wordOfDay}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
           >
-            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-[#111827]">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">
-                  <Calendar className="h-3.5 w-3.5" />
+            <div className="w-full max-w-md rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+              <div className="flex items-center justify-between border-b border-[#e2e6e3] pb-4">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-bold text-[#0e3b2c]">
+                  <Calendar className="h-3.5 w-3.5 text-[#15803d]" />
                   <span>{t.classroomUi.wordOfDay}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setWotdOpen(false)}
                   aria-label={t.common.close}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="mt-5 rounded-2xl bg-rose-50 p-6 text-center dark:bg-rose-950/30">
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">
+              <div className="mt-5 rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-6 text-center">
+                <p className="text-3xl font-bold text-[#111815]">
                   {wotdEntry.item.term}
                 </p>
                 <button
@@ -1172,19 +1279,19 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   onClick={() =>
                     speakWord(wotdEntry.item.term, wotdEntry.pkg?.targetLang ?? 'es-ES')
                   }
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-slate-800 shadow-xs hover:bg-slate-50"
+                  className="btn-pill-outline mt-4 inline-flex h-10 items-center gap-2 px-5 text-xs font-semibold"
                 >
-                  <Volume2 className="h-3.5 w-3.5 text-blue-600" />
+                  <Volume2 className="h-4 w-4 text-[#15803d]" />
                   <span>{t.practice.pronounce}</span>
                 </button>
 
                 {wotdRevealed && (
-                  <div className="mt-4 border-t border-rose-200 pt-4">
-                    <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
+                  <div className="mt-5 border-t border-[#e2e6e3] pt-4">
+                    <p className="text-lg font-bold text-[#15803d]">
                       {wotdEntry.item.translation}
                     </p>
                     {wotdEntry.item.exampleSentence && (
-                      <p className="mt-1 text-xs italic text-slate-600 dark:text-slate-300">
+                      <p className="mt-1.5 text-xs italic text-[#5f6b65]">
                         „{wotdEntry.item.exampleSentence}“
                       </p>
                     )}
@@ -1192,7 +1299,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 )}
               </div>
 
-              <div className="mt-5 flex gap-2">
+              <div className="mt-5">
                 {!wotdRevealed ? (
                   <button
                     type="button"
@@ -1200,7 +1307,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       setWotdRevealed(true);
                       handleCompleteWotd();
                     }}
-                    className="w-full rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-500"
+                    className="btn-pill-forest h-11 w-full text-xs font-semibold"
                   >
                     Zobrazit překlad a splnit
                   </button>
@@ -1208,7 +1315,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   <button
                     type="button"
                     onClick={() => setWotdOpen(false)}
-                    className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500"
+                    className="btn-pill-lime h-11 w-full text-xs font-bold"
                   >
                     {t.common.done} ✓
                   </button>
@@ -1219,7 +1326,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         )}
       </AnimatePresence>
 
-      {/* MODAL 3: QuickGames launcher */}
+      {/* MODAL 3: QuickGames launcher (All 8 modes) */}
       <AnimatePresence>
         {quickGamesOpen && (
           <motion.div
@@ -1229,32 +1336,34 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.quickGames}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
           >
-            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-[#111827]">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+            <div className="w-full max-w-lg rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+              <div className="flex items-center justify-between border-b border-[#e2e6e3] pb-4">
+                <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.quickGames}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setQuickGamesOpen(false)}
                   aria-label={t.common.close}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {(
                   [
-                    { type: 'A_choice', label: t.practice.modeTypeLabels.A_choice },
-                    { type: 'B_spelling', label: t.practice.modeTypeLabels.B_spelling },
-                    { type: 'C_pexeso', label: t.practice.modeTypeLabels.C_pexeso },
-                    { type: 'D_pairs', label: t.practice.modeTypeLabels.D_pairs },
-                    { type: 'E_missing_letters', label: t.practice.modeTypeLabels.E_missing_letters },
-                    { type: 'F_visual', label: t.practice.modeTypeLabels.F_visual },
-                  ] as Array<{ type: EightModeType; label: string }>
+                    { type: 'A_choice', diff: '1pt', label: t.practice.modeTypeLabels.A_choice },
+                    { type: 'B_spelling', diff: '1pt', label: t.practice.modeTypeLabels.B_spelling },
+                    { type: 'C_pexeso', diff: '1pt', label: t.practice.modeTypeLabels.C_pexeso },
+                    { type: 'D_pairs', diff: '1pt', label: t.practice.modeTypeLabels.D_pairs },
+                    { type: 'E_missing_letters', diff: '1pt', label: t.practice.modeTypeLabels.E_missing_letters },
+                    { type: 'F_visual', diff: '2pt', label: t.practice.modeTypeLabels.F_visual },
+                    { type: 'G_typing', diff: '2pt', label: t.practice.modeTypeLabels.G_typing },
+                    { type: 'H_listening', diff: '2pt', label: t.practice.modeTypeLabels.H_listening },
+                  ] as Array<{ type: EightModeType; diff: PracticeDifficulty; label: string }>
                 ).map((game) => {
                   const targetPkg = classPackages[0] ?? packages[0];
                   return (
@@ -1265,13 +1374,21 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       onClick={() => {
                         if (targetPkg) {
                           setQuickGamesOpen(false);
-                          launchDifficulty(targetPkg, '1pt', game.type);
+                          launchDifficulty(targetPkg, game.diff, game.type);
                         }
                       }}
-                      className="flex items-center justify-between rounded-xl border border-cyan-200 bg-cyan-50/70 px-4 py-3 text-left text-xs font-bold text-cyan-950 hover:bg-cyan-100 dark:border-cyan-500/30 dark:bg-cyan-950/30 dark:text-cyan-100"
+                      className="flex items-center justify-between rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3 text-left text-xs font-semibold text-[#111815] transition-colors hover:border-[#7c3aed] hover:bg-[#ede9fe]"
                     >
                       <span>{game.label}</span>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                      <span
+                        className={`tabular-nums rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          game.diff === '2pt'
+                            ? 'bg-[#ede9fe] text-[#4c1d95]'
+                            : 'bg-[#dcfce7] text-[#0e3b2c]'
+                        }`}
+                      >
+                        {game.diff === '2pt' ? '+2 b.' : '+1 b.'}
+                      </span>
                     </button>
                   );
                 })}
@@ -1291,18 +1408,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.storyModalTitle}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
           >
-            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-[#111827]">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+            <div className="w-full max-w-lg rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+              <div className="flex items-center justify-between border-b border-[#e2e6e3] pb-4">
+                <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.storyModalTitle}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setStoriesOpen(false)}
                   aria-label={t.common.close}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1311,12 +1428,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 (() => {
                   const card = storyCards[storyIndex % storyCards.length];
                   return (
-                    <div className="mt-4 space-y-4">
-                      <div className="rounded-2xl bg-indigo-50 p-5 dark:bg-indigo-950/40">
-                        <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                    <div className="mt-5 space-y-4">
+                      <div className="rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-5">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#7c3aed]">
                           {card.item.term} · {card.item.translation}
                         </p>
-                        <p className="mt-2 text-base font-semibold text-slate-900 dark:text-white">
+                        <p className="mt-3 text-xl font-semibold leading-snug text-[#111815]">
                           „{card.item.exampleSentence}“
                         </p>
                         <button
@@ -1327,10 +1444,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                               card.pkg?.targetLang ?? 'es-ES'
                             )
                           }
-                          className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs"
+                          className="btn-pill-outline mt-4 inline-flex h-9 items-center gap-2 px-4 text-xs font-semibold"
                         >
-                          <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
-                          <span>{t.practice.pronounce} ({card.item.term})</span>
+                          <Volume2 className="h-3.5 w-3.5 text-[#15803d]" />
+                          <span>
+                            {t.practice.pronounce} ({card.item.term})
+                          </span>
                         </button>
                       </div>
                       <button
@@ -1338,7 +1457,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                         onClick={() =>
                           setStoryIndex((prev) => (prev + 1) % storyCards.length)
                         }
-                        className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-bold text-white hover:bg-indigo-500"
+                        className="btn-pill-forest h-11 w-full text-xs font-semibold"
                       >
                         {t.classroomUi.nextStoryCard} ({(storyIndex % storyCards.length) + 1}/{storyCards.length})
                       </button>
@@ -1346,7 +1465,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   );
                 })()
               ) : (
-                <p className="mt-4 text-sm text-slate-500">{t.dashboard.emptyTitle}</p>
+                <p className="mt-4 text-sm text-[#5f6b65]">{t.dashboard.emptyTitle}</p>
               )}
             </div>
           </motion.div>
@@ -1363,71 +1482,71 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.chartsModalTitle}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
           >
-            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-[#111827]">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+            <div className="w-full max-w-lg rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+              <div className="flex items-center justify-between border-b border-[#e2e6e3] pb-4">
+                <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.chartsModalTitle}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setChartsOpen(false)}
                   aria-label={t.common.close}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
-                <div className="rounded-xl bg-purple-50 p-3 dark:bg-purple-950/30">
-                  <p className="font-mono-tabular text-xl font-bold text-purple-800 dark:text-purple-200">
+              <div className="mt-5 grid grid-cols-3 divide-x divide-[#e2e6e3] rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] text-center">
+                <div className="p-3.5">
+                  <p className="tabular-nums text-xl font-bold text-[#0e3b2c]">
                     {progress.reduce((acc, p) => acc + p.masteredItems, 0)}
                   </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  <p className="mt-1 text-[11px] font-medium text-[#5f6b65]">
                     {t.classroomUi.totalMasteredLabel}
                   </p>
                 </div>
-                <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/30">
-                  <p className="font-mono-tabular text-xl font-bold text-emerald-700 dark:text-emerald-300">
+                <div className="p-3.5">
+                  <p className="tabular-nums text-xl font-bold text-[#15803d]">
                     {progress.length > 0
                       ? Math.max(...progress.map((p) => p.bestAccuracy))
                       : 0}
                     %
                   </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  <p className="mt-1 text-[11px] font-medium text-[#5f6b65]">
                     {t.classroomUi.bestAccuracyLabel}
                   </p>
                 </div>
-                <div className="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/30">
-                  <p className="font-mono-tabular text-xl font-bold text-amber-700 dark:text-amber-300">
+                <div className="p-3.5">
+                  <p className="tabular-nums text-xl font-bold text-[#7c3aed]">
                     {progress.reduce((acc, p) => acc + p.completedSessions, 0)}
                   </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  <p className="mt-1 text-[11px] font-medium text-[#5f6b65]">
                     {t.classroomUi.sessionsCompletedLabel}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-5 space-y-2.5 max-h-60 overflow-y-auto">
+              <div className="mt-5 max-h-60 space-y-3 overflow-y-auto pr-1">
                 {packagesWithMeta.map(({ pkg, items, prog }) => {
                   const pct =
                     items.length > 0 && prog
                       ? Math.min(100, Math.round((prog.masteredItems / items.length) * 100))
                       : 0;
                   return (
-                    <div key={pkg.id} className="space-y-1">
-                      <div className="flex justify-between text-xs font-semibold">
-                        <span className="truncate text-slate-800 dark:text-slate-200">
+                    <div key={pkg.id} className="space-y-1.5">
+                      <div className="flex justify-between text-xs">
+                        <span className="truncate font-semibold text-[#111815]">
                           {pkg.title}
                         </span>
-                        <span className="font-mono-tabular text-slate-500">
+                        <span className="tabular-nums font-semibold text-[#5f6b65]">
                           {pct}% ({prog?.bestAccuracy ?? 0}%)
                         </span>
                       </div>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#f5f6f4]">
                         <div
-                          className="h-full rounded-full bg-purple-600"
+                          className="h-full rounded-full bg-gradient-to-r from-[#15803d] to-[#7c3aed]"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -1440,7 +1559,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         )}
       </AnimatePresence>
 
-      {/* MODAL 6: Přehled slovíček v balíku (Magnifier button) */}
+      {/* MODAL 6: Přehled slovíček v balíku */}
       <AnimatePresence>
         {wordListPkg && (
           <motion.div
@@ -1450,15 +1569,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={`${t.classroomUi.wordListTitle} — ${wordListPkg.title}`}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-4 backdrop-blur-sm"
           >
-            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-[#111827]">
-              <div className="flex items-center justify-between gap-3">
+            <div className="w-full max-w-lg rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 text-[#111815] shadow-2xl sm:p-7">
+              <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-xl font-bold text-[#111815]">
                     {wordListPkg.title}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-xs font-medium text-[#5f6b65]">
                     {t.classroomUi.wordListTitle} · {wordListPkg.targetLang}
                   </p>
                 </div>
@@ -1466,31 +1585,27 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   type="button"
                   onClick={() => setWordListPkg(null)}
                   aria-label={t.common.close}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <ul className="mt-4 max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+              <ul className="mt-5 max-h-80 divide-y divide-[#e2e6e3] overflow-y-auto rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4]">
                 {wordListItems.map((item) => (
                   <li
                     key={item.id}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-900 dark:text-white">
-                        {item.term}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {item.translation}
-                      </p>
+                      <p className="font-semibold text-[#111815]">{item.term}</p>
+                      <p className="text-xs text-[#5f6b65]">{item.translation}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => speakWord(item.term, wordListPkg.targetLang)}
                       aria-label={`${t.practice.pronounce} ${item.term}`}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c] transition-colors hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                     >
                       <Volume2 className="h-4 w-4" />
                     </button>

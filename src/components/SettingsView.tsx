@@ -4,8 +4,6 @@ import {
   KeyRound,
   LogOut,
   Mail,
-  Moon,
-  Sun,
   Trash2,
   User,
   Volume2,
@@ -57,7 +55,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [pointDelta, setPointDelta] = useState('100');
   const [streakInput, setStreakInput] = useState('');
 
-  // Account Profile Management state
   const [displayNameInput, setDisplayNameInput] = useState(currentUser.displayName);
   const [savingName, setSavingName] = useState(false);
   const [nameFeedback, setNameFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
@@ -194,13 +191,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const inputClass =
+    'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-sm text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff]';
+
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 pb-24 sm:px-6 md:pb-12">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+    <div className="mx-auto max-w-[960px] space-y-8 px-4 py-6 pb-24 text-[#111815] sm:px-8 sm:py-10 md:pb-16">
+      <div className="border-b border-[#e2e6e3] pb-6">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#7c3aed]">
+          {t.nav.settings}
+        </p>
+        <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-[#111815] sm:text-5xl">
           {t.settings.title}
         </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-sm text-[#5f6b65]">
           {currentUser.displayName} · {currentUser.email}
         </p>
       </div>
@@ -208,29 +211,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Account Profile Management */}
       <section
         aria-labelledby="profile-management-heading"
-        className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.06] bg-white dark:divide-white/[0.08] dark:border-white/[0.08] dark:bg-[#111827]"
+        className="editorial-card divide-y divide-[#e2e6e3]"
       >
-        <div className="p-5">
+        <div className="p-6">
           <h2
             id="profile-management-heading"
-            className="text-sm font-semibold text-slate-900 dark:text-slate-100"
+            className="text-xl font-bold text-[#111815]"
           >
             {t.settings.profileSectionTitle}
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-[#5f6b65]">
             {t.settings.profileSectionDesc}
           </p>
         </div>
 
         {/* Display Name */}
-        <form onSubmit={handleSaveDisplayName} className="space-y-3 p-5">
+        <form onSubmit={handleSaveDisplayName} className="space-y-3 p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
               <label
                 htmlFor="settings-display-name"
-                className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#5f6b65]"
               >
-                <User className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <User className="h-3.5 w-3.5 text-[#15803d]" aria-hidden="true" />
                 <span>{t.settings.displayNameLabel}</span>
               </label>
               <input
@@ -238,13 +241,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="text"
                 value={displayNameInput}
                 onChange={(e) => setDisplayNameInput(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-black/[0.08] bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100"
+                className={inputClass}
               />
             </div>
             <button
               type="submit"
               disabled={savingName}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500 whitespace-nowrap"
+              className="btn-pill-forest h-11 px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
             >
               {t.settings.updateNameBtn}
             </button>
@@ -252,10 +255,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {nameFeedback && (
             <p
               role={nameFeedback.type === 'err' ? 'alert' : 'status'}
-              className={`text-xs font-medium ${
-                nameFeedback.type === 'err'
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-emerald-600 dark:text-emerald-400'
+              className={`text-xs font-semibold ${
+                nameFeedback.type === 'err' ? 'text-[#dc2626]' : 'text-[#15803d]'
               }`}
             >
               {nameFeedback.text}
@@ -264,14 +265,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </form>
 
         {/* Change Password */}
-        <form onSubmit={handleSavePassword} className="space-y-3 p-5">
+        <form onSubmit={handleSavePassword} className="space-y-3 p-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="settings-new-password"
-                className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#5f6b65]"
               >
-                <KeyRound className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <KeyRound className="h-3.5 w-3.5 text-[#7c3aed]" aria-hidden="true" />
                 <span>{t.settings.newPasswordLabel}</span>
               </label>
               <input
@@ -281,13 +282,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={newPasswordInput}
                 onChange={(e) => setNewPasswordInput(e.target.value)}
                 placeholder="••••••"
-                className="mt-1.5 w-full rounded-lg border border-black/[0.08] bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100"
+                className={inputClass}
               />
             </div>
             <div>
               <label
                 htmlFor="settings-confirm-password"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#5f6b65]"
               >
                 {t.settings.confirmPasswordLabel}
               </label>
@@ -298,7 +299,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={confirmPasswordInput}
                 onChange={(e) => setConfirmPasswordInput(e.target.value)}
                 placeholder="••••••"
-                className="mt-1.5 w-full rounded-lg border border-black/[0.08] bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100"
+                className={inputClass}
               />
             </div>
           </div>
@@ -307,10 +308,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {passwordFeedback && (
                 <p
                   role={passwordFeedback.type === 'err' ? 'alert' : 'status'}
-                  className={`text-xs font-medium ${
-                    passwordFeedback.type === 'err'
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-emerald-600 dark:text-emerald-400'
+                  className={`text-xs font-semibold ${
+                    passwordFeedback.type === 'err' ? 'text-[#dc2626]' : 'text-[#15803d]'
                   }`}
                 >
                   {passwordFeedback.text}
@@ -320,7 +319,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="submit"
               disabled={savingPassword}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-black/[0.08] bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+              className="btn-pill-forest h-10 px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
             >
               {t.settings.updatePasswordBtn}
             </button>
@@ -328,10 +327,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </form>
 
         {/* Change Email */}
-        <form onSubmit={handleSaveEmail} className="space-y-3 p-5">
+        <form onSubmit={handleSaveEmail} className="space-y-3 p-6">
           {isOwner && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/25 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <div className="flex items-start gap-2.5 rounded-2xl border border-[#7c3aed]/25 bg-[#ede9fe] px-4 py-3 text-xs font-medium text-[#4c1d95]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#7c3aed]" aria-hidden="true" />
               <span>{t.settings.ownerEmailWarning}</span>
             </div>
           )}
@@ -340,9 +339,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="flex-1">
               <label
                 htmlFor="settings-email"
-                className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#5f6b65]"
               >
-                <Mail className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <Mail className="h-3.5 w-3.5 text-[#15803d]" aria-hidden="true" />
                 <span>{t.settings.emailLabel}</span>
               </label>
               <input
@@ -350,13 +349,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="email"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-black/[0.08] bg-slate-50/50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100"
+                className={inputClass}
               />
             </div>
             <button
               type="submit"
               disabled={savingEmail}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-black/[0.08] bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+              className="btn-pill-forest h-11 px-5 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
             >
               {t.settings.updateEmailBtn}
             </button>
@@ -364,10 +363,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {emailFeedback && (
             <p
               role={emailFeedback.type === 'err' ? 'alert' : 'status'}
-              className={`text-xs font-medium ${
-                emailFeedback.type === 'err'
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-emerald-600 dark:text-emerald-400'
+              className={`text-xs font-semibold ${
+                emailFeedback.type === 'err' ? 'text-[#dc2626]' : 'text-[#15803d]'
               }`}
             >
               {emailFeedback.text}
@@ -376,29 +373,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </form>
       </section>
 
-      <section className="divide-y divide-black/[0.06] rounded-xl border border-black/[0.06] bg-white dark:divide-white/[0.08] dark:border-white/[0.08] dark:bg-[#111827]">
+      {/* Preferences & Session */}
+      <section className="editorial-card divide-y divide-[#e2e6e3]">
         {/* Language Switcher (CZ / EN) */}
-        <div className="flex items-center justify-between gap-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-6">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.language}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-[#5f6b65]">
               {t.settings.languageDesc}
             </p>
           </div>
           <div
-            className="flex items-center rounded-lg border border-black/[0.08] bg-slate-50 p-0.5 dark:border-white/[0.1] dark:bg-slate-900"
+            className="flex items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-1"
             role="group"
             aria-label={t.settings.language}
           >
             <button
               type="button"
               onClick={() => onUpdatePreferences({ ...preferences, language: 'cs' })}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 preferences.language === 'cs'
-                  ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  ? 'bg-[#0e3b2c] text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
               }`}
             >
               Čeština (CZ)
@@ -406,10 +404,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => onUpdatePreferences({ ...preferences, language: 'en' })}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 preferences.language === 'en'
-                  ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  ? 'bg-[#0e3b2c] text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
               }`}
             >
               English (EN)
@@ -417,47 +415,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Appearance */}
-        <div className="flex items-center justify-between gap-4 p-5">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {t.settings.appearance}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {t.settings.appearanceDesc}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onUpdatePreferences({
-                ...preferences,
-                theme: preferences.theme === 'dark' ? 'light' : 'dark',
-              })
-            }
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-black/[0.08] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-          >
-            {preferences.theme === 'dark' ? (
-              <>
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.settings.lightMode}</span>
-              </>
-            ) : (
-              <>
-                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.settings.darkMode}</span>
-              </>
-            )}
-          </button>
-        </div>
-
         {/* Audio Feedback */}
-        <div className="flex items-center justify-between gap-4 p-5">
+        <div className="flex items-center justify-between gap-4 p-6">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.audioFeedback}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-[#5f6b65]">
               {t.settings.audioFeedbackDesc}
             </p>
           </div>
@@ -469,7 +433,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 soundEnabled: !preferences.soundEnabled,
               })
             }
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-black/[0.08] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100 whitespace-nowrap"
+            className={`inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold whitespace-nowrap transition-colors ${
+              preferences.soundEnabled
+                ? 'bg-[#dcfce7] text-[#0e3b2c]'
+                : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65]'
+            }`}
           >
             <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{preferences.soundEnabled ? t.settings.enabled : t.settings.muted}</span>
@@ -477,12 +445,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Smart Translate Accents */}
-        <div className="flex items-center justify-between gap-4 p-5">
+        <div className="flex items-center justify-between gap-4 p-6">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.smartAccents}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-[#5f6b65]">
               {t.settings.smartAccentsDesc}
             </p>
           </div>
@@ -494,19 +462,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 diacriticsLenient: !preferences.diacriticsLenient,
               })
             }
-            className="inline-flex min-h-[40px] items-center rounded-lg border border-black/[0.08] bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/[0.1] dark:bg-slate-900 dark:text-slate-100 whitespace-nowrap"
+            className="btn-pill-violet inline-flex h-10 items-center px-4 text-xs whitespace-nowrap"
           >
             {preferences.diacriticsLenient ? t.practice.lenient : t.practice.strict}
           </button>
         </div>
 
         {/* Install PWA */}
-        <div className="flex items-center justify-between gap-4 p-5">
+        <div className="flex items-center justify-between gap-4 p-6">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.installApp}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-[#5f6b65]">
               {t.settings.installAppDesc}
             </p>
           </div>
@@ -514,19 +482,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Sign Out */}
-        <div className="flex items-center justify-between gap-4 p-5">
+        <div className="flex items-center justify-between gap-4 p-6">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-bold text-[#111815]">
               {t.settings.accountSession}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-[#5f6b65]">
               {t.settings.accountSessionDesc}
             </p>
           </div>
           <button
             type="button"
             onClick={onSignOut}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-red-500/20 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#dc2626]/30 bg-[#fee2e2] px-4 py-2 text-xs font-bold text-[#dc2626] transition-colors hover:bg-[#dc2626] hover:text-[#ffffff] whitespace-nowrap"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.settings.signOut}</span>
@@ -534,40 +502,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* OWNER-ONLY CONTROL CENTER (Strictly never rendered for Students or Teachers) */}
+      {/* OWNER-ONLY CONTROL CENTER */}
       {isOwner && (
         <section
           aria-labelledby="owner-control-heading"
-          className="space-y-6 rounded-xl border border-black/[0.08] bg-white p-6 dark:border-white/[0.1] dark:bg-[#111827]"
+          className="editorial-card space-y-6 p-6 sm:p-7"
         >
-          <div>
+          <div className="border-b border-[#e2e6e3] pb-4">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#7c3aed]">
+              Owner Center
+            </p>
             <h2
               id="owner-control-heading"
-              className="text-base font-semibold text-slate-900 dark:text-slate-100"
+              className="mt-1 text-2xl font-bold text-[#111815]"
             >
               {t.settings.controlCenterTitle}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-[#5f6b65]">
               {t.settings.controlCenterDesc}
             </p>
           </div>
 
           {statusMsg && (
-            <p role="status" className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            <p role="status" className="text-xs font-semibold text-[#15803d]">
               {statusMsg}
             </p>
           )}
           {errorMsg && (
-            <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="text-xs font-semibold text-[#dc2626]">
               {errorMsg}
             </p>
           )}
 
           <div>
-            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#5f6b65]">
               {t.settings.registeredUsers(allProfiles.length)}
             </h3>
-            <ul className="mt-3 divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+            <ul className="mt-3 divide-y divide-[#e2e6e3]">
               {allProfiles.map((u) => {
                 const targetIsOwner = isOwnerEmail(u.email);
                 const isEditing = editingUserId === u.id;
@@ -575,24 +546,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <li key={u.id} className="py-3.5">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                        <p className="truncate text-sm font-bold text-[#111815]">
                           {u.displayName}
                         </p>
-                        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                        <p className="truncate text-xs text-[#5f6b65]">
                           {u.email} ·{' '}
-                          <span className="font-mono-tabular">{u.lexiPoints}</span> {t.common.pts} ·{' '}
-                          <span className="font-mono-tabular">{u.dailyStreak}{t.common.daysShort}</span>
+                          <span className="tabular-nums font-bold text-[#0e3b2c]">
+                            {u.lexiPoints}
+                          </span>{' '}
+                          {t.common.pts} ·{' '}
+                          <span className="tabular-nums">
+                            {u.dailyStreak}
+                            {t.common.daysShort}
+                          </span>
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
                         {!targetIsOwner && (
-                          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-black/[0.08] px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-white/[0.1] dark:text-slate-200">
+                          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-1.5 text-xs font-semibold text-[#111815]">
                             <input
                               type="checkbox"
                               checked={u.role === 'teacher'}
                               onChange={() => handleToggleTeacher(u)}
-                              className="h-3.5 w-3.5 accent-indigo-600"
+                              className="h-3.5 w-3.5 accent-[#15803d]"
                             />
                             <span>{t.settings.teacherRole}</span>
                           </label>
@@ -608,7 +585,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               setStreakInput(String(u.dailyStreak));
                             }
                           }}
-                          className="rounded-lg border border-black/[0.08] px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/[0.1] dark:text-slate-200 dark:hover:bg-slate-800"
+                          className="btn-pill-outline px-3.5 py-1.5 text-xs font-semibold"
                         >
                           {isEditing ? t.common.cancel : t.settings.adjustStats}
                         </button>
@@ -616,20 +593,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
 
                     {isEditing && (
-                      <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-black/[0.06] bg-slate-50/70 p-3 dark:border-white/[0.08] dark:bg-slate-900/60">
+                      <div className="mt-3 flex flex-wrap items-end gap-3 rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-3.5">
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-500">
+                          <label className="block text-[11px] font-semibold text-[#5f6b65]">
                             {t.settings.pointDelta}
                           </label>
                           <input
                             type="number"
                             value={pointDelta}
                             onChange={(e) => setPointDelta(e.target.value)}
-                            className="font-mono-tabular mt-1 w-28 rounded-md border border-black/[0.08] bg-white px-2.5 py-1.5 text-xs dark:border-white/[0.1] dark:bg-[#111827]"
+                            className="tabular-nums mt-1 w-28 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#111815] outline-none focus:border-[#7c3aed]"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-500">
+                          <label className="block text-[11px] font-semibold text-[#5f6b65]">
                             {t.settings.setStreak}
                           </label>
                           <input
@@ -637,13 +614,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             min={0}
                             value={streakInput}
                             onChange={(e) => setStreakInput(e.target.value)}
-                            className="font-mono-tabular mt-1 w-24 rounded-md border border-black/[0.08] bg-white px-2.5 py-1.5 text-xs dark:border-white/[0.1] dark:bg-[#111827]"
+                            className="tabular-nums mt-1 w-24 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-1.5 text-xs text-[#111815] outline-none focus:border-[#7c3aed]"
                           />
                         </div>
                         <button
                           type="button"
                           onClick={() => handleApplyOwnerAdjustment(u)}
-                          className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600"
+                          className="btn-pill-forest px-4 py-1.5 text-xs font-semibold"
                         >
                           {t.common.save}
                         </button>
@@ -655,31 +632,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </ul>
           </div>
 
-          <div className="border-t border-black/[0.06] pt-5 dark:border-white/[0.08]">
-            <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          <div className="border-t border-[#e2e6e3] pt-5">
+            <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-[#5f6b65]">
               {t.settings.allClassrooms(allClasses.length)}
             </h3>
-            <ul className="mt-3 divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+            <ul className="mt-3 divide-y divide-[#e2e6e3]">
               {allClasses.map((cls) => (
                 <li
                   key={cls.id}
-                  className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-900 dark:text-slate-100">
+                    <p className="truncate font-bold text-[#111815]">
                       {cls.name}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[#5f6b65]">
                       {t.settings.codeLabel}{' '}
-                      <span className="font-mono-tabular">{cls.joinCode}</span> ·{' '}
-                      {t.settings.instructor}: {cls.teacherName ?? cls.teacherId}
+                      <span className="tabular-nums font-bold text-[#15803d]">
+                        {cls.joinCode}
+                      </span>{' '}
+                      · {t.settings.instructor}: {cls.teacherName ?? cls.teacherId}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => onOwnerDeleteClass(cls.id)}
                     aria-label={`Delete ${cls.name}`}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#fee2e2] hover:text-[#dc2626]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

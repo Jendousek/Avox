@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AppLanguage } from '../types';
-import { LexiFlowLogoMark } from './IntroCurtain';
+import { LexiMascot } from './LexiMascot';
 
 interface LandingMenuOverlayProps {
   open: boolean;
@@ -19,10 +19,23 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
   language,
   onChangeLanguage,
 }) => {
+  const isCs = language === 'cs';
   const navLinks = [
-    { label: 'Režimy učení', href: '#programs', num: '01' },
-    { label: 'Třídy a balíčky', href: '#facilities', num: '02' },
-    { label: 'Recenze', href: '#testimonials', num: '03' },
+    {
+      label: isCs ? 'Režimy učení' : 'Learning Modes',
+      href: '#programs',
+      num: '01',
+    },
+    {
+      label: isCs ? 'Třídy a balíčky' : 'Classes & Decks',
+      href: '#facilities',
+      num: '02',
+    },
+    {
+      label: isCs ? 'Jak to funguje' : 'How It Works',
+      href: '#testimonials',
+      num: '03',
+    },
   ];
 
   const handleLinkClick = (href: string) => {
@@ -41,16 +54,16 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.25 }}
+          transition={{ duration: 0.22 }}
           role="dialog"
           aria-modal="true"
-          aria-label="Navigace"
-          className="fixed inset-0 z-[150] flex flex-col justify-between bg-[#0f2f63] p-6 text-white sm:p-10"
+          aria-label={isCs ? 'Navigace' : 'Navigation'}
+          className="fixed inset-0 z-[150] flex flex-col justify-between bg-[#0e3b2c] p-6 text-[#ffffff] sm:p-10"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between border-b border-white/15 pb-5">
             <div className="flex items-center gap-3">
-              <LexiFlowLogoMark className="h-7 w-7 text-white" />
-              <span className="text-sm font-medium tracking-[0.2em] uppercase">
+              <LexiMascot variant="light" className="h-8 w-8" />
+              <span className="text-sm font-bold tracking-[0.18em] uppercase text-[#ffffff]">
                 LEXIFLOW
               </span>
             </div>
@@ -60,8 +73,10 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeLanguage('cs')}
-                  className={`rounded-full px-3 py-1 font-medium transition-colors ${
-                    language === 'cs' ? 'bg-white text-[#0f2f63]' : 'text-white/80 hover:text-white'
+                  className={`rounded-full px-3 py-1.5 font-semibold transition-colors whitespace-nowrap ${
+                    language === 'cs'
+                      ? 'bg-[#ffffff] text-[#0e3b2c]'
+                      : 'text-white/70 hover:text-[#ffffff]'
                   }`}
                 >
                   CZ
@@ -69,8 +84,10 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeLanguage('en')}
-                  className={`rounded-full px-3 py-1 font-medium transition-colors ${
-                    language === 'en' ? 'bg-white text-[#0f2f63]' : 'text-white/80 hover:text-white'
+                  className={`rounded-full px-3 py-1.5 font-semibold transition-colors whitespace-nowrap ${
+                    language === 'en'
+                      ? 'bg-[#ffffff] text-[#0e3b2c]'
+                      : 'text-white/70 hover:text-[#ffffff]'
                   }`}
                 >
                   EN
@@ -80,10 +97,10 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Zavřít menu"
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+                aria-label={isCs ? 'Zavřít menu' : 'Close menu'}
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#ffffff] transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c]"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -93,16 +110,16 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
               <motion.a
                 key={item.href}
                 href={item.href}
-                initial={{ opacity: 0, x: -20 }}
+                initial={{ opacity: 0, x: -14 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.05 * idx, duration: 0.3 }}
+                transition={{ delay: 0.04 * idx, duration: 0.24 }}
                 onClick={(e) => {
                   e.preventDefault();
                   handleLinkClick(item.href);
                 }}
-                className="group flex items-baseline gap-5 border-b border-white/15 pb-4 text-3xl font-medium tracking-tight transition-colors hover:text-[#c2e029] sm:text-5xl lg:text-6xl"
+                className="group flex items-baseline gap-5 border-b border-white/15 pb-4 text-3xl font-semibold tracking-tight text-[#ffffff] transition-colors hover:border-[#bef264] hover:text-[#bef264] sm:text-5xl"
               >
-                <span className="font-mono-tabular text-sm text-white/45 group-hover:text-[#c2e029]">
+                <span className="tabular-nums text-sm font-medium text-white/50 transition-colors group-hover:text-[#bef264]">
                   {item.num}
                 </span>
                 <span>{item.label}</span>
@@ -111,23 +128,27 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
 
             <motion.button
               type="button"
-              initial={{ opacity: 0, x: -20 }}
+              initial={{ opacity: 0, x: -14 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.18, duration: 0.3 }}
+              transition={{ delay: 0.14, duration: 0.24 }}
               onClick={() => {
                 onClose();
                 onOpenAuth();
               }}
-              className="group flex items-baseline gap-5 border-b border-white/15 pb-4 text-left text-3xl font-medium tracking-tight text-[#c2e029] transition-colors hover:text-white sm:text-5xl lg:text-6xl"
+              className="group flex items-baseline gap-5 border-b border-white/15 pb-4 text-left text-3xl font-semibold tracking-tight text-[#bef264] transition-colors hover:border-[#ffffff] hover:text-[#ffffff] sm:text-5xl"
             >
-              <span className="font-mono-tabular text-sm text-white/45">04</span>
-              <span>Spustit aplikaci</span>
+              <span className="tabular-nums text-sm font-medium text-white/50 group-hover:text-[#ffffff]">
+                04
+              </span>
+              <span>{isCs ? 'Spustit aplikaci' : 'Launch App'}</span>
             </motion.button>
           </nav>
 
           <div className="flex flex-col gap-4 border-t border-white/15 pt-6 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-white/70">
-              Osm herních režimů, denní série a živé žebříčky tříd.
+              {isCs
+                ? 'Osm herních režimů, denní série a živé žebříčky tříd.'
+                : 'Eight interactive modes, daily streaks, and live classroom rankings.'}
             </p>
             <button
               type="button"
@@ -135,9 +156,9 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
                 onClose();
                 onOpenAuth();
               }}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full bg-white px-7 py-3 text-sm font-medium text-[#0f2f63] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              className="btn-pill-lime inline-flex h-12 items-center justify-center gap-2.5 px-7 text-sm font-semibold whitespace-nowrap"
             >
-              <span>Přihlásit se</span>
+              <span>{isCs ? 'Přihlásit se' : 'Sign In'}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

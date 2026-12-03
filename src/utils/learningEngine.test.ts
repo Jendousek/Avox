@@ -16,6 +16,8 @@ import {
   getBasePointsForMode,
   getComboMultiplier,
   getPackageMasteryState,
+  getPointsPerCorrectAnswer,
+  getPracticeModeCycle,
   getStreakMilestoneBonus,
   parseBulkVocabulary,
   parseOcrVocabulary,
@@ -285,11 +287,11 @@ test('Type A, Type B, Type E, Type F generators produce valid deterministic puzz
     { id: 'c6', packageId: 'p1', term: 'el menú', translation: 'jídelní lístek', exampleSentence: '', position: 5 },
   ];
 
-  // Type A: 5-6 options including exact translation
-  const typeA = buildTypeAOptions(czItems[0], czItems, 0, 5);
-  assert.equal(typeA.length, 5);
+  // Type A: 6 options including exact translation
+  const typeA = buildTypeAOptions(czItems[0], czItems, 0, 6);
+  assert.equal(typeA.length, 6);
   assert.equal(typeA.includes('mince'), true);
-  assert.equal(new Set(typeA).size, 5);
+  assert.equal(new Set(typeA).size, 6);
 
   // Type B: 3 unique spelling variants including exact foreign term
   const typeB = buildSpellingDistractors('el país', 2);
@@ -314,5 +316,43 @@ test('Type A, Type B, Type E, Type F generators produce valid deterministic puzz
   assert.equal(getPackageMasteryState(0, 0, 0, 6), 'unstarted');
   assert.equal(getPackageMasteryState(1, 3, 60, 6), 'in_progress');
   assert.equal(getPackageMasteryState(1, 6, 90, 6), 'completed');
+});
+
+test('WocaBee 3-point first completion vs unlocked 1-point and 2-point cycles & scoring', () => {
+  assert.equal(getBasePointsForMode('first_completion'), 3);
+  assert.equal(getPointsPerCorrectAnswer(true, '1pt'), 3);
+  assert.equal(getPointsPerCorrectAnswer(true, '2pt'), 3);
+  assert.equal(getPointsPerCorrectAnswer(false, '1pt'), 1);
+  assert.equal(getPointsPerCorrectAnswer(false, '2pt'), 2);
+
+  // First completion includes all 8 modes (choice, pairs, pexeso, letters, typing, listening, visual)
+  const firstCycle = getPracticeModeCycle(true, '1pt', 6);
+  assert.equal(firstCycle.length, 8);
+  assert.ok(firstCycle.includes('G_typing'));
+  assert.ok(firstCycle.includes('C_pexeso'));
+
+  // 1-pt mode contains strictly the 5 click/tap minigames (no full typing)
+  const onePtCycle = getPracticeModeCycle(false, '1pt', 6);
+  assert.deepEqual(onePtCycle, [
+    'A_choice',
+    'B_spelling',
+    'C_pexeso',
+    'D_pairs',
+    'E_missing_letters',
+  ]);
+
+  // 2-pt mode contains strictly the 3 exact keyboard-typing tasks
+  const twoPtCycle = getPracticeModeCycle(false, '2pt', 6);
+  assert.deepEqual(twoPtCycle, ['G_typing', 'H_listening', 'F_visual']);
+
+  // First completion +3pt with milestone 5 (+5 bonus) -> +8 total
+  const firstHit5 = evaluateAnswerPoints({
+    basePoints: getPointsPerCorrectAnswer(true, '1pt'),
+    currentStreak: 4,
+    wasCorrect: true,
+  });
+  assert.equal(firstHit5.basePointsEarned, 3);
+  assert.equal(firstHit5.milestoneBonus, 5);
+  assert.equal(firstHit5.totalPointsEarned, 8);
 });
 
