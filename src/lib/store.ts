@@ -1074,15 +1074,19 @@ export const dataService = {
     if (!cleanName) throw new Error('Group name cannot be empty.');
 
     if (supabase) {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('classes')
         .update({
           name: cleanName,
           language_pair: payload.languagePair.trim() || 'English -> Spanish',
           description: payload.description.trim(),
         })
-        .eq('id', payload.classId);
+        .eq('id', payload.classId)
+        .select('id');
       if (error) throw new Error(error.message);
+      if (!data || data.length === 0) {
+        throw new Error('Forbidden: you can only edit your own groups.');
+      }
       return this.fetchRemoteSnapshot(actor.id);
     }
 
@@ -1108,12 +1112,16 @@ export const dataService = {
     payload: { classId: string; memberId: string; memberUserId: string }
   ): Promise<WorkspaceSnapshot> {
     if (supabase) {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('class_members')
         .delete()
         .eq('id', payload.memberId)
-        .eq('class_id', payload.classId);
+        .eq('class_id', payload.classId)
+        .select('id');
       if (error) throw new Error(error.message);
+      if (!data || data.length === 0) {
+        throw new Error('Forbidden: only the group admin can remove members.');
+      }
       return this.fetchRemoteSnapshot(actor.id);
     }
 
