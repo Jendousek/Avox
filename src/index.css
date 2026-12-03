@@ -3,8 +3,24 @@
 
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Onest', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Editorial Landing Palette */
+    --lf-background: #ffffff;
+    --lf-foreground: #0a0a0a;
+    --lf-brand: #2563c9;
+    --lf-brand-deep: #0f2f63;
+    --lf-brand-light: #5790e6;
+    --lf-accent-teal: #0b6e97;
+    --lf-lime: #c2e029;
+    --lf-surface: #f4f4f4;
+    --lf-ink-soft: #717784;
+    --lf-ghost: #d7dae1;
+    --lf-hairline: #e6e8ec;
+    --lf-radius-card: 1.5rem;
+    --lf-radius-card-lg: 2rem;
+    --lf-radius-pill: 62.5rem;
   }
 
   html {
@@ -13,7 +29,7 @@
   }
 
   h1, h2, h3, h4 {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 }
@@ -25,6 +41,18 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle hexagonal honeycomb backdrop for Classroom Dashboard & Practice Arena */
+.bg-honeycomb {
+  background-color: #f9fafb;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 56px 98px;
+}
+
+.dark .bg-honeycomb {
+  background-color: #0b0f19;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-opacity='0.06' stroke-width='1'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /* 3D Flashcard perspective helpers */
@@ -49,3 +77,4 @@
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+

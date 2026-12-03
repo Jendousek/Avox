@@ -42,7 +42,7 @@ interface LocalStoreState {
   mistakes?: UserMistake[];
 }
 
-const STORAGE_KEY = 'lexiflow_workspace_v1';
+const STORAGE_KEY = 'lexiflow_workspace_v2';
 
 function simpleHash(input: string): string {
   // Deterministic non-empty local demo credential digest
@@ -148,9 +148,9 @@ function buildSeedState(): LocalStoreState {
   const classes: Classroom[] = [
     {
       id: class1Id,
-      name: 'Spanish Essentials B1',
-      languagePair: 'English -> Spanish',
-      description: 'Core conversational phrasing, everyday verbs, and travel idioms.',
+      name: 'Trupky',
+      languagePair: 'Čeština → Španělština',
+      description: 'Konverzační fráze, každodenní slovesa a slovíčka do třídy.',
       joinCode: 'ESP402',
       teacherId: teacherId,
       teacherName: 'Clara Morales',
@@ -158,9 +158,9 @@ function buildSeedState(): LocalStoreState {
     },
     {
       id: class2Id,
-      name: 'French Studio A2',
-      languagePair: 'English -> French',
-      description: 'Daily cafe, transit, and design studio vocabulary.',
+      name: 'Francouzština A2',
+      languagePair: 'Čeština → Francouzština',
+      description: 'Kavárna, cestování po městě a základní komunikace.',
       joinCode: 'FRA219',
       teacherId: teacherId,
       teacherName: 'Clara Morales',
@@ -182,15 +182,16 @@ function buildSeedState(): LocalStoreState {
   const pkg1Id = 'pkg-es-cafe';
   const pkg2Id = 'pkg-es-work';
   const pkg3Id = 'pkg-fr-city';
+  const pkg4Id = 'pkg-es-basics';
 
   const packages: VocabPackage[] = [
     {
       id: pkg1Id,
       classId: class1Id,
       teacherId,
-      title: 'Everyday Cafe & Dining',
-      description: 'Ordering, polite requests, and table vocabulary.',
-      sourceLang: 'en-US',
+      title: 'Kavárna a restaurace',
+      description: 'Objednávání, zdvořilé fráze a slovíčka u stolu.',
+      sourceLang: 'cs-CZ',
       targetLang: 'es-ES',
       dueDate: '2026-11-28',
       createdAt: '2026-10-12T08:00:00.000Z',
@@ -199,20 +200,31 @@ function buildSeedState(): LocalStoreState {
       id: pkg2Id,
       classId: class1Id,
       teacherId,
-      title: 'Action Verbs & Routines',
-      description: 'High-frequency verbs for describing daily schedules.',
-      sourceLang: 'en-US',
+      title: 'Každodenní slovesa',
+      description: 'Nejčastější slovesa pro popis dne a práce.',
+      sourceLang: 'cs-CZ',
       targetLang: 'es-ES',
       dueDate: '2026-12-03',
       createdAt: '2026-10-18T08:00:00.000Z',
     },
     {
+      id: pkg4Id,
+      classId: class1Id,
+      teacherId,
+      title: 'Základy: Dům a město',
+      description: 'Podstatná jména pro každodenní orientaci.',
+      sourceLang: 'cs-CZ',
+      targetLang: 'es-ES',
+      dueDate: null,
+      createdAt: '2026-10-19T08:00:00.000Z',
+    },
+    {
       id: pkg3Id,
       classId: class2Id,
       teacherId,
-      title: 'Paris Transit & Directions',
-      description: 'Navigating stations, tickets, and neighborhoods.',
-      sourceLang: 'en-US',
+      title: 'Cestování po Paříži',
+      description: 'Orientace na nádraží, jízdenky a směry.',
+      sourceLang: 'cs-CZ',
       targetLang: 'fr-FR',
       dueDate: '2026-11-30',
       createdAt: '2026-10-20T08:00:00.000Z',
@@ -220,28 +232,36 @@ function buildSeedState(): LocalStoreState {
   ];
 
   const vocabItems: VocabItem[] = [
-    { id: 'v-1', packageId: pkg1Id, term: 'the morning coffee', translation: 'el café de la mañana', exampleSentence: 'Siempre tomo el café de la mañana en la terraza.', position: 0 },
-    { id: 'v-2', packageId: pkg1Id, term: 'the bill, please', translation: 'la cuenta, por favor', exampleSentence: 'Disculpe, ¿nos trae la cuenta, por favor?', position: 1 },
-    { id: 'v-3', packageId: pkg1Id, term: 'sparkling water', translation: 'agua con gas', exampleSentence: 'Prefiero agua con gas y limón.', position: 2 },
-    { id: 'v-4', packageId: pkg1Id, term: 'fresh bread', translation: 'pan fresco', exampleSentence: 'La panadería tiene pan fresco cada hora.', position: 3 },
-    { id: 'v-5', packageId: pkg1Id, term: 'a quiet table', translation: 'una mesa tranquila', exampleSentence: 'Reservamos una mesa tranquila junto a la ventana.', position: 4 },
-    { id: 'v-6', packageId: pkg1Id, term: 'the daily menu', translation: 'el menú del día', exampleSentence: 'El menú del día incluye postre y bebida.', position: 5 },
+    { id: 'v-1', packageId: pkg1Id, term: 'el café', translation: 'káva', exampleSentence: 'Siempre tomo el café por la mañana.', position: 0 },
+    { id: 'v-2', packageId: pkg1Id, term: 'la cuenta', translation: 'účet', exampleSentence: 'Disculpe, ¿nos trae la cuenta, por favor?', position: 1 },
+    { id: 'v-3', packageId: pkg1Id, term: 'agua con gas', translation: 'perlivá voda', exampleSentence: 'Prefiero agua con gas y limón.', position: 2 },
+    { id: 'v-4', packageId: pkg1Id, term: 'el pan fresco', translation: 'čerstvý chléb', exampleSentence: 'La panadería tiene el pan fresco cada hora.', position: 3 },
+    { id: 'v-5', packageId: pkg1Id, term: 'la mesa', translation: 'stůl', exampleSentence: 'Reservamos la mesa junto a la ventana.', position: 4 },
+    { id: 'v-6', packageId: pkg1Id, term: 'el menú', translation: 'jídelní lístek', exampleSentence: 'El menú del día incluye postre y bebida.', position: 5 },
 
-    { id: 'v-7', packageId: pkg2Id, term: 'to arrive early', translation: 'llegar temprano', exampleSentence: 'Intento llegar temprano a la oficina.', position: 0 },
-    { id: 'v-8', packageId: pkg2Id, term: 'to remember', translation: 'recordar', exampleSentence: 'Es difícil recordar todas las fechas.', position: 1 },
-    { id: 'v-9', packageId: pkg2Id, term: 'to share notes', translation: 'compartir notas', exampleSentence: 'Vamos a compartir notas después de clase.', position: 2 },
-    { id: 'v-10', packageId: pkg2Id, term: 'to take a break', translation: 'tomar un descanso', exampleSentence: 'Necesitamos tomar un descanso de diez minutos.', position: 3 },
-    { id: 'v-11', packageId: pkg2Id, term: 'to explain clearly', translation: 'explicar claramente', exampleSentence: 'El profesor suele explicar claramente.', position: 4 },
-    { id: 'v-12', packageId: pkg2Id, term: 'to prepare', translation: 'preparar', exampleSentence: 'Voy a preparar la presentación hoy.', position: 5 },
+    { id: 'v-7', packageId: pkg2Id, term: 'llegar temprano', translation: 'přijít brzy', exampleSentence: 'Intento llegar temprano a la oficina.', position: 0 },
+    { id: 'v-8', packageId: pkg2Id, term: 'recordar', translation: 'pamatovat si', exampleSentence: 'Es difícil recordar todas las fechas.', position: 1 },
+    { id: 'v-9', packageId: pkg2Id, term: 'compartir notas', translation: 'sdílet poznámky', exampleSentence: 'Vamos a compartir notas después de clase.', position: 2 },
+    { id: 'v-10', packageId: pkg2Id, term: 'tomar un descanso', translation: 'udělat si přestávku', exampleSentence: 'Necesitamos tomar un descanso de diez minutos.', position: 3 },
+    { id: 'v-11', packageId: pkg2Id, term: 'explicar', translation: 'vysvětlit', exampleSentence: 'El profesor suele explicar claramente.', position: 4 },
+    { id: 'v-12', packageId: pkg2Id, term: 'preparar', translation: 'připravit', exampleSentence: 'Voy a preparar la presentación hoy.', position: 5 },
 
-    { id: 'v-13', packageId: pkg3Id, term: 'the train ticket', translation: 'le billet de train', exampleSentence: 'J’ai acheté le billet de train en ligne.', position: 0 },
-    { id: 'v-14', packageId: pkg3Id, term: 'turn left', translation: 'tourner à gauche', exampleSentence: 'Il faut tourner à gauche après le pont.', position: 1 },
-    { id: 'v-15', packageId: pkg3Id, term: 'the next stop', translation: 'le prochain arrêt', exampleSentence: 'Nous descendons au prochain arrêt.', position: 2 },
-    { id: 'v-16', packageId: pkg3Id, term: 'the city map', translation: 'le plan de la ville', exampleSentence: 'Regardons le plan de la ville.', position: 3 },
+    { id: 'v-17', packageId: pkg4Id, term: 'la moneda', translation: 'mince', exampleSentence: 'Tengo una moneda antigua en el bolsillo.', position: 0 },
+    { id: 'v-18', packageId: pkg4Id, term: 'la casa', translation: 'dům', exampleSentence: 'La casa tiene un jardín grande.', position: 1 },
+    { id: 'v-19', packageId: pkg4Id, term: 'el libro', translation: 'kniha', exampleSentence: 'Leo el libro cada noche.', position: 2 },
+    { id: 'v-20', packageId: pkg4Id, term: 'el país', translation: 'země, stát', exampleSentence: 'España es un país muy bonito.', position: 3 },
+    { id: 'v-21', packageId: pkg4Id, term: 'el sol', translation: 'slunce', exampleSentence: 'Hoy brilla el sol.', position: 4 },
+    { id: 'v-22', packageId: pkg4Id, term: 'la luna', translation: 'měsíc', exampleSentence: 'La luna se ve clara esta noche.', position: 5 },
+
+    { id: 'v-13', packageId: pkg3Id, term: 'le billet de train', translation: 'jízdenka na vlak', exampleSentence: 'J’ai acheté le billet de train en ligne.', position: 0 },
+    { id: 'v-14', packageId: pkg3Id, term: 'tourner à gauche', translation: 'zahnout doleva', exampleSentence: 'Il faut tourner à gauche après le pont.', position: 1 },
+    { id: 'v-15', packageId: pkg3Id, term: 'le prochain arrêt', translation: 'příští zastávka', exampleSentence: 'Nous descendons au prochain arrêt.', position: 2 },
+    { id: 'v-16', packageId: pkg3Id, term: 'le plan de la ville', translation: 'mapa města', exampleSentence: 'Regardons le plan de la ville.', position: 3 },
   ];
 
   const progress: UserProgress[] = [
-    { id: 'pr-1', userId: studentId, packageId: pkg1Id, completedSessions: 2, masteredItems: 4, bestAccuracy: 88, lastPracticedAt: yesterday + 'T14:00:00.000Z' },
+    { id: 'pr-1', userId: studentId, packageId: pkg1Id, completedSessions: 2, masteredItems: 6, bestAccuracy: 92, lastPracticedAt: yesterday + 'T14:00:00.000Z' },
+    { id: 'pr-3', userId: studentId, packageId: pkg2Id, completedSessions: 1, masteredItems: 2, bestAccuracy: 68, lastPracticedAt: yesterday + 'T15:00:00.000Z' },
     { id: 'pr-2', userId: ownerId, packageId: pkg1Id, completedSessions: 4, masteredItems: 6, bestAccuracy: 96, lastPracticedAt: yesterday + 'T16:30:00.000Z' },
   ];
 
@@ -791,7 +811,10 @@ export const dataService = {
     fallbackPackageId?: string
   ): Promise<WorkspaceSnapshot> {
     if (supabase) {
-      const targetPkgId = packageId === '__mistakes__' ? fallbackPackageId : packageId;
+      const targetPkgId =
+        packageId === '__mistakes__' || packageId === '__multi__'
+          ? fallbackPackageId
+          : packageId;
       if (!targetPkgId) {
         return this.fetchRemoteSnapshot(userId);
       }
@@ -809,11 +832,12 @@ export const dataService = {
     const profileIdx = state.profiles.findIndex((p) => p.id === userId);
     if (profileIdx === -1) throw new Error('User not found');
 
-    const isMistakeDrill = packageId === '__mistakes__';
-    const pkg = isMistakeDrill
-      ? null
-      : state.packages.find((p) => p.id === packageId) ?? null;
-    if (!isMistakeDrill && !pkg) throw new Error('Package not found');
+    const isVirtualPkg = packageId === '__mistakes__' || packageId === '__multi__';
+    const resolvedLocalPkgId = isVirtualPkg ? fallbackPackageId : packageId;
+    const pkg = resolvedLocalPkgId
+      ? state.packages.find((p) => p.id === resolvedLocalPkgId) ?? null
+      : null;
+    if (!isVirtualPkg && !pkg) throw new Error('Package not found');
 
     const profile = state.profiles[profileIdx];
     const streakUpdate = computeStreakUpdate(
@@ -896,7 +920,10 @@ export const dataService = {
     }
 
     if (supabase) {
-      const targetPkgId = packageId === '__mistakes__' ? fallbackPackageId : packageId;
+      const targetPkgId =
+        packageId === '__mistakes__' || packageId === '__multi__'
+          ? fallbackPackageId
+          : packageId;
       if (!targetPkgId) {
         return this.fetchRemoteSnapshot(userId);
       }
@@ -921,7 +948,10 @@ export const dataService = {
     const profileIdx = state.profiles.findIndex((p) => p.id === userId);
     if (profileIdx === -1) throw new Error('User not found');
 
-    const resolvedPkgId = packageId === '__mistakes__' ? fallbackPackageId : packageId;
+    const resolvedPkgId =
+      packageId === '__mistakes__' || packageId === '__multi__'
+        ? fallbackPackageId
+        : packageId;
     const pkg = resolvedPkgId
       ? state.packages.find((p) => p.id === resolvedPkgId) ?? null
       : null;

@@ -157,6 +157,30 @@ export interface Translations {
     switchFormatMatch: string;
     mode1PtBadge: string;
     mode2PtBadge: string;
+    saveAndExit: string;
+    sliderOnePt: string;
+    sliderTwoPts: string;
+    cantListenNow: string;
+    listenAndTypePrompt: string;
+    typeCorrectTranslation: string;
+    chooseCorrectTranslation: string;
+    chooseCorrectSpelling: string;
+    findAllPairs: string;
+    matchCorrectPair: string;
+    fillMissingLetters: string;
+    whatsInPicture: string;
+    playAudio: string;
+    clearWord: string;
+    modeTypeLabels: {
+      A_choice: string;
+      B_spelling: string;
+      C_pexeso: string;
+      D_pairs: string;
+      E_missing_letters: string;
+      F_visual: string;
+      G_typing: string;
+      H_listening: string;
+    };
     modeLabels: {
       flashcard: string;
       multiple_choice: string;
@@ -164,6 +188,52 @@ export interface Translations {
       letter_builder: string;
       speed_match: string;
     };
+  };
+  classroomUi: {
+    myNotes: string;
+    notesPlaceholder: string;
+    notesSaved: string;
+    practiceSectionTitle: string;
+    myOverviewTitle: string;
+    wordOfDay: string;
+    wordOfDayDone: string;
+    quickGames: string;
+    gamesAvailable: (count: number) => string;
+    aiStories: string;
+    aiStoriesSub: string;
+    activeDays: string;
+    todayEarned: (pts: number) => string;
+    myCharts: string;
+    chartsSub: string;
+    packageListTitle: string;
+    filterPlaceholder: string;
+    repeatBanner: string;
+    tabToComplete: (count: number) => string;
+    tabForPractice: (count: number) => string;
+    completedBadge: string;
+    practiceBtn: string;
+    wordListTitle: string;
+    legendUnstarted: string;
+    legendCurrent: string;
+    legendCompleted: string;
+    showLabel: string;
+    showAll: string;
+    practiceMultipleBtn: string;
+    practiceSelectedBtn: (count: number) => string;
+    cancelMultiSelect: string;
+    selectAtLeastOne: string;
+    classLeaderboardTitle: string;
+    yourPlace: (rank: number, total: number) => string;
+    viewFullLeaderboard: string;
+    backBtn: string;
+    mistakesQuickLabel: string;
+    joinClassTitle: string;
+    chartsModalTitle: string;
+    totalMasteredLabel: string;
+    bestAccuracyLabel: string;
+    sessionsCompletedLabel: string;
+    storyModalTitle: string;
+    nextStoryCard: string;
   };
   leaderboard: {
     title: string;
@@ -477,6 +547,30 @@ const cs: Translations = {
     switchFormatMatch: 'Přiřazování',
     mode1PtBadge: '+1 bod za odpověď',
     mode2PtBadge: '+2 body za odpověď',
+    saveAndExit: 'Uložit a odejít',
+    sliderOnePt: '1 Bod',
+    sliderTwoPts: '2 Body',
+    cantListenNow: 'Teď nemůžu poslouchat',
+    listenAndTypePrompt: 'Vyslechni a napiš',
+    typeCorrectTranslation: 'Přelož',
+    chooseCorrectTranslation: 'Zvol správný překlad',
+    chooseCorrectSpelling: 'Vyber správně napsané slovo',
+    findAllPairs: 'Najdi všechny dvojice',
+    matchCorrectPair: 'Označ správný pár',
+    fillMissingLetters: 'Doplň chybějící písmena',
+    whatsInPicture: 'Co je na obrázku?',
+    playAudio: 'Přehrát výslovnost',
+    clearWord: 'Smazat',
+    modeTypeLabels: {
+      A_choice: 'Zvol správný překlad (+1 b.)',
+      B_spelling: 'Pravopis / Chytáky (+1 b.)',
+      C_pexeso: 'Pexeso dvojic (+1 b.)',
+      D_pairs: 'Označ správný pár (+1 b.)',
+      E_missing_letters: 'Doplň písmena (+1 b.)',
+      F_visual: 'Co je na obrázku? (+1 b.)',
+      G_typing: 'Přelož psaním (+2 b.)',
+      H_listening: 'Vyslechni a napiš (+2 b.)',
+    },
     modeLabels: {
       flashcard: '3D kartička',
       multiple_choice: 'výběr z možností (+1 b.)',
@@ -484,6 +578,52 @@ const cs: Translations = {
       letter_builder: 'skládání slov (+1 b.)',
       speed_match: 'přiřazování dvojic (+1 b.)',
     },
+  },
+  classroomUi: {
+    myNotes: 'Moje poznámky',
+    notesPlaceholder: 'Zapište si vlastní poznámky ke slovíčkům, gramatice nebo výslovnosti...',
+    notesSaved: 'Poznámky uloženy',
+    practiceSectionTitle: 'PROCVIČOVÁNÍ',
+    myOverviewTitle: 'MŮJ PŘEHLED',
+    wordOfDay: 'Slovíčko dne',
+    wordOfDayDone: 'Splněno',
+    quickGames: 'QuickGames',
+    gamesAvailable: (count) => `${count} dostupných her`,
+    aiStories: 'Příběhy a kontext',
+    aiStoriesSub: 'Ukázkové věty z lekcí',
+    activeDays: 'Aktivní dny',
+    todayEarned: (pts) => `Dnes získáno ${pts} bodů ✓`,
+    myCharts: 'Moje grafy',
+    chartsSub: 'Přesnost a zvládnuté balíky',
+    packageListTitle: 'Seznam balíků',
+    filterPlaceholder: 'Filtr',
+    repeatBanner: 'Balíky si můžeš kdykoli neomezeně procvičit.',
+    tabToComplete: (count) => `Ke splnění (${count})`,
+    tabForPractice: (count) => `K procvičování (${count})`,
+    completedBadge: 'Splněno',
+    practiceBtn: 'Procvičit',
+    wordListTitle: 'Přehled slovíček v balíku',
+    legendUnstarted: 'nezačaté',
+    legendCurrent: 'aktuální úroveň',
+    legendCompleted: 'splněno',
+    showLabel: 'Zobrazit:',
+    showAll: 'Všechny',
+    practiceMultipleBtn: 'Procvičovat vícero balíků',
+    practiceSelectedBtn: (count) => `Spustit vybrané balíky (${count})`,
+    cancelMultiSelect: 'Zrušit výběr',
+    selectAtLeastOne: 'Vyberte alespoň jeden balík k procvičování.',
+    classLeaderboardTitle: 'Žebříček třídy',
+    yourPlace: (rank, total) => `Tvoje místo: ${rank}. z ${total}.`,
+    viewFullLeaderboard: 'Zobrazit celý žebříček >',
+    backBtn: '< Zpět',
+    mistakesQuickLabel: 'Chybná slovíčka',
+    joinClassTitle: 'Připojit se do třídy kódem',
+    chartsModalTitle: 'Moje grafy a statistiky',
+    totalMasteredLabel: 'Zvládnutá slovíčka',
+    bestAccuracyLabel: 'Nejlepší přesnost',
+    sessionsCompletedLabel: 'Dokončené relace',
+    storyModalTitle: 'Příběhy a věty z lekcí',
+    nextStoryCard: 'Další věta',
   },
   leaderboard: {
     title: 'Žebříček třídy',
@@ -798,6 +938,30 @@ const en: Translations = {
     switchFormatMatch: 'Matching',
     mode1PtBadge: '+1 pt per answer',
     mode2PtBadge: '+2 pts per answer',
+    saveAndExit: 'Save & Exit',
+    sliderOnePt: '1 Pt',
+    sliderTwoPts: '2 Pts',
+    cantListenNow: "Can't listen right now",
+    listenAndTypePrompt: 'Listen and type',
+    typeCorrectTranslation: 'Translate',
+    chooseCorrectTranslation: 'Choose the right translation',
+    chooseCorrectSpelling: 'Select the correctly spelled word',
+    findAllPairs: 'Find all pairs',
+    matchCorrectPair: 'Select the matching pair',
+    fillMissingLetters: 'Fill in missing letters',
+    whatsInPicture: 'What is in the picture?',
+    playAudio: 'Play pronunciation',
+    clearWord: 'Clear',
+    modeTypeLabels: {
+      A_choice: 'Choose translation (+1 pt)',
+      B_spelling: 'Spelling trap (+1 pt)',
+      C_pexeso: 'Memory pairs (+1 pt)',
+      D_pairs: 'Match the pair (+1 pt)',
+      E_missing_letters: 'Missing letters (+1 pt)',
+      F_visual: 'Picture prompt (+1 pt)',
+      G_typing: 'Type translation (+2 pts)',
+      H_listening: 'Listen & type (+2 pts)',
+    },
     modeLabels: {
       flashcard: 'flashcard',
       multiple_choice: 'multiple choice (+1 pt)',
@@ -805,6 +969,52 @@ const en: Translations = {
       letter_builder: 'letter builder (+1 pt)',
       speed_match: 'match pairs (+1 pt)',
     },
+  },
+  classroomUi: {
+    myNotes: 'My Notes',
+    notesPlaceholder: 'Write personal notes for vocabulary, grammar, or pronunciation...',
+    notesSaved: 'Notes saved',
+    practiceSectionTitle: 'PRACTICE',
+    myOverviewTitle: 'MY OVERVIEW',
+    wordOfDay: 'Word of the Day',
+    wordOfDayDone: 'Done',
+    quickGames: 'QuickGames',
+    gamesAvailable: (count) => `${count} games available`,
+    aiStories: 'Stories & Context',
+    aiStoriesSub: 'Lesson sentences in context',
+    activeDays: 'Active Days',
+    todayEarned: (pts) => `Earned ${pts} pts today ✓`,
+    myCharts: 'My Charts',
+    chartsSub: 'Accuracy & mastered packs',
+    packageListTitle: 'Package List',
+    filterPlaceholder: 'Filter',
+    repeatBanner: 'You can practice any package unlimited times.',
+    tabToComplete: (count) => `To Complete (${count})`,
+    tabForPractice: (count) => `For Practice (${count})`,
+    completedBadge: 'Completed',
+    practiceBtn: 'Practice',
+    wordListTitle: 'Package Word List',
+    legendUnstarted: 'unstarted',
+    legendCurrent: 'current level',
+    legendCompleted: 'completed',
+    showLabel: 'Show:',
+    showAll: 'All',
+    practiceMultipleBtn: 'Practice multiple packages',
+    practiceSelectedBtn: (count) => `Start selected packages (${count})`,
+    cancelMultiSelect: 'Cancel selection',
+    selectAtLeastOne: 'Select at least one package to practice.',
+    classLeaderboardTitle: 'Class Leaderboard',
+    yourPlace: (rank, total) => `Your place: ${rank}. of ${total}.`,
+    viewFullLeaderboard: 'View full leaderboard >',
+    backBtn: '< Back',
+    mistakesQuickLabel: 'Missed Words',
+    joinClassTitle: 'Join a class with a code',
+    chartsModalTitle: 'My Charts & Stats',
+    totalMasteredLabel: 'Mastered words',
+    bestAccuracyLabel: 'Best accuracy',
+    sessionsCompletedLabel: 'Completed sessions',
+    storyModalTitle: 'Lesson Sentences & Stories',
+    nextStoryCard: 'Next sentence',
   },
   leaderboard: {
     title: 'Classroom Leaderboard',

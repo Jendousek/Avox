@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AuthScreen } from './components/AuthScreen';
 import { Header } from './components/Header';
 import { HomeDashboard } from './components/HomeDashboard';
+import { LandingPage } from './components/LandingPage';
 import { LeaderboardView } from './components/LeaderboardView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PasswordRecoveryModal } from './components/PasswordRecoveryModal';
@@ -16,6 +16,7 @@ import { supabase } from './lib/supabase';
 import type {
   AppLanguage,
   AppView,
+  EightModeType,
   ExerciseMode,
   OwnerOnlineAlert,
   OwnerStealthBoosts,
@@ -36,6 +37,7 @@ const OwnerJoinAlertsToast = lazy(() =>
 const PREFS_KEY = 'lexiflow_prefs_v1';
 const OWNER_BOOSTS_KEY = 'lexiflow_owner_boosts_v1';
 const MISTAKES_PKG_ID = '__mistakes__';
+const MULTI_PKG_ID = '__multi__';
 
 const DEFAULT_PREFS: UserPreferences = {
   theme: 'light',
@@ -91,9 +93,8 @@ export default function App() {
 
   const [activePracticePkg, setActivePracticePkg] = useState<VocabPackage | null>(null);
   const [activePracticeMode, setActivePracticeMode] = useState<ExerciseMode>('multiple_choice');
-  const [mistakeDrillSnapshotItems, setMistakeDrillSnapshotItems] = useState<VocabItem[] | null>(
-    null
-  );
+  const [activeEightType, setActiveEightType] = useState<EightModeType | undefined>(undefined);
+  const [virtualDrillItems, setVirtualDrillItems] = useState<VocabItem[] | null>(null);
   const [answerStreak, setAnswerStreak] = useState<number>(0);
 
   const [stealthModalOpen, setStealthModalOpen] = useState(false);
@@ -374,7 +375,8 @@ export default function App() {
     setStealthModalOpen(false);
     setOwnerAlerts([]);
     setActivePracticePkg(null);
-    setMistakeDrillSnapshotItems(null);
+    setActiveEightType(undefined);
+    setVirtualDrillItems(null);
     setActiveView('dashboard');
     setSnapshot({
       currentUser: null,
@@ -401,10 +403,42 @@ export default function App() {
     window.history.replaceState({}, '', url.toString());
   };
 
-  const handleStartPractice = (pkg: VocabPackage, mode: ExerciseMode) => {
-    setMistakeDrillSnapshotItems(null);
+  const handleStartPractice = (
+    pkg: VocabPackage,
+    mode: ExerciseMode,
+    initialEightType?: EightModeType
+  ) => {
+    setVirtualDrillItems(null);
     setActivePracticePkg(pkg);
     setActivePracticeMode(mode);
+    setActiveEightType(initialEightType);
+    setActiveView('practice');
+  };
+
+  const handleStartMultiPackagePractice = (pkgs: VocabPackage[], mode: ExerciseMode) => {
+    if (!snapshot || !currentUser || pkgs.length === 0) return;
+    const pkgIds = new Set(pkgs.map((p) => p.id));
+    const combinedItems = snapshot.vocabItems.filter((v) => pkgIds.has(v.packageId));
+    if (combinedItems.length === 0) return;
+
+    const virtualPkg: VocabPackage = {
+      id: MULTI_PKG_ID,
+      classId: pkgs[0].classId,
+      teacherId: currentUser.id,
+      title:
+        pkgs.length === 1
+          ? pkgs[0].title
+          : `${pkgs[0].title} + ${pkgs.length - 1}`,
+      description: pkgs.map((p) => p.title).join(', '),
+      sourceLang: pkgs[0].sourceLang,
+      targetLang: pkgs[0].targetLang,
+      dueDate: null,
+      createdAt: new Date().toISOString(),
+    };
+    setVirtualDrillItems(combinedItems);
+    setActivePracticePkg(virtualPkg);
+    setActivePracticeMode(mode);
+    setActiveEightType(undefined);
     setActiveView('practice');
   };
 
@@ -420,14 +454,15 @@ export default function App() {
       teacherId: currentUser.id,
       title: t.dashboard.mistakesPkgTitle,
       description: t.dashboard.mistakesPkgDesc,
-      sourceLang: 'en-US',
+      sourceLang: 'cs-CZ',
       targetLang: packageLangMap[drillItems[0].packageId] ?? 'es-ES',
       dueDate: null,
       createdAt: new Date().toISOString(),
     };
-    setMistakeDrillSnapshotItems(drillItems);
+    setVirtualDrillItems(drillItems);
     setActivePracticePkg(virtualPkg);
     setActivePracticeMode(mode);
+    setActiveEightType(undefined);
     setActiveView('practice');
   };
 
@@ -450,13 +485,13 @@ export default function App() {
 
   const activePracticeItems = useMemo(() => {
     if (!activePracticePkg || !snapshot) return [];
-    if (activePracticePkg.id === MISTAKES_PKG_ID) {
-      return mistakeDrillSnapshotItems ?? [];
+    if (activePracticePkg.id === MISTAKES_PKG_ID || activePracticePkg.id === MULTI_PKG_ID) {
+      return virtualDrillItems ?? [];
     }
     return snapshot.vocabItems.filter(
       (item) => item.packageId === activePracticePkg.id
     );
-  }, [activePracticePkg, mistakeDrillSnapshotItems, snapshot]);
+  }, [activePracticePkg, virtualDrillItems, snapshot]);
 
   if (loadingSession) {
     return (
@@ -471,7 +506,7 @@ export default function App() {
   if (!currentUser || !snapshot) {
     return (
       <>
-        <AuthScreen
+        <LandingPage
           theme={preferences.theme}
           language={preferences.language}
           onToggleTheme={() =>
@@ -533,12 +568,19 @@ export default function App() {
             vocabItems={snapshot.vocabItems}
             progress={snapshot.progress}
             mistakes={snapshot.mistakes}
+            onlineUserIds={onlineUserIds}
+            getLeaderboard={getLeaderboard}
             onStartPractice={handleStartPractice}
+            onStartMultiPackagePractice={handleStartMultiPackagePractice}
             onStartPracticeMistakes={handleStartPracticeMistakes}
             onJoinClass={async (code) => {
               const next = await dataService.joinClassByCode(currentUser.id, code);
               setSnapshot(next);
             }}
+            onNavigateLeaderboard={() => setActiveView('leaderboard')}
+            onOpenStealthModal={
+              ownerEligible ? () => setStealthModalOpen(true) : undefined
+            }
             t={t}
           />
         )}
@@ -551,6 +593,7 @@ export default function App() {
             packageLangMap={packageLangMap}
             isMistakeDrill={activePracticePkg.id === MISTAKES_PKG_ID}
             initialMode={activePracticeMode}
+            initialEightType={activeEightType}
             answerStreak={answerStreak}
             onAnswerStreakChange={handleAnswerStreakChange}
             soundEnabled={preferences.soundEnabled}
@@ -596,7 +639,8 @@ export default function App() {
             }}
             onExit={() => {
               setActivePracticePkg(null);
-              setMistakeDrillSnapshotItems(null);
+              setActiveEightType(undefined);
+              setVirtualDrillItems(null);
               setActiveView('dashboard');
             }}
             t={t}

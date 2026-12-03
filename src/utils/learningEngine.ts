@@ -543,3 +543,368 @@ export function generateClassCode(): string {
   }
   return code;
 }
+
+function deterministicHash(input: string, seedOffset: number = 0): number {
+  let h = (2166136261 ^ seedOffset) >>> 0;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+function shuffleWithSeed<T>(arr: T[], seed: number): T[] {
+  const copy = [...arr];
+  let s = seed || 17;
+  for (let i = copy.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+/**
+ * Type A: Generates 5-6 Czech translation options (or matching translation choices)
+ * for a foreign term, always including the exact target translation.
+ */
+export function buildTypeAOptions(
+  targetItem: VocabItem,
+  allItems: VocabItem[],
+  seedOffset: number = 0,
+  targetCount: number = 5
+): string[] {
+  const desiredCount = Math.min(6, Math.max(5, targetCount));
+  const pool = allItems
+    .filter(
+      (i) =>
+        i.id !== targetItem.id &&
+        i.translation.trim().toLowerCase() !==
+          targetItem.translation.trim().toLowerCase()
+    )
+    .map((i) => i.translation.trim());
+
+  const uniqueDistractors = Array.from(new Set(pool));
+  const fallbackDistractors = [
+    'nové slovo',
+    'otevřené okno',
+    'rychlá cesta',
+    'ranní cesta',
+    'klidné místo',
+    'malý dárek',
+  ];
+
+  let fbIdx = 0;
+  while (uniqueDistractors.length < desiredCount - 1) {
+    const candidate = fallbackDistractors[fbIdx % fallbackDistractors.length];
+    fbIdx++;
+    if (
+      !uniqueDistractors.includes(candidate) &&
+      candidate.toLowerCase() !== targetItem.translation.trim().toLowerCase()
+    ) {
+      uniqueDistractors.push(candidate);
+    } else if (fbIdx > fallbackDistractors.length + 5) {
+      uniqueDistractors.push(`možnost ${uniqueDistractors.length + 1}`);
+    }
+  }
+
+  const chosen = [
+    targetItem.translation.trim(),
+    ...uniqueDistractors.slice(0, desiredCount - 1),
+  ];
+  return shuffleWithSeed(
+    chosen,
+    deterministicHash(targetItem.id + targetItem.term, seedOffset + 19)
+  );
+}
+
+/**
+ * Type B: Generates 3 orthographic variants of a foreign term
+ * (1 exact spelling + 2 plausible close typo variants).
+ */
+export function buildSpellingDistractors(
+  term: string,
+  seedOffset: number = 0
+): string[] {
+  const clean = term.trim();
+  const variants = new Set<string>([clean]);
+
+  const makeSwapVariant = (str: string): string => {
+    const chars = Array.from(str);
+    for (let i = 1; i < chars.length - 1; i++) {
+      if (
+        /[a-záčďéěíňóřšťúůýžñáéíóúüàâçéèêëîïôùûü]/i.test(chars[i]) &&
+        /[a-záčďéěíňóřšťúůýžñáéíóúüàâçéèêëîïôùûü]/i.test(chars[i + 1]) &&
+        chars[i].toLowerCase() !== chars[i + 1].toLowerCase()
+      ) {
+        const copy = [...chars];
+        const tmp = copy[i];
+        copy[i] = copy[i + 1];
+        copy[i + 1] = tmp;
+        return copy.join('');
+      }
+    }
+    return `${str}s`;
+  };
+
+  const makeVowelOrDoubleVariant = (str: string): string => {
+    const replacements: Array<[RegExp, string]> = [
+      [/á/i, 'a'],
+      [/é/i, 'e'],
+      [/í/i, 'i'],
+      [/ó/i, 'o'],
+      [/ú/i, 'u'],
+      [/e([a-z])/i, 'a$1'],
+      [/a([a-z])/i, 'e$1'],
+      [/o([a-z])/i, 'u$1'],
+      [/i([a-z])/i, 'e$1'],
+    ];
+    for (const [pattern, rep] of replacements) {
+      if (pattern.test(str)) {
+        const candidate = str.replace(pattern, rep);
+        if (candidate !== str) return candidate;
+      }
+    }
+    if (str.length >= 3) {
+      return `${str.slice(0, -1)}${str[str.length - 1]}${str[str.length - 1]}`;
+    }
+    return `${str}e`;
+  };
+
+  const makeDropOrAddLetterVariant = (str: string): string => {
+    const chars = Array.from(str);
+    for (let i = chars.length - 2; i >= 1; i--) {
+      if (chars[i] !== ' ') {
+        return [...chars.slice(0, i), ...chars.slice(i + 1)].join('');
+      }
+    }
+    return `${str}a`;
+  };
+
+  const candidates = [
+    makeSwapVariant(clean),
+    makeVowelOrDoubleVariant(clean),
+    makeDropOrAddLetterVariant(clean),
+    `${clean}e`,
+    `a${clean}`,
+  ];
+
+  for (const c of candidates) {
+    if (variants.size >= 3) break;
+    if (c.trim() && c.trim().toLowerCase() !== clean.toLowerCase()) {
+      variants.add(c.trim());
+    }
+  }
+
+  let pad = 1;
+  while (variants.size < 3) {
+    variants.add(`${clean}${pad === 1 ? 'n' : 'r'}`);
+    pad++;
+  }
+
+  return shuffleWithSeed(
+    Array.from(variants).slice(0, 3),
+    deterministicHash(clean, seedOffset + 41)
+  );
+}
+
+export interface MissingLettersSlot {
+  index: number;
+  expectedChar: string;
+  isBlank: boolean;
+}
+
+export interface MissingLettersPuzzle {
+  term: string;
+  slots: MissingLettersSlot[];
+  blankIndices: number[];
+  letterBank: Array<{ id: string; char: string }>;
+}
+
+/**
+ * Type E: Builds a fill-in-the-missing-letters puzzle for a foreign term.
+ * Example: "la moneda" -> "la _o_ed_" with tappable letter buttons.
+ */
+export function buildMissingLettersPuzzle(
+  term: string,
+  seedOffset: number = 0
+): MissingLettersPuzzle {
+  const clean = term.trim().replace(/\s+/g, ' ');
+  const chars = Array.from(clean);
+  const letterIndices: number[] = [];
+
+  chars.forEach((ch, idx) => {
+    if (ch !== ' ' && /[a-záéíóúüñàâçèêëîïôùûáčďéěíňóřšťúůýžA-Z]/i.test(ch)) {
+      letterIndices.push(idx);
+    }
+  });
+
+  const targetBlankCount = Math.min(
+    Math.max(1, Math.round(letterIndices.length * 0.42)),
+    Math.max(1, letterIndices.length - 1),
+    5
+  );
+
+  // Keep the very first letter visible when word length >= 3 so hints feel fair
+  const candidatePool =
+    letterIndices.length >= 3 ? letterIndices.slice(1) : letterIndices;
+
+  const chosenBlankSet = new Set<number>(
+    shuffleWithSeed(
+      candidatePool,
+      deterministicHash(clean, seedOffset + 73)
+    ).slice(0, targetBlankCount)
+  );
+
+  const blankIndices = letterIndices.filter((idx) => chosenBlankSet.has(idx));
+  const slots: MissingLettersSlot[] = chars.map((ch, idx) => ({
+    index: idx,
+    expectedChar: ch,
+    isBlank: chosenBlankSet.has(idx),
+  }));
+
+  const requiredLetters = blankIndices.map((idx, pos) => ({
+    id: `req-${idx}-${pos}-${chars[idx]}`,
+    char: chars[idx].toLowerCase(),
+  }));
+
+  const distractorAlphabet = ['a', 'e', 'o', 's', 'r', 'n', 'l', 't', 'i', 'd'];
+  const usedChars = new Set(requiredLetters.map((r) => r.char));
+  const distractors: Array<{ id: string; char: string }> = [];
+  for (const ch of shuffleWithSeed(
+    distractorAlphabet,
+    deterministicHash(clean, seedOffset + 97)
+  )) {
+    if (distractors.length >= 3) break;
+    if (!usedChars.has(ch)) {
+      distractors.push({ id: `dist-${ch}-${distractors.length}`, char: ch });
+    }
+  }
+
+  const letterBank = shuffleWithSeed(
+    [...requiredLetters, ...distractors],
+    deterministicHash(clean, seedOffset + 131)
+  );
+
+  return {
+    term: clean,
+    slots,
+    blankIndices,
+    letterBank,
+  };
+}
+
+export interface VisualPromptCue {
+  emoji: string;
+  categoryLabelCs: string;
+  categoryLabelEn: string;
+}
+
+const VISUAL_CUE_RULES: Array<{
+  keywords: string[];
+  emoji: string;
+  categoryLabelCs: string;
+  categoryLabelEn: string;
+}> = [
+  { keywords: ['café', 'coffee', 'káva'], emoji: '☕', categoryLabelCs: 'Nápoj', categoryLabelEn: 'Drink' },
+  { keywords: ['agua', 'water', 'voda', 'eau'], emoji: '💧', categoryLabelCs: 'Voda / Nápoj', categoryLabelEn: 'Water' },
+  { keywords: ['pan', 'bread', 'chléb', 'pain'], emoji: '🥖', categoryLabelCs: 'Pečivo', categoryLabelEn: 'Bakery' },
+  { keywords: ['mesa', 'table', 'stůl'], emoji: '🪑', categoryLabelCs: 'Nábytek', categoryLabelEn: 'Furniture' },
+  { keywords: ['menú', 'menu', 'jídlo'], emoji: '🍽️', categoryLabelCs: 'Restaurace', categoryLabelEn: 'Dining' },
+  { keywords: ['cuenta', 'bill', 'účet', 'moneda', 'mince', 'coin'], emoji: '🪙', categoryLabelCs: 'Placení', categoryLabelEn: 'Payment' },
+  { keywords: ['tren', 'train', 'vlak', 'billet', 'lístek', 'jízdenka'], emoji: '🚆', categoryLabelCs: 'Doprava', categoryLabelEn: 'Transit' },
+  { keywords: ['izquierda', 'left', 'doleva', 'turn'], emoji: '⬅️', categoryLabelCs: 'Směr', categoryLabelEn: 'Direction' },
+  { keywords: ['parada', 'arrêt', 'stop', 'zastávka'], emoji: '🚏', categoryLabelCs: 'Zastávka', categoryLabelEn: 'Station' },
+  { keywords: ['mapa', 'plan', 'map'], emoji: '🗺️', categoryLabelCs: 'Mapa města', categoryLabelEn: 'City Map' },
+  { keywords: ['sol', 'sun', 'slunce'], emoji: '☀️', categoryLabelCs: 'Příroda', categoryLabelEn: 'Nature' },
+  { keywords: ['luna', 'moon', 'měsíc'], emoji: '🌙', categoryLabelCs: 'Noc', categoryLabelEn: 'Night' },
+  { keywords: ['casa', 'house', 'dům', 'maison'], emoji: '🏠', categoryLabelCs: 'Domov', categoryLabelEn: 'Home' },
+  { keywords: ['libro', 'book', 'kniha', 'notas', 'notes', 'poznámky'], emoji: '📖', categoryLabelCs: 'Studium', categoryLabelEn: 'Study' },
+  { keywords: ['descanso', 'break', 'přestávka'], emoji: '⏱️', categoryLabelCs: 'Čas a režim', categoryLabelEn: 'Routine' },
+  { keywords: ['temprano', 'early', 'brzy', 'llegar'], emoji: '🌅', categoryLabelCs: 'Ráno a čas', categoryLabelEn: 'Morning' },
+  { keywords: ['recordar', 'remember', 'pamatovat', 'explicar', 'explain', 'preparar', 'prepare'], emoji: '💡', categoryLabelCs: 'Sloveso', categoryLabelEn: 'Action' },
+  { keywords: ['lengua', 'jazyk', 'language'], emoji: '🗣️', categoryLabelCs: 'Komunikace', categoryLabelEn: 'Language' },
+];
+
+/**
+ * Type F: Resolves a crisp visual illustration emoji + category label from item term/translation.
+ */
+export function resolveVisualPromptCue(
+  term: string,
+  translation: string
+): VisualPromptCue {
+  const haystack = `${term} ${translation}`.toLowerCase();
+  for (const rule of VISUAL_CUE_RULES) {
+    if (rule.keywords.some((kw) => haystack.includes(kw))) {
+      return {
+        emoji: rule.emoji,
+        categoryLabelCs: rule.categoryLabelCs,
+        categoryLabelEn: rule.categoryLabelEn,
+      };
+    }
+  }
+  const fallbackPool: VisualPromptCue[] = [
+    { emoji: '📘', categoryLabelCs: 'Slovní zásoba', categoryLabelEn: 'Vocabulary' },
+    { emoji: '🧩', categoryLabelCs: 'Význam slova', categoryLabelEn: 'Word Meaning' },
+    { emoji: '✨', categoryLabelCs: 'Kvíz', categoryLabelEn: 'Visual Quiz' },
+  ];
+  const idx = deterministicHash(haystack, 5) % fallbackPool.length;
+  return fallbackPool[idx];
+}
+
+/**
+ * Computes the 3-state hexagon mastery status for a vocabulary package:
+ * - 'unstarted' (gray)
+ * - 'in_progress' (yellow/amber)
+ * - 'completed' (3 green check hexagons + "Splněno")
+ */
+export function getPackageMasteryState(
+  completedSessions: number,
+  masteredItems: number,
+  bestAccuracy: number,
+  totalItems: number
+): 'unstarted' | 'in_progress' | 'completed' {
+  if (completedSessions <= 0 && masteredItems <= 0) {
+    return 'unstarted';
+  }
+  if (
+    completedSessions >= 1 &&
+    (totalItems === 0 || masteredItems >= totalItems || bestAccuracy >= 80)
+  ) {
+    return 'completed';
+  }
+  return 'in_progress';
+}
+
+const DAILY_POINTS_STORAGE_PREFIX = 'lexiflow_daily_pts_';
+
+export function getTodayPointsKey(userId: string, isoDate: string): string {
+  return `${DAILY_POINTS_STORAGE_PREFIX}${userId}_${isoDate}`;
+}
+
+export function readTodayPoints(userId: string, isoDate: string): number {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const raw = localStorage.getItem(getTodayPointsKey(userId, isoDate));
+    const parsed = raw ? Number.parseInt(raw, 10) : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function addTodayPoints(userId: string, delta: number, isoDate: string): number {
+  const safeDelta = Math.max(0, Math.round(delta));
+  const next = readTodayPoints(userId, isoDate) + safeDelta;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(getTodayPointsKey(userId, isoDate), String(next));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+}
+

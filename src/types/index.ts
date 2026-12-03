@@ -12,6 +12,18 @@ export type SingleExerciseMode = Exclude<ExerciseMode, 'mixed'>;
 
 export type PracticeDifficulty = '1pt' | '2pt';
 
+export type EightModeType =
+  | 'A_choice'
+  | 'B_spelling'
+  | 'C_pexeso'
+  | 'D_pairs'
+  | 'E_missing_letters'
+  | 'F_visual'
+  | 'G_typing'
+  | 'H_listening';
+
+export type PackageMasteryState = 'unstarted' | 'in_progress' | 'completed';
+
 export type AppView = 'dashboard' | 'practice' | 'leaderboard' | 'studio' | 'settings';
 
 export interface Profile {

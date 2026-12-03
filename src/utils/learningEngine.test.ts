@@ -4,17 +4,22 @@ import {
   advanceAdaptiveQueue,
   buildLetterTiles,
   buildMatchRounds,
+  buildMissingLettersPuzzle,
   buildMultipleChoiceOptions,
   buildSessionQueue,
+  buildSpellingDistractors,
+  buildTypeAOptions,
   calculateAwardedPoints,
   computeStreakUpdate,
   evaluateAnswerPoints,
   evaluateTranslation,
   getBasePointsForMode,
   getComboMultiplier,
+  getPackageMasteryState,
   getStreakMilestoneBonus,
   parseBulkVocabulary,
   parseOcrVocabulary,
+  resolveVisualPromptCue,
 } from './learningEngine';
 import {
   canAccessOwnerCenter,
@@ -269,3 +274,45 @@ test('buildMatchRounds groups items into rounds of up to 4 without 1-item orphan
     [4, 2]
   );
 });
+
+test('Type A, Type B, Type E, Type F generators produce valid deterministic puzzles', () => {
+  const czItems: VocabItem[] = [
+    { id: 'c1', packageId: 'p1', term: 'la moneda', translation: 'mince', exampleSentence: '', position: 0 },
+    { id: 'c2', packageId: 'p1', term: 'el café', translation: 'káva', exampleSentence: '', position: 1 },
+    { id: 'c3', packageId: 'p1', term: 'el pan', translation: 'chléb', exampleSentence: '', position: 2 },
+    { id: 'c4', packageId: 'p1', term: 'el agua', translation: 'voda', exampleSentence: '', position: 3 },
+    { id: 'c5', packageId: 'p1', term: 'la mesa', translation: 'stůl', exampleSentence: '', position: 4 },
+    { id: 'c6', packageId: 'p1', term: 'el menú', translation: 'jídelní lístek', exampleSentence: '', position: 5 },
+  ];
+
+  // Type A: 5-6 options including exact translation
+  const typeA = buildTypeAOptions(czItems[0], czItems, 0, 5);
+  assert.equal(typeA.length, 5);
+  assert.equal(typeA.includes('mince'), true);
+  assert.equal(new Set(typeA).size, 5);
+
+  // Type B: 3 unique spelling variants including exact foreign term
+  const typeB = buildSpellingDistractors('el país', 2);
+  assert.equal(typeB.length, 3);
+  assert.equal(typeB.includes('el país'), true);
+  assert.equal(new Set(typeB).size, 3);
+
+  // Type E: missing letters puzzle has blanks and bank contains all required chars
+  const typeE = buildMissingLettersPuzzle('la moneda', 0);
+  assert.ok(typeE.blankIndices.length >= 2);
+  const bankChars = typeE.letterBank.map((b) => b.char);
+  for (const idx of typeE.blankIndices) {
+    const expected = typeE.slots[idx].expectedChar.toLowerCase();
+    assert.equal(bankChars.includes(expected), true);
+  }
+
+  // Type F: visual prompt resolves recognizable cue
+  const cue = resolveVisualPromptCue('el café', 'káva');
+  assert.equal(cue.emoji, '☕');
+
+  // Hexagon mastery state
+  assert.equal(getPackageMasteryState(0, 0, 0, 6), 'unstarted');
+  assert.equal(getPackageMasteryState(1, 3, 60, 6), 'in_progress');
+  assert.equal(getPackageMasteryState(1, 6, 90, 6), 'completed');
+});
+

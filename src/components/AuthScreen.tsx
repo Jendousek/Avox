@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Moon, Sun, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { AppLanguage } from '../types';
@@ -15,6 +15,8 @@ interface AuthScreenProps {
   pendingJoinCode: string | null;
   isRemoteSupabase: boolean;
   t: Translations;
+  modalMode?: boolean;
+  onCloseModal?: () => void;
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
@@ -28,6 +30,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   pendingJoinCode,
   isRemoteSupabase,
   t,
+  modalMode = false,
+  onCloseModal,
 }) => {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [forgotMode, setForgotMode] = useState(false);
@@ -90,108 +94,36 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     setResetSuccess(null);
   };
 
-  return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100 flex flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-indigo-600">
-            <BookOpen className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <span className="text-lg font-bold tracking-tight">{t.common.appName}</span>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <div
-            className="flex items-center rounded-lg border border-black/[0.06] bg-white p-0.5 dark:border-white/[0.08] dark:bg-[#111827]"
-            role="group"
-            aria-label={t.settings.language}
-          >
-            <button
-              type="button"
-              onClick={() => onChangeLanguage('cs')}
-              className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                language === 'cs'
-                  ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-              }`}
-            >
-              CZ
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeLanguage('en')}
-              className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                language === 'en'
-                  ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-              }`}
-            >
-              EN
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? t.nav.switchToLight : t.nav.switchToDark}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-black/[0.06] bg-white text-slate-600 transition-colors hover:text-slate-900 dark:border-white/[0.08] dark:bg-[#111827] dark:text-slate-300 dark:hover:text-white"
-          >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-6 py-8">
-        <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-6 space-y-6">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-5xl leading-[1.12]">
-              {t.auth.heroTitle}
-            </h1>
-            <p className="max-w-lg text-base leading-relaxed text-slate-600 dark:text-slate-400">
-              {t.auth.heroSubtitle}
-            </p>
-
-            <div className="grid grid-cols-3 gap-6 border-t border-black/[0.06] pt-6 dark:border-white/[0.08]">
-              <div>
-                <p className="font-mono-tabular text-2xl font-semibold text-slate-900 dark:text-slate-100">
-                  5
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {t.auth.statModes}
-                </p>
-              </div>
-              <div>
-                <p className="font-mono-tabular text-2xl font-semibold text-slate-900 dark:text-slate-100">
-                  7d
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {t.auth.statFreeze}
-                </p>
-              </div>
-              <div>
-                <p className="font-mono-tabular text-2xl font-semibold text-slate-900 dark:text-slate-100">
-                  PWA
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {t.auth.statPwa}
-                </p>
-              </div>
+  const authCard = (
+    <div className="mx-auto w-full max-w-md rounded-2xl border border-black/[0.08] bg-white p-6 shadow-xl sm:p-8 dark:border-white/[0.1] dark:bg-[#111827]">
+      {modalMode && (
+        <div className="mb-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0f2f63] text-white">
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
             </div>
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              {t.common.appName}
+            </span>
           </div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-            className="lg:col-span-6 lg:pl-8"
-          >
-            <div className="mx-auto w-full max-w-md rounded-xl border border-black/[0.06] bg-white p-6 sm:p-8 dark:border-white/[0.08] dark:bg-[#111827]">
-              {pendingJoinCode && (
-                <div className="mb-5 rounded-lg border border-indigo-500/20 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
-                  {t.auth.inviteDetected}{' '}
-                  <span className="font-mono-tabular font-semibold">{pendingJoinCode}</span>.
-                </div>
-              )}
+          {onCloseModal && (
+            <button
+              type="button"
+              onClick={onCloseModal}
+              aria-label={t.common.close}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      )}
+      {pendingJoinCode && (
+        <div className="mb-5 rounded-lg border border-indigo-500/20 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
+          {t.auth.inviteDetected}{' '}
+          <span className="font-mono-tabular font-semibold">{pendingJoinCode}</span>.
+        </div>
+      )}
 
               {forgotMode ? (
                 <div>
@@ -420,6 +352,107 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </div>
               )}
             </div>
+  );
+
+  if (modalMode) {
+    return authCard;
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100 flex flex-col">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-indigo-600">
+            <BookOpen className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <span className="text-lg font-bold tracking-tight">{t.common.appName}</span>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <div
+            className="flex items-center rounded-lg border border-black/[0.06] bg-white p-0.5 dark:border-white/[0.08] dark:bg-[#111827]"
+            role="group"
+            aria-label={t.settings.language}
+          >
+            <button
+              type="button"
+              onClick={() => onChangeLanguage('cs')}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                language === 'cs'
+                  ? 'bg-slate-900 text-white dark:bg-indigo-600'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+              }`}
+            >
+              CZ
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeLanguage('en')}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                language === 'en'
+                  ? 'bg-slate-900 text-white dark:bg-indigo-600'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? t.nav.switchToLight : t.nav.switchToDark}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-black/[0.06] bg-white text-slate-600 transition-colors hover:text-slate-900 dark:border-white/[0.08] dark:bg-[#111827] dark:text-slate-300 dark:hover:text-white"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-6 py-8">
+        <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-6 space-y-6">
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-5xl leading-[1.12]">
+              {t.auth.heroTitle}
+            </h1>
+            <p className="max-w-lg text-base leading-relaxed text-slate-600 dark:text-slate-400">
+              {t.auth.heroSubtitle}
+            </p>
+            <div className="grid grid-cols-3 gap-6 border-t border-black/[0.06] pt-6 dark:border-white/[0.08]">
+              <div>
+                <p className="font-mono-tabular text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                  8
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {t.auth.statModes}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono-tabular text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                  7d
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {t.auth.statFreeze}
+                </p>
+              </div>
+              <div>
+                <p className="font-mono-tabular text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                  PWA
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {t.auth.statPwa}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+            className="lg:col-span-6 lg:pl-8"
+          >
+            {authCard}
           </motion.div>
         </div>
       </main>
