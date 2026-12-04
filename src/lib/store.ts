@@ -916,33 +916,54 @@ export const dataService = {
     userId: string,
     packageId: string,
     pointsEarned: number,
-    fallbackPackageId?: string
+    fallbackPackageId?: string,
+    masteredCount: number = 0
   ): Promise<WorkspaceSnapshot> {
-    if (pointsEarned <= 0) {
+    const safePoints = Math.max(0, Math.round(pointsEarned));
+    const safeMastered = Math.max(0, Math.round(masteredCount));
+    if (safePoints <= 0 && safeMastered <= 0) {
       return this.restoreSession();
     }
 
+    const isVirtualPkg = packageId === '__mistakes__' || packageId === '__multi__';
+
     if (supabase) {
-      const targetPkgId =
-        packageId === '__mistakes__' || packageId === '__multi__'
-          ? fallbackPackageId
-          : packageId;
+      const targetPkgId = isVirtualPkg ? fallbackPackageId : packageId;
       if (!targetPkgId) {
         return this.fetchRemoteSnapshot(userId);
       }
-      const { error } = await supabase.rpc('award_practice_points', {
-        p_package_id: targetPkgId,
-        p_points_earned: pointsEarned,
-      });
-      if (error) {
-        // Fallback for instances where migration 003 hasn't been applied yet
-        const { error: fallbackErr } = await supabase.rpc('record_practice_session', {
+      if (safePoints > 0) {
+        const { error } = await supabase.rpc('award_practice_points', {
           p_package_id: targetPkgId,
-          p_points_earned: pointsEarned,
-          p_accuracy: 100,
-          p_mastered_count: 0,
+          p_points_earned: safePoints,
         });
-        if (fallbackErr) throw new Error(fallbackErr.message);
+        if (error) {
+          throw new Error(error.message);
+        }
+      }
+      if (!isVirtualPkg && safeMastered > 0) {
+        const { data: existingProg } = await supabase
+          .from('user_progress')
+          .select('completed_sessions, mastered_items, best_accuracy')
+          .eq('user_id', userId)
+          .eq('package_id', targetPkgId)
+          .maybeSingle();
+
+        const nextMastered = Math.max(
+          Number(existingProg?.mastered_items ?? 0),
+          safeMastered
+        );
+        await supabase.from('user_progress').upsert(
+          {
+            user_id: userId,
+            package_id: targetPkgId,
+            completed_sessions: Number(existingProg?.completed_sessions ?? 0),
+            mastered_items: nextMastered,
+            best_accuracy: Number(existingProg?.best_accuracy ?? 0),
+            last_practiced_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id,package_id' }
+        );
       }
       return this.fetchRemoteSnapshot(userId);
     }
@@ -951,42 +972,65 @@ export const dataService = {
     const profileIdx = state.profiles.findIndex((p) => p.id === userId);
     if (profileIdx === -1) throw new Error('User not found');
 
-    const resolvedPkgId =
-      packageId === '__mistakes__' || packageId === '__multi__'
-        ? fallbackPackageId
-        : packageId;
+    const resolvedPkgId = isVirtualPkg ? fallbackPackageId : packageId;
     const pkg = resolvedPkgId
       ? state.packages.find((p) => p.id === resolvedPkgId) ?? null
       : null;
 
-    const profile = state.profiles[profileIdx];
-    state.profiles[profileIdx] = {
-      ...profile,
-      lexiPoints: Math.max(0, profile.lexiPoints + pointsEarned),
-      weeklyPoints: Math.max(0, profile.weeklyPoints + pointsEarned),
-    };
+    if (safePoints > 0) {
+      const profile = state.profiles[profileIdx];
+      state.profiles[profileIdx] = {
+        ...profile,
+        lexiPoints: Math.max(0, profile.lexiPoints + safePoints),
+        weeklyPoints: Math.max(0, profile.weeklyPoints + safePoints),
+      };
 
-    if (pkg) {
-      const cmIdx = state.classMembers.findIndex(
-        (cm) => cm.classId === pkg.classId && cm.userId === userId
+      if (pkg) {
+        const cmIdx = state.classMembers.findIndex(
+          (cm) => cm.classId === pkg.classId && cm.userId === userId
+        );
+        if (cmIdx >= 0) {
+          state.classMembers[cmIdx] = {
+            ...state.classMembers[cmIdx],
+            classPoints: Math.max(0, state.classMembers[cmIdx].classPoints + safePoints),
+            weeklyClassPoints: Math.max(
+              0,
+              state.classMembers[cmIdx].weeklyClassPoints + safePoints
+            ),
+          };
+        } else {
+          state.classMembers.push({
+            id: `cm-${Date.now()}`,
+            classId: pkg.classId,
+            userId,
+            classPoints: Math.max(0, safePoints),
+            weeklyClassPoints: Math.max(0, safePoints),
+            joinedAt: new Date().toISOString(),
+          });
+        }
+      }
+    }
+
+    if (!isVirtualPkg && pkg && safeMastered > 0) {
+      const progIdx = state.progress.findIndex(
+        (pr) => pr.userId === userId && pr.packageId === pkg.id
       );
-      if (cmIdx >= 0) {
-        state.classMembers[cmIdx] = {
-          ...state.classMembers[cmIdx],
-          classPoints: Math.max(0, state.classMembers[cmIdx].classPoints + pointsEarned),
-          weeklyClassPoints: Math.max(
-            0,
-            state.classMembers[cmIdx].weeklyClassPoints + pointsEarned
-          ),
+      if (progIdx >= 0) {
+        const prev = state.progress[progIdx];
+        state.progress[progIdx] = {
+          ...prev,
+          masteredItems: Math.max(prev.masteredItems, safeMastered),
+          lastPracticedAt: new Date().toISOString(),
         };
       } else {
-        state.classMembers.push({
-          id: `cm-${Date.now()}`,
-          classId: pkg.classId,
+        state.progress.push({
+          id: `pr-${Date.now()}`,
           userId,
-          classPoints: Math.max(0, pointsEarned),
-          weeklyClassPoints: Math.max(0, pointsEarned),
-          joinedAt: new Date().toISOString(),
+          packageId: pkg.id,
+          completedSessions: 0,
+          masteredItems: safeMastered,
+          bestAccuracy: 0,
+          lastPracticedAt: new Date().toISOString(),
         });
       }
     }
@@ -1069,78 +1113,6 @@ export const dataService = {
     return this.filterSnapshotForUser(state, user);
   },
 
-  async updateClassroom(
-    actor: Profile,
-    payload: { classId: string; name: string; languagePair: string; description: string }
-  ): Promise<WorkspaceSnapshot> {
-    const cleanName = payload.name.trim();
-    if (!cleanName) throw new Error('Group name cannot be empty.');
-
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('classes')
-        .update({
-          name: cleanName,
-          language_pair: payload.languagePair.trim() || 'English -> Spanish',
-          description: payload.description.trim(),
-        })
-        .eq('id', payload.classId)
-        .select('id');
-      if (error) throw new Error(error.message);
-      if (!data || data.length === 0) {
-        throw new Error('Forbidden: you can only edit your own groups.');
-      }
-      return this.fetchRemoteSnapshot(actor.id);
-    }
-
-    const state = readLocalState();
-    const idx = state.classes.findIndex((c) => c.id === payload.classId);
-    if (idx === -1) throw new Error('Class not found.');
-    if (!isOwnerEmail(actor.email) && state.classes[idx].teacherId !== actor.id) {
-      throw new Error('Forbidden: you can only edit your own groups.');
-    }
-
-    state.classes[idx] = {
-      ...state.classes[idx],
-      name: cleanName,
-      languagePair: payload.languagePair.trim() || 'English -> Spanish',
-      description: payload.description.trim(),
-    };
-    writeLocalState(state);
-    return this.filterSnapshotForUser(state, actor);
-  },
-
-  async removeClassMember(
-    actor: Profile,
-    payload: { classId: string; memberId: string; memberUserId: string }
-  ): Promise<WorkspaceSnapshot> {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('class_members')
-        .delete()
-        .eq('id', payload.memberId)
-        .eq('class_id', payload.classId)
-        .select('id');
-      if (error) throw new Error(error.message);
-      if (!data || data.length === 0) {
-        throw new Error('Forbidden: only the group admin can remove members.');
-      }
-      return this.fetchRemoteSnapshot(actor.id);
-    }
-
-    const state = readLocalState();
-    const cls = state.classes.find((c) => c.id === payload.classId);
-    if (!cls) throw new Error('Class not found.');
-    const isAdmin = isOwnerEmail(actor.email) || cls.teacherId === actor.id;
-    if (!isAdmin && payload.memberUserId !== actor.id) {
-      throw new Error('Forbidden: only the group admin can remove members.');
-    }
-
-    state.classMembers = state.classMembers.filter((cm) => cm.id !== payload.memberId);
-    writeLocalState(state);
-    return this.filterSnapshotForUser(state, actor);
-  },
-
   async createClassroom(
     actor: Profile,
     payload: { name: string; languagePair: string; description: string }
@@ -1181,6 +1153,7 @@ export const dataService = {
       joinCode,
       teacherId: actor.id,
       teacherName: actor.displayName,
+      visibility: 'private',
       createdAt: new Date().toISOString(),
     });
     state.classMembers.push({
@@ -1443,24 +1416,27 @@ export const dataService = {
 
   async removeClassMember(
     actor: Profile,
-    classId: string,
-    memberUserId: string
+    payload: { classId: string; memberId?: string; memberUserId: string }
   ): Promise<WorkspaceSnapshot> {
     if (supabase) {
-      const { error } = await supabase
+      let query = supabase
         .from('class_members')
         .delete()
-        .eq('class_id', classId)
-        .eq('user_id', memberUserId);
+        .eq('class_id', payload.classId)
+        .eq('user_id', payload.memberUserId);
+      if (payload.memberId) {
+        query = query.eq('id', payload.memberId);
+      }
+      const { error } = await query;
       if (error) throw new Error(error.message);
       return this.fetchRemoteSnapshot(actor.id);
     }
 
     const state = readLocalState();
-    const cls = state.classes.find((c) => c.id === classId);
+    const cls = state.classes.find((c) => c.id === payload.classId);
     if (!cls) throw new Error('Class not found.');
     const canRemove =
-      memberUserId === actor.id ||
+      payload.memberUserId === actor.id ||
       isOwnerEmail(actor.email) ||
       cls.teacherId === actor.id;
     if (!canRemove) {
@@ -1468,7 +1444,12 @@ export const dataService = {
     }
 
     state.classMembers = state.classMembers.filter(
-      (cm) => !(cm.classId === classId && cm.userId === memberUserId)
+      (cm) =>
+        !(
+          cm.classId === payload.classId &&
+          cm.userId === payload.memberUserId &&
+          (!payload.memberId || cm.id === payload.memberId)
+        )
     );
     writeLocalState(state);
     const updatedActor = state.profiles.find((p) => p.id === actor.id) ?? actor;

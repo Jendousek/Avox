@@ -228,11 +228,14 @@ export function shuffleFisherYates<T>(
   return copy;
 }
 
+export const WORD_COOLDOWN_WINDOW = 10;
+
 /**
  * Creates a Fisher-Yates shuffled cycle deck of unique vocabulary items:
  * - Cycles through all unique words once before any word repeats.
- * - Guarantees the first item of a reshuffled cycle never matches `prevLastWordId` when >1 unique word exists.
- * - Gives a slight front-half priority boost to recently missed words without allowing immediate repeats.
+ * - Enforces up to a `cooldownWindow` (default 10) step cooldown from `recentWordIds`
+ *   (scaling gracefully to `unique.length - 1` for smaller sets so small sets never hang).
+ * - Gives a subtle front-half priority boost to recently missed words among non-cooldown items.
  */
 export function createRotatedQueue(
   items: VocabItem[],
@@ -240,6 +243,7 @@ export function createRotatedQueue(
     prevLastWordId?: string | null;
     recentWordIds?: string[];
     missedWordIds?: Iterable<string>;
+    cooldownWindow?: number;
     rng?: () => number;
   } = {}
 ): VocabItem[] {
@@ -247,6 +251,7 @@ export function createRotatedQueue(
     prevLastWordId = null,
     recentWordIds = [],
     missedWordIds = [],
+    cooldownWindow = WORD_COOLDOWN_WINDOW,
     rng = Math.random,
   } = options;
 
@@ -257,7 +262,6 @@ export function createRotatedQueue(
   const shuffled = shuffleFisherYates(unique, rng);
 
   // Subtle weighted prioritization: pull missed words forward (with randomized order)
-  // while keeping untouched words mixed in smoothly
   let ordered: VocabItem[];
   if (missedSet.size > 0) {
     const missedBucket = shuffled.filter((it) => missedSet.has(it.id));
@@ -267,26 +271,42 @@ export function createRotatedQueue(
     ordered = shuffled;
   }
 
-  // Enforce cross-cycle boundary non-repetition and avoid immediate recent repeats at index 0
-  const blockedFirst = new Set<string>();
-  if (prevLastWordId) blockedFirst.add(prevLastWordId);
-  if (unique.length >= 3 && recentWordIds.length > 0) {
-    blockedFirst.add(recentWordIds[recentWordIds.length - 1]);
+  // Enforce up to `cooldownWindow` step spacing scaled safely to `unique.length - 1`
+  const effectiveCooldown = Math.min(
+    Math.max(1, cooldownWindow),
+    Math.max(0, unique.length - 1)
+  );
+
+  // Deduplicate recent IDs preserving most-recent position
+  const dedupedRecent: string[] = [];
+  for (let i = Math.max(0, recentWordIds.length - effectiveCooldown * 2); i < recentWordIds.length; i++) {
+    const id = recentWordIds[i];
+    const existingIdx = dedupedRecent.indexOf(id);
+    if (existingIdx >= 0) dedupedRecent.splice(existingIdx, 1);
+    dedupedRecent.push(id);
+  }
+  if (prevLastWordId) {
+    const existingIdx = dedupedRecent.indexOf(prevLastWordId);
+    if (existingIdx >= 0) dedupedRecent.splice(existingIdx, 1);
+    dedupedRecent.push(prevLastWordId);
   }
 
-  if (blockedFirst.has(ordered[0].id)) {
-    let swapIdx = ordered.findIndex((it) => !blockedFirst.has(it.id));
-    if (swapIdx === -1 && prevLastWordId) {
-      swapIdx = ordered.findIndex((it) => it.id !== prevLastWordId);
-    }
-    if (swapIdx > 0) {
-      const tmp = ordered[0];
-      ordered[0] = ordered[swapIdx];
-      ordered[swapIdx] = tmp;
-    }
+  const activeRecentWindow = dedupedRecent.slice(-effectiveCooldown);
+  const recentRank = new Map<string, number>();
+  activeRecentWindow.forEach((id, idx) => {
+    recentRank.set(id, idx);
+  });
+
+  if (recentRank.size === 0) {
+    return ordered;
   }
 
-  return ordered;
+  const freshItems = ordered.filter((it) => !recentRank.has(it.id));
+  const cooledItems = ordered
+    .filter((it) => recentRank.has(it.id))
+    .sort((a, b) => (recentRank.get(a.id) ?? 0) - (recentRank.get(b.id) ?? 0));
+
+  return [...freshItems, ...cooledItems];
 }
 
 export interface RotatableQueueEntry {
@@ -295,8 +315,9 @@ export interface RotatableQueueEntry {
 }
 
 /**
- * Advances a session queue after an answer or multi-pair round while strictly preventing
- * immediate back-to-back or recent-window repeats whenever alternatives remain.
+ * Advances a session queue after an answer or multi-pair round while enforcing up to a
+ * `cooldownWindow` (default 10) step gap before any shown/missed word reappears,
+ * gracefully scaling down for smaller sets (< 10 unique words).
  */
 export function advanceRotationQueue<T extends RotatableQueueEntry>(
   queue: T[],
@@ -306,6 +327,7 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
     recentWordIds: string[];
     missedWordIds?: Set<string>;
     completedItemIds?: string[];
+    cooldownWindow?: number;
   }
 ): T[] {
   const {
@@ -314,6 +336,7 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
     recentWordIds,
     missedWordIds,
     completedItemIds,
+    cooldownWindow = WORD_COOLDOWN_WINDOW,
   } = params;
 
   let nextQueue = [...queue];
@@ -330,11 +353,11 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
         ...head,
         attemptCount: head.attemptCount + 1,
       };
-      // Place missed item slightly further ahead (at least 2 cards away when possible)
-      const minOffset = rest.length >= 3 ? 2 : rest.length;
+      // Space missed item by at least `cooldownWindow` steps when enough items remain,
+      // otherwise push to the back of the remaining queue.
       const weightedOffset = Math.min(
         rest.length,
-        Math.max(minOffset, Math.ceil(rest.length * 0.45))
+        Math.max(cooldownWindow, Math.ceil(rest.length * 0.5))
       );
       nextQueue = [
         ...rest.slice(0, weightedOffset),
@@ -353,40 +376,95 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
     return nextQueue;
   }
 
-  // Dynamic exclusion window scaled to remaining unique cards (last 1..3 shown words)
-  const maxExclude = Math.min(3, uniqueRemainingIds.size - 1);
-  const recentSet = new Set<string>();
-  if (lastWordId) recentSet.add(lastWordId);
-  for (
-    let i = recentWordIds.length - 1;
-    i >= 0 && recentSet.size < maxExclude;
-    i--
-  ) {
-    recentSet.add(recentWordIds[i]);
+  // Build ordered recency rank over the last `cooldownWindow` steps
+  const effectiveWindow = Math.max(1, cooldownWindow);
+  const dedupedRecent: string[] = [];
+  for (let i = Math.max(0, recentWordIds.length - effectiveWindow * 2); i < recentWordIds.length; i++) {
+    const id = recentWordIds[i];
+    const existingIdx = dedupedRecent.indexOf(id);
+    if (existingIdx >= 0) dedupedRecent.splice(existingIdx, 1);
+    dedupedRecent.push(id);
+  }
+  if (lastWordId) {
+    const existingIdx = dedupedRecent.indexOf(lastWordId);
+    if (existingIdx >= 0) dedupedRecent.splice(existingIdx, 1);
+    dedupedRecent.push(lastWordId);
   }
 
-  // Prefer a non-recent item at index 0; if any non-recent item was previously missed, give subtle preference
-  const candidateIdx = nextQueue.findIndex((entry) => !recentSet.has(entry.item.id));
-  if (candidateIdx > 0) {
-    const [chosen] = nextQueue.splice(candidateIdx, 1);
-    nextQueue.unshift(chosen);
-  } else if (lastWordId && nextQueue[0].item.id === lastWordId) {
-    const fallbackIdx = nextQueue.findIndex((entry) => entry.item.id !== lastWordId);
-    if (fallbackIdx > 0) {
-      const [chosen] = nextQueue.splice(fallbackIdx, 1);
-      nextQueue.unshift(chosen);
-    }
-  } else if (missedWordIds && missedWordIds.size > 0 && recentSet.has(nextQueue[0].item.id)) {
+  const activeWindow = dedupedRecent.slice(-effectiveWindow);
+  const recentRank = new Map<string, number>();
+  activeWindow.forEach((id, idx) => {
+    recentRank.set(id, idx);
+  });
+
+  // 1. Prefer an item completely outside the cooldown window
+  if (missedWordIds && missedWordIds.size > 0) {
     const missedNonRecentIdx = nextQueue.findIndex(
-      (entry) => !recentSet.has(entry.item.id) && missedWordIds.has(entry.item.id)
+      (entry) => !recentRank.has(entry.item.id) && missedWordIds.has(entry.item.id)
     );
     if (missedNonRecentIdx > 0) {
       const [chosen] = nextQueue.splice(missedNonRecentIdx, 1);
       nextQueue.unshift(chosen);
+      return nextQueue;
     }
   }
 
+  const nonRecentIdx = nextQueue.findIndex((entry) => !recentRank.has(entry.item.id));
+  if (nonRecentIdx >= 0) {
+    if (nonRecentIdx > 0) {
+      const [chosen] = nextQueue.splice(nonRecentIdx, 1);
+      nextQueue.unshift(chosen);
+    }
+    return nextQueue;
+  }
+
+  // 2. Graceful fallback (set < cooldownWindow or only retries left): pick the oldest-seen item
+  //    that is strictly different from `lastWordId`.
+  let bestIdx = 0;
+  let bestRank = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < nextQueue.length; i++) {
+    const id = nextQueue[i].item.id;
+    if (lastWordId && id === lastWordId) continue;
+    const rank = recentRank.get(id) ?? -1;
+    if (rank < bestRank) {
+      bestRank = rank;
+      bestIdx = i;
+    }
+  }
+  if (bestIdx > 0) {
+    const [chosen] = nextQueue.splice(bestIdx, 1);
+    nextQueue.unshift(chosen);
+  }
+
   return nextQueue;
+}
+
+/**
+ * Selects up to `count` unique items for matching/pexeso rounds while prioritizing
+ * items outside the `cooldownWindow` and ordering remaining ones oldest-seen-first.
+ */
+export function pickCooldownAwareItems(
+  items: VocabItem[],
+  recentWordIds: string[],
+  count: number,
+  cooldownWindow: number = WORD_COOLDOWN_WINDOW
+): VocabItem[] {
+  const unique = deduplicateVocabItems(items);
+  if (unique.length <= count) return unique;
+
+  const activeWindow = recentWordIds.slice(-Math.max(1, cooldownWindow));
+  const recentRank = new Map<string, number>();
+  activeWindow.forEach((id, idx) => {
+    recentRank.set(id, idx);
+  });
+
+  const sorted = [...unique].sort((a, b) => {
+    const ra = recentRank.get(a.id) ?? -1;
+    const rb = recentRank.get(b.id) ?? -1;
+    return ra - rb;
+  });
+
+  return sorted.slice(0, count);
 }
 
 /**
@@ -1288,16 +1366,66 @@ export function getTargetLanguagePromptInstruction(
   };
 }
 
+export interface CheckpointStatus {
+  percent: number;
+  reached25: boolean;
+  reached50: boolean;
+  reached100: boolean;
+  currentCheckpoint: 0 | 25 | 50 | 100;
+}
+
+/**
+ * Computes exact completion percentage and explicit 25% / 50% / 100% milestone checkpoints
+ * without premature rounding-up (100% is strictly reached only when masteredCount >= totalItems).
+ */
+export function computeCheckpointStatus(
+  masteredCount: number,
+  totalItems: number
+): CheckpointStatus {
+  if (totalItems <= 0) {
+    return {
+      percent: 0,
+      reached25: false,
+      reached50: false,
+      reached100: false,
+      currentCheckpoint: 0,
+    };
+  }
+  const safeMastered = Math.max(0, Math.min(totalItems, Math.floor(masteredCount)));
+  const reached100 = safeMastered >= totalItems;
+  const reached50 = safeMastered * 2 >= totalItems;
+  const reached25 = safeMastered * 4 >= totalItems;
+  const percent = reached100
+    ? 100
+    : Math.min(99, Math.floor((safeMastered / totalItems) * 100));
+
+  const currentCheckpoint: 0 | 25 | 50 | 100 = reached100
+    ? 100
+    : reached50
+      ? 50
+      : reached25
+        ? 25
+        : 0;
+
+  return {
+    percent,
+    reached25,
+    reached50,
+    reached100,
+    currentCheckpoint,
+  };
+}
+
 /**
  * Computes the 3-state hexagon mastery status for a vocabulary package:
  * - 'unstarted' (gray)
- * - 'in_progress' (yellow/amber)
- * - 'completed' (3 green check hexagons + "Splněno")
+ * - 'in_progress' (amber/violet — partial checkpoints 1%..99%)
+ * - 'completed' (3 green check hexagons + "Splněno" — strictly requires full mastery of all items)
  */
 export function getPackageMasteryState(
   completedSessions: number,
   masteredItems: number,
-  bestAccuracy: number,
+  _bestAccuracy: number,
   totalItems: number
 ): 'unstarted' | 'in_progress' | 'completed' {
   if (completedSessions <= 0 && masteredItems <= 0) {
@@ -1305,7 +1433,7 @@ export function getPackageMasteryState(
   }
   if (
     completedSessions >= 1 &&
-    (totalItems === 0 || masteredItems >= totalItems || bestAccuracy >= 80)
+    (totalItems === 0 || masteredItems >= totalItems)
   ) {
     return 'completed';
   }

@@ -123,6 +123,20 @@
   transition: transform 0.22s var(--ease-spring), border-color 0.2s ease, background-color 0.2s ease;
 }
 
+.btn-save-exit-glow {
+  background-color: #15803d;
+  color: #ffffff;
+  border: 2px solid #22c55e;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.26), 0 8px 22px -4px rgba(21, 128, 61, 0.55);
+  transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn-save-exit-glow:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.55), 0 10px 24px -4px rgba(21, 128, 61, 0.65);
+}
+
 /* Hover effects strictly guarded for pointer devices (zero sticky touch hovers) */
 @media (hover: hover) and (pointer: fine) {
   .editorial-card-hover:hover {
@@ -151,6 +165,12 @@
     background-color: var(--surface);
     transform: translateY(-2px);
   }
+  .btn-save-exit-glow:hover:not(:disabled) {
+    background-color: #166534;
+    border-color: #4ade80;
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.42), 0 12px 26px -4px rgba(21, 128, 61, 0.7);
+    transform: translateY(-2px);
+  }
 }
 
 /* Crisp tactile feedback on tap/click */
@@ -158,6 +178,7 @@
 .btn-pill-lime:active:not(:disabled),
 .btn-pill-violet:active:not(:disabled),
 .btn-pill-outline:active:not(:disabled),
+.btn-save-exit-glow:active:not(:disabled),
 .editorial-card-hover:active {
   transform: scale(0.98);
 }
@@ -213,7 +234,8 @@
   .btn-pill-forest,
   .btn-pill-lime,
   .btn-pill-violet,
-  .btn-pill-outline {
+  .btn-pill-outline,
+  .btn-save-exit-glow {
     transition: none;
   }
 }

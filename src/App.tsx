@@ -609,6 +609,12 @@ export default function App() {
             packageLangMap={packageLangMap}
             isMistakeDrill={activePracticePkg.id === MISTAKES_PKG_ID}
             isFirstCompletion={activePracticeMode === 'first_completion'}
+            initialMasteredCount={
+              snapshot.progress.find(
+                (pr) =>
+                  pr.userId === currentUser.id && pr.packageId === activePracticePkg.id
+              )?.masteredItems ?? 0
+            }
             initialMode={activePracticeMode}
             initialEightType={activeEightType}
             answerStreak={answerStreak}
@@ -644,7 +650,8 @@ export default function App() {
                 currentUser.id,
                 payload.packageId,
                 payload.pointsEarned,
-                payload.fallbackPackageId
+                payload.fallbackPackageId,
+                payload.masteredCount
               );
               setSnapshot(next);
             }}
@@ -697,12 +704,8 @@ export default function App() {
               const next = await dataService.updateClassroom(currentUser, payload);
               setSnapshot(next);
             }}
-            onRemoveClassMember={async (classId, memberUserId) => {
-              const next = await dataService.removeClassMember(
-                currentUser,
-                classId,
-                memberUserId
-              );
+            onRemoveMember={async (payload) => {
+              const next = await dataService.removeClassMember(currentUser, payload);
               setSnapshot(next);
             }}
             onCreatePackage={async (payload) => {
@@ -721,14 +724,6 @@ export default function App() {
             }}
             onDeleteClass={async (classId) => {
               const next = await dataService.deleteClassroom(currentUser, classId);
-              setSnapshot(next);
-            }}
-            onUpdateClass={async (payload) => {
-              const next = await dataService.updateClassroom(currentUser, payload);
-              setSnapshot(next);
-            }}
-            onRemoveMember={async (payload) => {
-              const next = await dataService.removeClassMember(currentUser, payload);
               setSnapshot(next);
             }}
             onDeletePackage={async (packageId) => {

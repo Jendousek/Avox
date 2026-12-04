@@ -49,6 +49,7 @@ export interface Classroom {
   teacherId: string;
   teacherName?: string;
   memberCount?: number;
+  visibility?: 'private' | 'public';
   createdAt: string;
 }
 

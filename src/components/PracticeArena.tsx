@@ -15,6 +15,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type {
+  AppLanguage,
   EightModeType,
   ExerciseMode,
   OwnerStealthBoosts,
@@ -25,21 +26,28 @@ import type {
 } from '../types';
 import {
   addTodayPoints,
-  buildMatchRounds,
+  advanceRotationQueue,
   buildMissingLettersPuzzle,
   buildSpellingDistractors,
   buildTypeAOptions,
+  computeCheckpointStatus,
+  createRotatedQueue,
+  deduplicateVocabItems,
   evaluateAnswerPoints,
   evaluateTranslation,
   getPointsPerCorrectAnswer,
   getPracticeModeCycle,
   getStreakMilestoneBonus,
+  getTargetLanguagePromptInstruction,
+  pickCooldownAwareItems,
   resolveVisualPromptCue,
+  WORD_COOLDOWN_WINDOW,
   type TranslateCheckResult,
 } from '../utils/learningEngine';
-import { playTone, resolveTtsPayload, speakWord } from '../utils/sound';
+import { playTone, resolveTtsPayload, speakWord, stopSpeech } from '../utils/sound';
 import { isOwnerEmail } from '../utils/roles';
 import { LexiMascot } from './LexiMascot';
+import { VisualAssetCard } from './VisualAssetCard';
 
 interface PracticeArenaProps {
   user: Profile;
@@ -48,6 +56,7 @@ interface PracticeArenaProps {
   packageLangMap?: Record<string, string>;
   isMistakeDrill?: boolean;
   isFirstCompletion?: boolean;
+  initialMasteredCount?: number;
   initialMode: ExerciseMode;
   initialEightType?: EightModeType;
   answerStreak: number;
@@ -57,6 +66,7 @@ interface PracticeArenaProps {
   autoPlayAudio: boolean;
   onToggleAutoPlayAudio: () => void;
   diacriticsLenient: boolean;
+  uiLanguage?: AppLanguage;
   onToggleDiacritics: () => void;
   stealthBoosts: OwnerStealthBoosts;
   onOpenStealthModal?: () => void;
@@ -68,6 +78,7 @@ interface PracticeArenaProps {
   onFlushPartialPoints?: (payload: {
     packageId: string;
     pointsEarned: number;
+    masteredCount?: number;
     fallbackPackageId?: string;
   }) => Promise<void>;
   onCompleteSession: (payload: {
@@ -87,9 +98,78 @@ interface MilestoneBannerState {
   bonus: number;
 }
 
+interface CheckpointBannerState {
+  id: number;
+  pct: 25 | 50;
+  mastered: number;
+  total: number;
+}
+
 interface PracticeQueueEntry {
   item: VocabItem;
   attemptCount: number;
+}
+
+function getRecentWordsKey(userId: string, packageId: string): string {
+  return `avox_recent_words_${userId}_${packageId}`;
+}
+
+function readRecentWordIds(userId: string, packageId: string): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(getRecentWordsKey(userId, packageId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String).slice(-30) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecentWordIds(userId: string, packageId: string, ids: string[]): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(
+      getRecentWordsKey(userId, packageId),
+      JSON.stringify(ids.slice(-30))
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getMasteredKey(userId: string, packageId: string): string {
+  return `avox_mastered_${userId}_${packageId}`;
+}
+
+function readMasteredIds(userId: string, packageId: string): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(getMasteredKey(userId, packageId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeMasteredIds(userId: string, packageId: string, ids: Iterable<string>): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(getMasteredKey(userId, packageId), JSON.stringify(Array.from(ids)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function clearMasteredIds(userId: string, packageId: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(getMasteredKey(userId, packageId));
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export const PracticeArena: React.FC<PracticeArenaProps> = ({
@@ -99,6 +179,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   packageLangMap,
   isMistakeDrill = false,
   isFirstCompletion = false,
+  initialMasteredCount = 0,
   initialMode,
   initialEightType,
   answerStreak,
@@ -108,6 +189,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   autoPlayAudio,
   onToggleAutoPlayAudio,
   diacriticsLenient,
+  uiLanguage = 'cs',
   onToggleDiacritics,
   stealthBoosts,
   onOpenStealthModal,
@@ -133,6 +215,26 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       ? '2pt'
       : '1pt';
 
+  const isVirtualSession = isMistakeDrill || pkg.id === '__multi__';
+  const uniqueItems = useMemo(() => deduplicateVocabItems(items), [items]);
+  const isSingleWordFirstPass = isFirstCompletionMode && uniqueItems.length === 1;
+  const sessionTargetCount = isSingleWordFirstPass ? 2 : uniqueItems.length;
+
+  const initialMasteredSeed = useMemo(() => {
+    if (!isFirstCompletionMode || isVirtualSession || uniqueItems.length === 0) {
+      return [] as string[];
+    }
+    const validIds = new Set(uniqueItems.map((it) => it.id));
+    const stored = readMasteredIds(user.id, pkg.id).filter((id) => validIds.has(id));
+    if (stored.length > 0 && stored.length < uniqueItems.length) {
+      return stored;
+    }
+    if (initialMasteredCount > 0 && initialMasteredCount < uniqueItems.length) {
+      return uniqueItems.slice(0, initialMasteredCount).map((it) => it.id);
+    }
+    return [] as string[];
+  }, [isFirstCompletionMode, isVirtualSession, uniqueItems, user.id, pkg.id, initialMasteredCount]);
+
   const [difficulty, setDifficulty] = useState<PracticeDifficulty>(initialDifficulty);
   const [stepIndex, setStepIndex] = useState(0);
   const [forcedEightType, setForcedEightType] = useState<EightModeType | null>(
@@ -140,8 +242,44 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   );
   const [cantListenSkippedOnce, setCantListenSkippedOnce] = useState(false);
 
-  const [queue, setQueue] = useState<PracticeQueueEntry[]>(() =>
-    items.map((item) => ({ item, attemptCount: 0 }))
+  const recentWordIdsRef = useRef<string[]>(readRecentWordIds(user.id, pkg.id));
+  const lastShownWordIdRef = useRef<string | null>(
+    recentWordIdsRef.current[recentWordIdsRef.current.length - 1] ?? null
+  );
+  const recordedStepRef = useRef<number>(-1);
+
+  const [queue, setQueue] = useState<PracticeQueueEntry[]>(() => {
+    const savedRecent = recentWordIdsRef.current;
+    if (isSingleWordFirstPass) {
+      const doneCount = Math.min(1, initialMasteredCount);
+      return doneCount === 1
+        ? [{ item: uniqueItems[0], attemptCount: 1 }]
+        : [
+            { item: uniqueItems[0], attemptCount: 0 },
+            { item: uniqueItems[0], attemptCount: 1 },
+          ];
+    }
+    const masteredSet = new Set(initialMasteredSeed);
+    const seedItems =
+      isFirstCompletionMode && masteredSet.size > 0 && masteredSet.size < uniqueItems.length
+        ? uniqueItems.filter((it) => !masteredSet.has(it.id))
+        : uniqueItems;
+    return createRotatedQueue(seedItems, {
+      prevLastWordId: savedRecent[savedRecent.length - 1] ?? null,
+      recentWordIds: savedRecent,
+      cooldownWindow: WORD_COOLDOWN_WINDOW,
+    }).map((item) => ({ item, attemptCount: 0 }));
+  });
+
+  const [masteredItemIds, setMasteredItemIds] = useState<Set<string>>(
+    () => new Set(initialMasteredSeed)
+  );
+  const masteredItemIdsRef = useRef<Set<string>>(new Set(initialMasteredSeed));
+  const [singleWordCorrectCount, setSingleWordCorrectCount] = useState<number>(() =>
+    isSingleWordFirstPass ? Math.min(1, initialMasteredCount) : 0
+  );
+  const singleWordCorrectRef = useRef<number>(
+    isSingleWordFirstPass ? Math.min(1, initialMasteredCount) : 0
   );
 
   const [totalMastered, setTotalMastered] = useState(0);
@@ -154,6 +292,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const [savingResult, setSavingResult] = useState(false);
   const [exitingSave, setExitingSave] = useState(false);
   const [milestoneBanner, setMilestoneBanner] = useState<MilestoneBannerState | null>(null);
+  const [checkpointBanner, setCheckpointBanner] = useState<CheckpointBannerState | null>(null);
 
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [choiceFeedback, setChoiceFeedback] = useState<'correct' | 'wrong' | null>(null);
@@ -169,18 +308,49 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   const [typedAnswer, setTypedAnswer] = useState('');
   const [translateResult, setTranslateResult] = useState<TranslateCheckResult | null>(null);
+  const [revealVisualHint, setRevealVisualHint] = useState(false);
 
   const streakRef = useRef<number>(answerStreak);
   const persistedPointsRef = useRef<number>(0);
   const todayRecordedRef = useRef<number>(0);
   const finalizedRef = useRef<boolean>(false);
+  const isAdvancingRef = useRef<boolean>(false);
+  const activeTimersRef = useRef<Set<number>>(new Set());
   const bannerTimerRef = useRef<number | null>(null);
+  const checkpointTimerRef = useRef<number | null>(null);
   const clickTimestampsRef = useRef<number[]>([]);
   const pressTimerRef = useRef<number | null>(null);
   const missedInSessionRef = useRef<Set<string>>(new Set());
   const pendingAutoplayRef = useRef(false);
   const autoPlayRef = useRef(autoPlayAudio);
   const soundRef = useRef(soundEnabled);
+
+  const clearAllTimers = () => {
+    activeTimersRef.current.forEach((timerId) => clearTimeout(timerId));
+    activeTimersRef.current.clear();
+  };
+
+  const scheduleTimer = (fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(() => {
+      activeTimersRef.current.delete(id);
+      fn();
+    }, delayMs);
+    activeTimersRef.current.add(id);
+    return id;
+  };
+
+  const recordShownWords = (ids: string[]) => {
+    if (ids.length === 0) return;
+    const next = [...recentWordIdsRef.current];
+    for (const id of ids) {
+      if (!id) continue;
+      next.push(id);
+    }
+    const trimmed = next.slice(-30);
+    recentWordIdsRef.current = trimmed;
+    lastShownWordIdRef.current = trimmed[trimmed.length - 1] ?? null;
+    writeRecentWordIds(user.id, pkg.id, trimmed);
+  };
 
   useEffect(() => {
     autoPlayRef.current = autoPlayAudio;
@@ -196,17 +366,22 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   useEffect(() => {
     return () => {
+      clearAllTimers();
       if (bannerTimerRef.current !== null) {
         clearTimeout(bannerTimerRef.current);
       }
+      if (checkpointTimerRef.current !== null) {
+        clearTimeout(checkpointTimerRef.current);
+      }
+      stopSpeech();
     };
   }, []);
 
   const currentEntry = queue[0] ?? null;
 
   const activeCycle = useMemo(
-    () => getPracticeModeCycle(isFirstCompletionMode, difficulty, items.length),
-    [isFirstCompletionMode, difficulty, items.length]
+    () => getPracticeModeCycle(isFirstCompletionMode, difficulty, uniqueItems.length),
+    [isFirstCompletionMode, difficulty, uniqueItems.length]
   );
 
   const activeEightType: EightModeType = useMemo(() => {
@@ -214,13 +389,23 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       return 'G_typing';
     }
     if (!isFirstCompletionMode && forcedEightType) {
-      if ((forcedEightType === 'C_pexeso' || forcedEightType === 'D_pairs') && items.length < 2) {
+      if (
+        (forcedEightType === 'C_pexeso' || forcedEightType === 'D_pairs') &&
+        uniqueItems.length < 2
+      ) {
         return 'A_choice';
       }
       return forcedEightType;
     }
     return activeCycle[stepIndex % activeCycle.length];
-  }, [cantListenSkippedOnce, isFirstCompletionMode, forcedEightType, activeCycle, stepIndex, items.length]);
+  }, [
+    cantListenSkippedOnce,
+    isFirstCompletionMode,
+    forcedEightType,
+    activeCycle,
+    stepIndex,
+    uniqueItems.length,
+  ]);
 
   const currentBasePoints = getPointsPerCorrectAnswer(isFirstCompletionMode, difficulty);
 
@@ -231,6 +416,17 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     const { text, lang } = resolveTtsPayload(item, resolveLang(item));
     speakWord(text, lang);
   };
+
+  // Record current single-word exposure in 10-step cooldown history once per step
+  useEffect(() => {
+    if (sessionFinished) return;
+    if (activeEightType === 'C_pexeso' || activeEightType === 'D_pairs') return;
+    if (!currentEntry) return;
+    if (recordedStepRef.current === stepIndex) return;
+    recordedStepRef.current = stepIndex;
+    recordShownWords([currentEntry.item.id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepIndex, currentEntry?.item.id, activeEightType, sessionFinished]);
 
   useEffect(() => {
     if (!autoPlayAudio || !soundEnabled) return;
@@ -270,17 +466,24 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   useEffect(() => {
     if (activeEightType !== 'C_pexeso' && activeEightType !== 'D_pairs') return;
     const count = activeEightType === 'C_pexeso' ? 4 : 3;
-    const rounds = buildMatchRounds(
-      queue.length >= 2 ? queue.map((q) => q.item) : items,
-      count
+    const pool = queue.length >= 2 ? queue.map((q) => q.item) : uniqueItems;
+    const chosenRound = pickCooldownAwareItems(
+      pool,
+      recentWordIdsRef.current,
+      count,
+      WORD_COOLDOWN_WINDOW
     );
-    const firstRound = rounds[0] ?? items.slice(0, Math.min(count, items.length));
-    setPairRoundItems(firstRound);
+    setPairRoundItems(chosenRound);
     setPairMatchedIds(new Set());
     setSelectedTopId(null);
     setSelectedBottomId(null);
     setWrongPairIds(null);
-  }, [activeEightType, stepIndex, items]);
+    if (recordedStepRef.current !== stepIndex && chosenRound.length > 0) {
+      recordedStepRef.current = stepIndex;
+      recordShownWords(chosenRound.map((it) => it.id));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeEightType, stepIndex, uniqueItems]);
 
   useEffect(() => {
     if (
@@ -291,6 +494,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     ) {
       speakItemTerm(currentEntry.item);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEightType, currentEntry?.item.id, stepIndex, sessionFinished]);
 
   const resetInteractionState = () => {
@@ -303,6 +507,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setSelectedTopId(null);
     setSelectedBottomId(null);
     setWrongPairIds(null);
+    setRevealVisualHint(false);
   };
 
   const syncTodayEarnedDelta = (totalSessionPtsNow: number) => {
@@ -321,16 +526,22 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   ) => {
     if (finalizedRef.current) return;
     finalizedRef.current = true;
+    clearAllTimers();
+    stopSpeech();
     setSessionFinished(true);
     playTone('complete', soundEnabled);
     syncTodayEarnedDelta(finalPoints);
+
+    if (!isVirtualSession) {
+      clearMasteredIds(user.id, pkg.id);
+    }
 
     const accuracy =
       finalAttempts > 0 ? Math.round((finalCorrect / finalAttempts) * 100) : 100;
     const unsavedPoints = Math.max(0, finalPoints - persistedPointsRef.current);
     const completedItemCount = isMistakeDrill
       ? mastered
-      : Math.max(mastered, items.length);
+      : Math.max(mastered, uniqueItems.length);
 
     setSavingResult(true);
     try {
@@ -339,7 +550,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         pointsEarned: unsavedPoints,
         accuracy,
         masteredCount: completedItemCount,
-        fallbackPackageId: items[0]?.packageId,
+        fallbackPackageId: uniqueItems[0]?.packageId,
       });
       persistedPointsRef.current += unsavedPoints;
     } finally {
@@ -348,15 +559,22 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   };
 
   const handleSaveAndExit = async () => {
+    clearAllTimers();
+    stopSpeech();
     setExitingSave(true);
     syncTodayEarnedDelta(sessionPoints);
     const unsaved = Math.max(0, sessionPoints - persistedPointsRef.current);
-    if (!sessionFinished && unsaved > 0 && onFlushPartialPoints) {
+    const currentMasteredCount = isSingleWordFirstPass
+      ? singleWordCorrectRef.current
+      : masteredItemIdsRef.current.size;
+
+    if (!sessionFinished && onFlushPartialPoints && (unsaved > 0 || (isFirstCompletionMode && currentMasteredCount > 0))) {
       try {
         await onFlushPartialPoints({
           packageId: pkg.id,
           pointsEarned: unsaved,
-          fallbackPackageId: items[0]?.packageId,
+          masteredCount: isFirstCompletionMode ? currentMasteredCount : undefined,
+          fallbackPackageId: uniqueItems[0]?.packageId,
         });
         persistedPointsRef.current += unsaved;
       } catch {
@@ -376,6 +594,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }, 3800);
   };
 
+  const triggerCheckpointBanner = (pct: 25 | 50, mastered: number, total: number) => {
+    if (checkpointTimerRef.current !== null) {
+      clearTimeout(checkpointTimerRef.current);
+    }
+    setCheckpointBanner({ id: Date.now(), pct, mastered, total });
+    checkpointTimerRef.current = window.setTimeout(() => {
+      setCheckpointBanner(null);
+    }, 3600);
+  };
+
   const applyAnswerScore = (
     activeItem: VocabItem | null,
     wasCorrect: boolean,
@@ -385,8 +613,40 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       if (!wasCorrect) {
         missedInSessionRef.current.add(activeItem.id);
         onRecordCardOutcome?.(activeItem, false, false);
-      } else if (isMistakeDrill && !missedInSessionRef.current.has(activeItem.id)) {
-        onRecordCardOutcome?.(activeItem, true, true);
+      } else {
+        if (isMistakeDrill && !missedInSessionRef.current.has(activeItem.id)) {
+          onRecordCardOutcome?.(activeItem, true, true);
+        }
+
+        const prevCount = isSingleWordFirstPass
+          ? singleWordCorrectRef.current
+          : masteredItemIdsRef.current.size;
+
+        let nextCount = prevCount;
+        if (isSingleWordFirstPass) {
+          nextCount = Math.min(2, prevCount + 1);
+          singleWordCorrectRef.current = nextCount;
+          setSingleWordCorrectCount(nextCount);
+        } else if (!masteredItemIdsRef.current.has(activeItem.id)) {
+          const nextSet = new Set(masteredItemIdsRef.current);
+          nextSet.add(activeItem.id);
+          masteredItemIdsRef.current = nextSet;
+          setMasteredItemIds(nextSet);
+          nextCount = nextSet.size;
+          if (isFirstCompletionMode && !isVirtualSession) {
+            writeMasteredIds(user.id, pkg.id, nextSet);
+          }
+        }
+
+        if (isFirstCompletionMode && sessionTargetCount > 0 && nextCount > prevCount) {
+          const prevCp = computeCheckpointStatus(prevCount, sessionTargetCount);
+          const nextCp = computeCheckpointStatus(nextCount, sessionTargetCount);
+          if (!prevCp.reached50 && nextCp.reached50 && !nextCp.reached100) {
+            triggerCheckpointBanner(50, nextCount, sessionTargetCount);
+          } else if (!prevCp.reached25 && nextCp.reached25 && !nextCp.reached100) {
+            triggerCheckpointBanner(25, nextCount, sessionTargetCount);
+          }
+        }
       }
     }
 
@@ -441,24 +701,21 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     },
     completedItemIds?: string[]
   ) => {
-    let nextQueue = [...queue];
-    if (completedItemIds && completedItemIds.length > 0) {
-      const doneSet = new Set(completedItemIds);
-      nextQueue = nextQueue.filter((q) => !doneSet.has(q.item.id));
-    } else if (nextQueue.length > 0) {
-      const [head, ...rest] = nextQueue;
-      if (wasCorrect) {
-        nextQueue = rest;
-      } else {
-        const retry: PracticeQueueEntry = {
-          item: head.item,
-          attemptCount: head.attemptCount + 1,
-        };
-        const insertAt = Math.min(2, rest.length);
-        nextQueue = [...rest.slice(0, insertAt), retry, ...rest.slice(insertAt)];
-      }
-    }
+    const activeId = currentEntry?.item.id ?? lastShownWordIdRef.current;
+    const nextQueue = isSingleWordFirstPass
+      ? wasCorrect
+        ? queue.slice(1)
+        : queue
+      : advanceRotationQueue(queue, {
+          wasCorrect,
+          lastWordId: activeId,
+          recentWordIds: recentWordIdsRef.current,
+          missedWordIds: missedInSessionRef.current,
+          completedItemIds,
+          cooldownWindow: WORD_COOLDOWN_WINDOW,
+        });
 
+    isAdvancingRef.current = false;
     setQueue(nextQueue);
     setCantListenSkippedOnce(false);
     setStepIndex((prev) => prev + 1);
@@ -476,6 +733,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   const handleSwitchDifficulty = (nextDiff: PracticeDifficulty) => {
     if (isFirstCompletionMode || nextDiff === difficulty) return;
+    clearAllTimers();
+    isAdvancingRef.current = false;
     setDifficulty(nextDiff);
     setForcedEightType(null);
     setCantListenSkippedOnce(false);
@@ -483,11 +742,34 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   };
 
   const handlePracticeAgain = () => {
+    clearAllTimers();
+    isAdvancingRef.current = false;
     missedInSessionRef.current = new Set();
     persistedPointsRef.current = 0;
     todayRecordedRef.current = 0;
     finalizedRef.current = false;
-    setQueue(items.map((item) => ({ item, attemptCount: 0 })));
+    recordedStepRef.current = -1;
+
+    const resetMastered = new Set<string>();
+    masteredItemIdsRef.current = resetMastered;
+    setMasteredItemIds(resetMastered);
+    singleWordCorrectRef.current = 0;
+    setSingleWordCorrectCount(0);
+
+    if (isSingleWordFirstPass) {
+      setQueue([
+        { item: uniqueItems[0], attemptCount: 0 },
+        { item: uniqueItems[0], attemptCount: 1 },
+      ]);
+    } else {
+      setQueue(
+        createRotatedQueue(uniqueItems, {
+          prevLastWordId: lastShownWordIdRef.current,
+          recentWordIds: recentWordIdsRef.current,
+          cooldownWindow: WORD_COOLDOWN_WINDOW,
+        }).map((item) => ({ item, attemptCount: 0 }))
+      );
+    }
     setStepIndex(0);
     setTotalMastered(0);
     setTotalAttempts(0);
@@ -547,7 +829,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   }, [pairRoundItems, stepIndex]);
 
   const handleTypeAClick = (option: string) => {
-    if (!currentEntry || choiceFeedback) return;
+    if (!currentEntry || choiceFeedback || isAdvancingRef.current) return;
+    isAdvancingRef.current = true;
     const isCorrect =
       option.trim().toLowerCase() ===
       currentEntry.item.translation.trim().toLowerCase();
@@ -555,26 +838,27 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setChoiceFeedback(isCorrect ? 'correct' : 'wrong');
     playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
     const stats = applyAnswerScore(currentEntry.item, isCorrect, currentBasePoints);
-    window.setTimeout(() => {
+    scheduleTimer(() => {
       advanceQueueAfterItem(isCorrect, stats);
     }, 620);
   };
 
   const handleTypeBClick = (option: string) => {
-    if (!currentEntry || choiceFeedback) return;
+    if (!currentEntry || choiceFeedback || isAdvancingRef.current) return;
+    isAdvancingRef.current = true;
     const isCorrect =
       option.trim().toLowerCase() === currentEntry.item.term.trim().toLowerCase();
     setSelectedChoice(option);
     setChoiceFeedback(isCorrect ? 'correct' : 'wrong');
     playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
     const stats = applyAnswerScore(currentEntry.item, isCorrect, currentBasePoints);
-    window.setTimeout(() => {
+    scheduleTimer(() => {
       advanceQueueAfterItem(isCorrect, stats);
     }, 620);
   };
 
   const handlePairTileTap = (side: 'top' | 'bottom', itemId: string) => {
-    if (pairMatchedIds.has(itemId) || wrongPairIds) return;
+    if (pairMatchedIds.has(itemId) || wrongPairIds || isAdvancingRef.current) return;
 
     const nextTop = side === 'top' ? (selectedTopId === itemId ? null : itemId) : selectedTopId;
     const nextBottom =
@@ -596,8 +880,9 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         setSelectedBottomId(null);
 
         if (nextMatched.size === pairRoundItems.length) {
+          isAdvancingRef.current = true;
           const completedIds = pairRoundItems.map((it) => it.id);
-          window.setTimeout(() => {
+          scheduleTimer(() => {
             advanceQueueAfterItem(true, stats, completedIds);
           }, 420);
         }
@@ -606,7 +891,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         playTone('wrong', soundEnabled);
         applyAnswerScore(missedItem, false, 0);
         setWrongPairIds([nextTop, nextBottom]);
-        window.setTimeout(() => {
+        scheduleTimer(() => {
           setWrongPairIds(null);
           setSelectedTopId(null);
           setSelectedBottomId(null);
@@ -616,13 +901,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   };
 
   const handleMissingLetterTap = (tileId: string) => {
-    if (!currentEntry || !typeEPuzzle || missingFeedback) return;
+    if (!currentEntry || !typeEPuzzle || missingFeedback || isAdvancingRef.current) return;
     if (filledLetterIds.includes(tileId)) return;
 
     const nextFilled = [...filledLetterIds, tileId];
     setFilledLetterIds(nextFilled);
 
     if (nextFilled.length === typeEPuzzle.blankIndices.length) {
+      isAdvancingRef.current = true;
       const bankMap = new Map(typeEPuzzle.letterBank.map((b) => [b.id, b.char]));
       const builtChars = typeEPuzzle.slots.map((slot) => {
         if (!slot.isBlank) return slot.expectedChar;
@@ -638,7 +924,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       playTone(isCorrect ? 'correct' : 'wrong', soundEnabled);
       const stats = applyAnswerScore(currentEntry.item, isCorrect, currentBasePoints);
 
-      window.setTimeout(() => {
+      scheduleTimer(() => {
         advanceQueueAfterItem(isCorrect, stats);
       }, 680);
     }
@@ -646,8 +932,9 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   const handleTypingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentEntry) return;
+    if (!currentEntry || isAdvancingRef.current) return;
     if (translateResult) {
+      isAdvancingRef.current = true;
       advanceQueueAfterItem(translateResult.isCorrect, {
         nextAttempts: totalAttempts,
         nextCorrect: correctAttempts,
@@ -667,7 +954,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     const stats = applyAnswerScore(currentEntry.item, check.isCorrect, currentBasePoints);
 
     if (check.isCorrect) {
-      window.setTimeout(() => {
+      isAdvancingRef.current = true;
+      scheduleTimer(() => {
         advanceQueueAfterItem(true, stats);
       }, 580);
     }
@@ -705,11 +993,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     }
   };
 
-  const progressPct = useMemo(() => {
-    if (items.length === 0) return 100;
-    const done = Math.max(0, items.length - queue.length);
-    return Math.min(100, Math.round((done / items.length) * 100));
-  }, [items.length, queue.length]);
+  const masteredSoFarCount = isSingleWordFirstPass
+    ? singleWordCorrectCount
+    : masteredItemIds.size;
+
+  const checkpointStatus = useMemo(
+    () => computeCheckpointStatus(masteredSoFarCount, sessionTargetCount),
+    [masteredSoFarCount, sessionTargetCount]
+  );
+
+  const progressPct = checkpointStatus.percent;
 
   const liveTotalPoints =
     user.lexiPoints + Math.max(0, sessionPoints - persistedPointsRef.current);
@@ -817,16 +1110,53 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col space-y-4 sm:space-y-5">
         {/* 1. TOP HUD BAR */}
         <header className="flex flex-wrap items-center justify-between gap-2 rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] px-3 py-2.5 shadow-sm sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3">
-          {/* Left: Reactive Mascot + Green-to-Violet Progress Bar */}
-          <div className="flex min-w-[84px] flex-1 items-center gap-2 sm:gap-3">
+          {/* Left: Reactive Mascot + Checkpoint Progress Bar (25% / 50% ticks) */}
+          <div className="flex min-w-[116px] flex-1 items-center gap-2 sm:gap-3">
             <LexiMascot variant="dark" mood={mascotMood} className="h-8 w-8 shrink-0" />
-            <div className="h-2 w-full max-w-[160px] overflow-hidden rounded-full bg-[#f5f6f4]">
-              <motion.div
-                className="h-full rounded-full bg-gradient-to-r from-[#15803d] to-[#7c3aed]"
-                initial={false}
-                animate={{ width: `${progressPct}%` }}
-                transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-              />
+            <div className="flex w-full max-w-[190px] flex-col gap-1">
+              <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#f5f6f4]">
+                <motion.div
+                  className="h-full rounded-full bg-gradient-to-r from-[#15803d] to-[#7c3aed]"
+                  initial={false}
+                  animate={{ width: `${progressPct}%` }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-1/4 top-0 w-0.5 bg-[#ffffff]/80"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-1/2 top-0 w-0.5 bg-[#ffffff]/80"
+                />
+              </div>
+              <div className="flex items-center justify-between text-[10px] font-bold tabular-nums">
+                <span data-testid="practice-progress-pct" className="text-[#5f6b65]">
+                  {progressPct}%
+                </span>
+                <div className="flex items-center gap-1">
+                  <span
+                    data-testid="practice-cp-25"
+                    className={`rounded-full px-1.5 py-0.5 ${
+                      checkpointStatus.reached25
+                        ? 'bg-[#dcfce7] text-[#15803d]'
+                        : 'bg-[#f5f6f4] text-[#5f6b65]'
+                    }`}
+                  >
+                    25%
+                  </span>
+                  <span
+                    data-testid="practice-cp-50"
+                    className={`rounded-full px-1.5 py-0.5 ${
+                      checkpointStatus.reached50
+                        ? 'bg-[#dcfce7] text-[#15803d]'
+                        : 'bg-[#f5f6f4] text-[#5f6b65]'
+                    }`}
+                  >
+                    50%
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -932,7 +1262,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           </button>
         </div>
 
-        {/* Streak Milestone Celebration Banner */}
+        {/* Streak & Checkpoint Celebration Banners */}
         <AnimatePresence>
           {milestoneBanner && (
             <motion.div
@@ -948,6 +1278,28 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             >
               <Sparkles className="h-4 w-4 shrink-0 text-[#15803d]" aria-hidden="true" />
               <span>{t.practice.milestoneToast(milestoneBanner.streak, milestoneBanner.bonus)}</span>
+            </motion.div>
+          )}
+          {checkpointBanner && (
+            <motion.div
+              key={`cp-${checkpointBanner.id}`}
+              data-testid="checkpoint-milestone-toast"
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16 }}
+              className="flex items-center justify-center gap-2 rounded-2xl border border-[#7c3aed]/30 bg-[#ede9fe] px-4 py-3 text-xs font-bold text-[#4c1d95] sm:text-sm"
+            >
+              <Check className="h-4 w-4 shrink-0 text-[#7c3aed]" aria-hidden="true" />
+              <span>
+                {t.practice.checkpointReached(
+                  checkpointBanner.pct,
+                  checkpointBanner.mastered,
+                  checkpointBanner.total
+                )}
+              </span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -1071,7 +1423,15 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 {t.practice.findAllPairs}
               </p>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+              <div
+                className={`grid gap-2.5 sm:gap-3 ${
+                  pairRoundItems.length <= 2
+                    ? 'grid-cols-2'
+                    : pairRoundItems.length === 3
+                      ? 'grid-cols-2 sm:grid-cols-3'
+                      : 'grid-cols-2 sm:grid-cols-4'
+                }`}
+              >
                 {pairRoundItems.map((it) => {
                   const isMatched = pairMatchedIds.has(it.id);
                   const isSelected = selectedTopId === it.id;
@@ -1100,7 +1460,15 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 })}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+              <div
+                className={`grid gap-2.5 sm:gap-3 ${
+                  pairRoundItems.length <= 2
+                    ? 'grid-cols-2'
+                    : pairRoundItems.length === 3
+                      ? 'grid-cols-2 sm:grid-cols-3'
+                      : 'grid-cols-2 sm:grid-cols-4'
+                }`}
+              >
                 {pairBottomItems.map((it) => {
                   const isMatched = pairMatchedIds.has(it.id);
                   const isSelected = selectedBottomId === it.id;
@@ -1303,30 +1671,43 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           {/* TYPE F: Co je na obrázku? */}
           {activeEightType === 'F_visual' && currentEntry && typeFCue && (
             <form onSubmit={handleTypingSubmit} className="space-y-5">
-              <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
-                {t.practice.whatsInPicture}
-              </p>
-
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 text-center sm:p-6">
-                <span
-                  className="text-5xl leading-none sm:text-6xl"
-                  role="img"
-                  aria-label={currentEntry.item.translation}
+              <div className="space-y-1 text-center">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#5f6b65]">
+                  {t.practice.whatsInPicture}
+                </p>
+                <p
+                  data-testid="visual-target-lang-prompt"
+                  className="text-sm font-bold text-[#0e3b2c]"
                 >
-                  {typeFCue.emoji}
-                </span>
-                <p className="mt-4 break-words text-2xl font-bold text-[#111815] sm:text-3xl">
-                  {currentEntry.item.translation}
+                  {
+                    getTargetLanguagePromptInstruction(
+                      resolveLang(currentEntry.item),
+                      uiLanguage
+                    ).label
+                  }
                 </p>
-                <p className="mt-1.5 text-xs font-medium text-[#5f6b65]">
-                  {t.practice.startsWith} „{currentEntry.item.term.slice(0, 2)}…“
-                </p>
-                {effectiveAutoHint && (
-                  <p className="mt-1.5 text-xs font-bold text-[#15803d]">
-                    {currentEntry.item.term}
-                  </p>
-                )}
               </div>
+
+              <VisualAssetCard
+                assetId={typeFCue.assetId}
+                categoryLabel={
+                  uiLanguage === 'cs' ? typeFCue.categoryLabelCs : typeFCue.categoryLabelEn
+                }
+                meaningLabel={currentEntry.item.translation}
+                hasConcreteVisual={typeFCue.hasConcreteVisual}
+                revealHint={revealVisualHint}
+                onToggleHint={() => setRevealVisualHint(true)}
+                showHintButtonLabel={t.practice.visualRevealHint}
+              />
+
+              <p className="text-center text-xs font-medium text-[#5f6b65]">
+                {t.practice.startsWith} „{currentEntry.item.term.slice(0, 2)}…“
+              </p>
+              {effectiveAutoHint && (
+                <p className="text-center text-xs font-bold text-[#15803d]">
+                  {currentEntry.item.term}
+                </p>
+              )}
 
               <input
                 type="text"
@@ -1544,7 +1925,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           disabled={exitingSave}
           onClick={handleSaveAndExit}
           data-testid="save-and-exit-btn"
-          className="btn-pill-outline flex min-h-[48px] w-full items-center justify-between px-5 text-xs font-semibold tracking-wide disabled:opacity-60 sm:px-6 sm:text-sm"
+          className="btn-save-exit-glow flex min-h-[50px] w-full items-center justify-between px-5 text-xs font-bold uppercase tracking-[0.08em] text-[#ffffff] disabled:opacity-60 sm:px-6 sm:text-sm"
         >
           <DoorOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t.practice.saveAndExit}</span>

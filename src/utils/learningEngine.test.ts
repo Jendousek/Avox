@@ -11,6 +11,7 @@ import {
   buildSpellingDistractors,
   buildTypeAOptions,
   calculateAwardedPoints,
+  computeCheckpointStatus,
   computeStreakUpdate,
   createRotatedQueue,
   deduplicateVocabItems,
@@ -25,7 +26,9 @@ import {
   getTargetLanguagePromptInstruction,
   parseBulkVocabulary,
   parseOcrVocabulary,
+  pickCooldownAwareItems,
   resolveVisualPromptCue,
+  WORD_COOLDOWN_WINDOW,
 } from './learningEngine';
 import {
   canAccessOwnerCenter,
@@ -466,5 +469,130 @@ test('getTargetLanguagePromptInstruction & resolveVisualPromptCue return accurat
   assert.equal(abstract.assetId, 'idea');
   assert.equal(abstract.hasConcreteVisual, true);
 });
+
+test('computeCheckpointStatus & getPackageMasteryState enforce 25%/50%/100% checkpoints without premature completion', () => {
+  assert.deepEqual(computeCheckpointStatus(0, 8), {
+    percent: 0,
+    reached25: false,
+    reached50: false,
+    reached100: false,
+    currentCheckpoint: 0,
+  });
+  assert.deepEqual(computeCheckpointStatus(1, 8), {
+    percent: 12,
+    reached25: false,
+    reached50: false,
+    reached100: false,
+    currentCheckpoint: 0,
+  });
+  assert.deepEqual(computeCheckpointStatus(2, 8), {
+    percent: 25,
+    reached25: true,
+    reached50: false,
+    reached100: false,
+    currentCheckpoint: 25,
+  });
+  assert.deepEqual(computeCheckpointStatus(4, 8), {
+    percent: 50,
+    reached25: true,
+    reached50: true,
+    reached100: false,
+    currentCheckpoint: 50,
+  });
+  assert.deepEqual(computeCheckpointStatus(8, 8), {
+    percent: 100,
+    reached25: true,
+    reached50: true,
+    reached100: true,
+    currentCheckpoint: 100,
+  });
+  // Never rounds up 999/1000 to 100%
+  assert.equal(computeCheckpointStatus(999, 1000).percent, 99);
+  assert.equal(computeCheckpointStatus(999, 1000).reached100, false);
+
+  // Single correct answer or partial progress never triggers 'completed', even with 100% accuracy
+  assert.equal(getPackageMasteryState(0, 1, 100, 8), 'in_progress');
+  assert.equal(getPackageMasteryState(1, 1, 100, 8), 'in_progress');
+  assert.equal(getPackageMasteryState(1, 4, 100, 8), 'in_progress');
+  assert.equal(getPackageMasteryState(1, 8, 72, 8), 'completed');
+});
+
+test('10-step word cooldown prevents immediate or premature repeats in >=12-word sets and scales safely for <10-word sets', () => {
+  assert.equal(WORD_COOLDOWN_WINDOW, 10);
+
+  const fifteenItems: VocabItem[] = Array.from({ length: 15 }, (_, idx) => ({
+    id: `w-${idx + 1}`,
+    packageId: 'p-it',
+    term: idx === 0 ? 'buongiorno' : `parola-${idx + 1}`,
+    translation: idx === 0 ? 'dobrý den' : `slovo-${idx + 1}`,
+    exampleSentence: '',
+    position: idx,
+  }));
+
+  // Simulate seeing "buongiorno" at step 0 and answering it wrong (re-queued)
+  let queue = fifteenItems.map((item) => ({ item, attemptCount: 0 }));
+  const recent: string[] = ['w-1'];
+  const missed = new Set<string>(['w-1']);
+
+  queue = advanceRotationQueue(queue, {
+    wasCorrect: false,
+    lastWordId: 'w-1',
+    recentWordIds: recent,
+    missedWordIds: missed,
+  });
+
+  // Verify at least 10 other words appear before 'w-1' ("buongiorno") reappears
+  let stepsUntilBuongiorno = -1;
+  for (let step = 0; step < 15 && queue.length > 0; step++) {
+    const shownId = queue[0].item.id;
+    if (shownId === 'w-1') {
+      stepsUntilBuongiorno = step;
+      break;
+    }
+    recent.push(shownId);
+    queue = advanceRotationQueue(queue, {
+      wasCorrect: true,
+      lastWordId: shownId,
+      recentWordIds: recent,
+      missedWordIds: missed,
+    });
+  }
+  assert.ok(
+    stepsUntilBuongiorno >= 10,
+    `Expected >= 10 steps before buongiorno repeats, got ${stepsUntilBuongiorno}`
+  );
+
+  // Across a session restart (createRotatedQueue with persisted recentWordIds),
+  // words seen in the last 10 steps are pushed behind fresh words
+  const recentTen = fifteenItems.slice(0, 10).map((it) => it.id);
+  const restarted = createRotatedQueue(fifteenItems, {
+    prevLastWordId: recentTen[recentTen.length - 1],
+    recentWordIds: recentTen,
+    rng: () => 0.37,
+  });
+  const firstFiveIds = restarted.slice(0, 5).map((it) => it.id);
+  for (const id of firstFiveIds) {
+    assert.equal(recentTen.includes(id), false, `Cooldown violated on restart for ${id}`);
+  }
+
+  // Pair round selection prioritizes non-cooldown items first
+  const pairPick = pickCooldownAwareItems(fifteenItems, recentTen, 4);
+  assert.equal(pairPick.length, 4);
+  for (const picked of pairPick) {
+    assert.equal(recentTen.includes(picked.id), false);
+  }
+
+  // Small set (4 words): scales safely without hanging or immediate repeat
+  const fourItems = fifteenItems.slice(0, 4);
+  const fourRecent = ['w-2', 'w-3', 'w-4'];
+  const smallRestart = createRotatedQueue(fourItems, {
+    prevLastWordId: 'w-4',
+    recentWordIds: fourRecent,
+    rng: () => 0.25,
+  });
+  assert.equal(smallRestart[0].id, 'w-1');
+  assert.equal(smallRestart[3].id, 'w-4');
+});
+
 
 

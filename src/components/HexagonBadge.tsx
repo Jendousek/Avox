@@ -4,6 +4,7 @@ import type { PackageMasteryState } from '../types';
 
 interface HexagonMasteryRowProps {
   state: PackageMasteryState;
+  progressPct?: number;
 }
 
 export const SingleHexagon: React.FC<{
@@ -55,10 +56,13 @@ export const SingleHexagon: React.FC<{
   );
 };
 
-export const HexagonMasteryRow: React.FC<HexagonMasteryRowProps> = ({ state }) => {
+export const HexagonMasteryRow: React.FC<HexagonMasteryRowProps> = ({
+  state,
+  progressPct = 0,
+}) => {
   if (state === 'completed') {
     return (
-      <div className="inline-flex items-center gap-1" title="Splněno">
+      <div className="inline-flex items-center gap-1" title="Splněno (100%)">
         <SingleHexagon tone="green" checked />
         <SingleHexagon tone="green" checked />
         <SingleHexagon tone="green" checked />
@@ -66,10 +70,28 @@ export const HexagonMasteryRow: React.FC<HexagonMasteryRowProps> = ({ state }) =
     );
   }
   if (state === 'in_progress') {
+    if (progressPct >= 50) {
+      return (
+        <div className="inline-flex items-center gap-1" title="Rozpracované (50%+)">
+          <SingleHexagon tone="amber" checked />
+          <SingleHexagon tone="amber" checked />
+          <SingleHexagon tone="amber" />
+        </div>
+      );
+    }
+    if (progressPct >= 25) {
+      return (
+        <div className="inline-flex items-center gap-1" title="Rozpracované (25%+)">
+          <SingleHexagon tone="amber" checked />
+          <SingleHexagon tone="amber" />
+          <SingleHexagon tone="gray" />
+        </div>
+      );
+    }
     return (
       <div className="inline-flex items-center gap-1" title="Rozpracované">
         <SingleHexagon tone="amber" checked />
-        <SingleHexagon tone="amber" />
+        <SingleHexagon tone="gray" />
         <SingleHexagon tone="gray" />
       </div>
     );

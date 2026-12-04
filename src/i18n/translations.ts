@@ -182,6 +182,8 @@ export interface Translations {
     autoPlayAudioLabel: string;
     visualRevealHint: string;
     visualPromptTitle: string;
+    checkpointReached: (pct: number, mastered: number, total: number) => string;
+    checkpointProgressLabel: (pct: number, mastered: number, total: number) => string;
     modeTypeLabels: {
       A_choice: string;
       B_spelling: string;
@@ -256,6 +258,7 @@ export interface Translations {
     emptyToCompleteSubtitle: string;
     classLabelPrefix: string;
     unlimitedHeroSub: string;
+    checkpointProgress: (mastered: number, total: number, pct: number) => string;
   };
   leaderboard: {
     title: string;
@@ -308,12 +311,6 @@ export interface Translations {
     completedSessions: (count: number) => string;
     streakLabel: string;
     editLesson: string;
-    editGroup: string;
-    editGroupTitle: string;
-    saveChanges: string;
-    groupUpdated: string;
-    removeMember: string;
-    removeMemberConfirm: string;
     editingLessonPrefix: string;
     saveLessonChanges: string;
     cancelEdit: string;
@@ -611,6 +608,10 @@ const cs: Translations = {
     autoPlayAudioLabel: 'Automaticky přehrávat zvuk',
     visualRevealHint: 'Zobrazit význam (nápověda)',
     visualPromptTitle: 'Poznávání obrázků',
+    checkpointReached: (pct, mastered, total) =>
+      `Milník ${pct}% splněn (${mastered}/${total} slovíček)`,
+    checkpointProgressLabel: (pct, mastered, total) =>
+      `Postup: ${pct}% (${mastered}/${total})`,
     modeTypeLabels: {
       A_choice: 'Zvol správný překlad',
       B_spelling: 'Pravopis / Chytáky',
@@ -685,6 +686,8 @@ const cs: Translations = {
     emptyToCompleteSubtitle: 'Skvělá práce! Přejděte do záložky K procvičování pro neomezené opakování.',
     classLabelPrefix: 'Třída',
     unlimitedHeroSub: 'Neomezené procvičování slovní zásoby',
+    checkpointProgress: (mastered, total, pct) =>
+      `${mastered}/${total} slovíček (${pct}%)`,
   },
   leaderboard: {
     title: 'Žebříček třídy',
@@ -739,12 +742,6 @@ const cs: Translations = {
       count === 1 ? '1 dokončená lekce' : count < 5 ? `${count} dokončené lekce` : `${count} dokončených lekcí`,
     streakLabel: 'série',
     editLesson: 'Upravit lekci',
-    editGroup: 'Upravit skupinu',
-    editGroupTitle: 'Upravit skupinu',
-    saveChanges: 'Uložit změny',
-    groupUpdated: 'Skupina byla upravena.',
-    removeMember: 'Odebrat',
-    removeMemberConfirm: 'Opravdu chceš odebrat tohoto uživatele ze skupiny?',
     editingLessonPrefix: 'Úprava lekce:',
     saveLessonChanges: 'Uložit změny lekce',
     cancelEdit: 'Zrušit úpravy',
@@ -1041,6 +1038,10 @@ const en: Translations = {
     autoPlayAudioLabel: 'Auto-play audio',
     visualRevealHint: 'Show meaning (hint)',
     visualPromptTitle: 'Image recognition',
+    checkpointReached: (pct, mastered, total) =>
+      `${pct}% milestone reached (${mastered}/${total} words)`,
+    checkpointProgressLabel: (pct, mastered, total) =>
+      `Progress: ${pct}% (${mastered}/${total})`,
     modeTypeLabels: {
       A_choice: 'Choose translation',
       B_spelling: 'Spelling trap',
@@ -1115,6 +1116,8 @@ const en: Translations = {
     emptyToCompleteSubtitle: 'Great work! Switch to For Practice for unlimited repetitions.',
     classLabelPrefix: 'Class',
     unlimitedHeroSub: 'Unlimited vocabulary practice',
+    checkpointProgress: (mastered, total, pct) =>
+      `${mastered}/${total} words (${pct}%)`,
   },
   leaderboard: {
     title: 'Classroom Leaderboard',
@@ -1169,12 +1172,6 @@ const en: Translations = {
       count === 1 ? '1 completed session' : `${count} completed sessions`,
     streakLabel: 'streak',
     editLesson: 'Edit Lesson',
-    editGroup: 'Edit group',
-    editGroupTitle: 'Edit Group',
-    saveChanges: 'Save Changes',
-    groupUpdated: 'Group updated.',
-    removeMember: 'Remove',
-    removeMemberConfirm: 'Really remove this user from the group?',
     editingLessonPrefix: 'Editing lesson:',
     saveLessonChanges: 'Save Lesson Changes',
     cancelEdit: 'Cancel Edit',

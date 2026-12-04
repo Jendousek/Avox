@@ -116,6 +116,7 @@ interface TeacherStudioProps {
     name: string;
     languagePair: string;
     description: string;
+    visibility?: 'private' | 'public';
   }) => Promise<void>;
   onRemoveMember: (payload: {
     classId: string;
@@ -210,10 +211,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   const [editGroupName, setEditGroupName] = useState('');
   const [editGroupLangPair, setEditGroupLangPair] = useState('');
   const [editGroupDesc, setEditGroupDesc] = useState('');
+  const [editGroupVisibility, setEditGroupVisibility] = useState<'private' | 'public'>('private');
   const [editGroupError, setEditGroupError] = useState<string | null>(null);
   const [savingGroup, setSavingGroup] = useState(false);
   const [groupSaved, setGroupSaved] = useState(false);
 
+  const [pendingRemoveMemberId, setPendingRemoveMemberId] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [removeMemberError, setRemoveMemberError] = useState<string | null>(null);
 
@@ -274,6 +277,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     setEditGroupName(cls.name);
     setEditGroupLangPair(cls.languagePair);
     setEditGroupDesc(cls.description);
+    setEditGroupVisibility(cls.visibility === 'public' ? 'public' : 'private');
     setEditGroupError(null);
     setGroupSaved(false);
   };
@@ -293,6 +297,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
         name: editGroupName.trim(),
         languagePair: editGroupLangPair.trim(),
         description: editGroupDesc.trim(),
+        visibility: editGroupVisibility,
       });
       setGroupSaved(true);
       window.setTimeout(() => {
@@ -307,8 +312,6 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   };
 
   const handleRemoveMember = async (cm: ClassMember) => {
-    const confirmed = window.confirm(t.studio.removeMemberConfirm);
-    if (!confirmed) return;
     setRemoveMemberError(null);
     setRemovingMemberId(cm.id);
     try {
@@ -317,6 +320,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
         memberId: cm.id,
         memberUserId: cm.userId,
       });
+      setPendingRemoveMemberId(null);
     } catch (err) {
       setRemoveMemberError(err instanceof Error ? err.message : 'Error');
     } finally {
@@ -632,6 +636,15 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                 <span>{t.studio.invite}</span>
                               </>
                             )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditGroup(cls)}
+                            data-testid={`edit-group-${cls.id}`}
+                            aria-label={`${t.studio.editGroup} ${cls.name}`}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#ede9fe] hover:text-[#4c1d95] sm:h-9 sm:w-9"
+                          >
+                            <Pencil className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                           </button>
                           <button
                             type="button"
@@ -1326,16 +1339,166 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         </p>
                       </div>
                     </div>
-                    <span className="tabular-nums shrink-0 rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-bold text-[#0e3b2c]">
-                      {cm.classPoints} {t.common.pts}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="tabular-nums rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-bold text-[#0e3b2c]">
+                        {cm.classPoints} {t.common.pts}
+                      </span>
+                      {cm.userId !== currentUser.id && (
+                        pendingRemoveMemberId === cm.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={removingMemberId === cm.id}
+                              onClick={() => handleRemoveMember(cm)}
+                              className="inline-flex min-h-[36px] items-center rounded-full bg-[#dc2626] px-2.5 text-[11px] font-bold text-[#ffffff] transition-opacity disabled:opacity-50"
+                            >
+                              {t.studio.confirmRemoveAction}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingRemoveMemberId(null)}
+                              aria-label={t.common.close}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] text-[#5f6b65] hover:text-[#111815]"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setPendingRemoveMemberId(cm.id)}
+                            aria-label={`${t.studio.removeMember} ${prof.displayName}`}
+                            className="inline-flex min-h-[36px] items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 text-[11px] font-semibold text-[#5f6b65] transition-colors hover:border-[#dc2626] hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                          >
+                            {t.studio.removeMember}
+                          </button>
+                        )
+                      )}
+                    </div>
                   </li>
                 );
               })}
             </ul>
           )}
+          {removeMemberError && (
+            <p role="alert" className="mt-3 text-xs font-semibold text-[#dc2626]">
+              {removeMemberError}
+            </p>
+          )}
         </section>
       </div>
+
+      {/* Edit Group Modal */}
+      {editGroupClass && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111815]/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-group-modal-title"
+        >
+          <div className="w-full max-w-md rounded-[1.75rem] border border-[#e2e6e3] bg-[#ffffff] p-5 shadow-xl sm:p-6">
+            <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-3.5">
+              <h3 id="edit-group-modal-title" className="text-lg font-bold text-[#111815]">
+                {t.studio.editGroupTitle}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditGroupClass(null)}
+                aria-label={t.common.close}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#5f6b65] hover:bg-[#f5f6f4] hover:text-[#111815]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditGroupSubmit} className="mt-4 space-y-3.5">
+              <div>
+                <label htmlFor="edit-group-name" className="block text-xs font-semibold text-[#5f6b65]">
+                  {t.studio.classroomName}
+                </label>
+                <input
+                  id="edit-group-name"
+                  type="text"
+                  value={editGroupName}
+                  onChange={(e) => setEditGroupName(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="edit-group-lang" className="block text-xs font-semibold text-[#5f6b65]">
+                  {t.studio.languagePair}
+                </label>
+                <input
+                  id="edit-group-lang"
+                  type="text"
+                  value={editGroupLangPair}
+                  onChange={(e) => setEditGroupLangPair(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="edit-group-desc" className="block text-xs font-semibold text-[#5f6b65]">
+                  {t.studio.descriptionOpt}
+                </label>
+                <input
+                  id="edit-group-desc"
+                  type="text"
+                  value={editGroupDesc}
+                  onChange={(e) => setEditGroupDesc(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="edit-group-vis" className="block text-xs font-semibold text-[#5f6b65]">
+                  {t.studio.groupVisibilityLabel}
+                </label>
+                <select
+                  id="edit-group-vis"
+                  value={editGroupVisibility}
+                  onChange={(e) =>
+                    setEditGroupVisibility(e.target.value === 'public' ? 'public' : 'private')
+                  }
+                  className={selectClass}
+                >
+                  <option value="private">{t.studio.visibilityPrivate}</option>
+                  <option value="public">{t.studio.visibilityPublic}</option>
+                </select>
+              </div>
+
+              {editGroupError && (
+                <p role="alert" className="text-xs font-semibold text-[#dc2626]">
+                  {editGroupError}
+                </p>
+              )}
+              {groupSaved && (
+                <p role="status" className="text-xs font-semibold text-[#15803d]">
+                  {t.studio.groupUpdatedSuccess}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditGroupClass(null)}
+                  className="btn-pill-outline min-h-[44px] px-4 text-xs font-semibold"
+                >
+                  {t.common.close}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingGroup}
+                  className="btn-pill-forest min-h-[44px] px-5 text-xs font-semibold uppercase tracking-[0.08em] disabled:opacity-50"
+                >
+                  {savingGroup ? t.studio.creating : t.studio.saveGroupChanges}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

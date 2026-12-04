@@ -33,6 +33,7 @@ import type {
   VocabPackage,
 } from '../types';
 import {
+  computeCheckpointStatus,
   getPackageMasteryState,
   readTodayPoints,
 } from '../utils/learningEngine';
@@ -820,6 +821,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               {filteredPackages.map(({ pkg, items, prog, masteryState }) => {
                 const isCompleted = masteryState === 'completed';
                 const isMultiChecked = selectedMultiIds.has(pkg.id);
+                const effectiveMastered = isCompleted
+                  ? items.length
+                  : Math.min(prog?.masteredItems ?? 0, items.length);
+                const checkpoint = computeCheckpointStatus(effectiveMastered, items.length);
 
                 return (
                   <article
@@ -853,7 +858,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                           </span>
                         </div>
 
-                        <HexagonMasteryRow state={masteryState} />
+                        <HexagonMasteryRow
+                          state={masteryState}
+                          progressPct={checkpoint.percent}
+                        />
                       </div>
 
                       {/* Title + Word List Magnifier */}
@@ -893,6 +901,61 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                           </>
                         )}
                       </div>
+
+                      {!isCompleted && items.length > 0 && (
+                        <div
+                          data-testid={`pkg-progress-${pkg.id}`}
+                          className="mt-4 space-y-1.5 rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-3"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+                            <span className="tabular-nums text-[#111815]">
+                              {t.classroomUi.checkpointProgress(
+                                effectiveMastered,
+                                items.length,
+                                checkpoint.percent
+                              )}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <span
+                                data-testid={`pkg-cp25-${pkg.id}`}
+                                className={`tabular-nums rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  checkpoint.reached25
+                                    ? 'bg-[#dcfce7] text-[#15803d]'
+                                    : 'bg-[#ffffff] text-[#5f6b65]'
+                                }`}
+                              >
+                                25%
+                              </span>
+                              <span
+                                data-testid={`pkg-cp50-${pkg.id}`}
+                                className={`tabular-nums rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  checkpoint.reached50
+                                    ? 'bg-[#dcfce7] text-[#15803d]'
+                                    : 'bg-[#ffffff] text-[#5f6b65]'
+                                }`}
+                              >
+                                50%
+                              </span>
+                            </div>
+                          </div>
+                          <div className="relative h-2 w-full overflow-hidden rounded-full bg-[#ffffff]">
+                            <motion.div
+                              className="h-full rounded-full bg-gradient-to-r from-[#15803d] to-[#7c3aed]"
+                              initial={false}
+                              animate={{ width: `${checkpoint.percent}%` }}
+                              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="absolute bottom-0 left-1/4 top-0 w-0.5 bg-[#e2e6e3]"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="absolute bottom-0 left-1/2 top-0 w-0.5 bg-[#e2e6e3]"
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Card Bottom CTA Bar */}
