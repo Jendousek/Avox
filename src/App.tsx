@@ -622,6 +622,7 @@ export default function App() {
               setPreferences((p) => ({ ...p, autoPlayAudio: !p.autoPlayAudio }))
             }
             diacriticsLenient={preferences.diacriticsLenient}
+            uiLanguage={preferences.language}
             onToggleDiacritics={() =>
               setPreferences((p) => ({
                 ...p,
@@ -690,6 +691,18 @@ export default function App() {
             onlineUserIds={onlineUserIds}
             onCreateClass={async (payload) => {
               const next = await dataService.createClassroom(currentUser, payload);
+              setSnapshot(next);
+            }}
+            onUpdateClass={async (payload) => {
+              const next = await dataService.updateClassroom(currentUser, payload);
+              setSnapshot(next);
+            }}
+            onRemoveClassMember={async (classId, memberUserId) => {
+              const next = await dataService.removeClassMember(
+                currentUser,
+                classId,
+                memberUserId
+              );
               setSnapshot(next);
             }}
             onCreatePackage={async (payload) => {

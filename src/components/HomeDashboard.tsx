@@ -37,7 +37,11 @@ import {
   readTodayPoints,
 } from '../utils/learningEngine';
 import { isOwnerEmail } from '../utils/roles';
-import { speakWord } from '../utils/sound';
+import {
+  readAutoPlayAudioPref,
+  speakWord,
+  stopSpeech,
+} from '../utils/sound';
 import { HexagonMasteryRow, SingleHexagon } from './HexagonBadge';
 import { UserAvatarWithStatus } from './UserAvatarWithStatus';
 
@@ -556,6 +560,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               onClick={() => {
                 setWotdRevealed(false);
                 setWotdOpen(true);
+                if (wotdEntry && readAutoPlayAudioPref()) {
+                  speakWord(
+                    wotdEntry.item.term,
+                    wotdEntry.pkg?.targetLang ?? 'es-ES',
+                    { isAutoPlay: true }
+                  );
+                }
               }}
               className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
             >
@@ -612,6 +623,14 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               onClick={() => {
                 setStoryIndex(0);
                 setStoriesOpen(true);
+                const firstStory = storyCards[0];
+                if (firstStory && readAutoPlayAudioPref()) {
+                  speakWord(
+                    firstStory.item.term,
+                    firstStory.pkg?.targetLang ?? 'es-ES',
+                    { isAutoPlay: true }
+                  );
+                }
               }}
               className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
             >
@@ -1262,7 +1281,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setWotdOpen(false)}
+                  onClick={() => {
+                    stopSpeech();
+                    setWotdOpen(false);
+                  }}
                   aria-label={t.common.close}
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
@@ -1417,7 +1439,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setStoriesOpen(false)}
+                  onClick={() => {
+                    stopSpeech();
+                    setStoriesOpen(false);
+                  }}
                   aria-label={t.common.close}
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] transition-colors hover:border-[#0e3b2c] hover:bg-[#0e3b2c] hover:text-[#ffffff]"
                 >
@@ -1454,9 +1479,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          setStoryIndex((prev) => (prev + 1) % storyCards.length)
-                        }
+                        onClick={() => {
+                          const nextIdx = (storyIndex + 1) % storyCards.length;
+                          setStoryIndex(nextIdx);
+                          const nextCard = storyCards[nextIdx];
+                          if (nextCard && readAutoPlayAudioPref()) {
+                            speakWord(
+                              nextCard.item.term,
+                              nextCard.pkg?.targetLang ?? 'es-ES',
+                              { isAutoPlay: true }
+                            );
+                          }
+                        }}
                         className="btn-pill-forest min-h-[44px] w-full text-xs font-semibold"
                       >
                         {t.classroomUi.nextStoryCard} ({(storyIndex % storyCards.length) + 1}/{storyCards.length})

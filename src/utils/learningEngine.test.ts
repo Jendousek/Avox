@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   advanceAdaptiveQueue,
+  advanceRotationQueue,
   buildLetterTiles,
   buildMatchRounds,
   buildMissingLettersPuzzle,
@@ -11,6 +12,8 @@ import {
   buildTypeAOptions,
   calculateAwardedPoints,
   computeStreakUpdate,
+  createRotatedQueue,
+  deduplicateVocabItems,
   evaluateAnswerPoints,
   evaluateTranslation,
   getBasePointsForMode,
@@ -19,6 +22,7 @@ import {
   getPointsPerCorrectAnswer,
   getPracticeModeCycle,
   getStreakMilestoneBonus,
+  getTargetLanguagePromptInstruction,
   parseBulkVocabulary,
   parseOcrVocabulary,
   resolveVisualPromptCue,
@@ -355,4 +359,112 @@ test('WocaBee 3-point first completion vs unlocked 1-point and 2-point cycles & 
   assert.equal(firstHit5.milestoneBonus, 5);
   assert.equal(firstHit5.totalPointsEarned, 8);
 });
+
+test('deduplicateVocabItems removes duplicate IDs and normalized term duplicates', () => {
+  const dupes: VocabItem[] = [
+    ...sampleItems,
+    { id: '1', packageId: 'p1', term: 'sun', translation: 'slunce', exampleSentence: '', position: 4 },
+    { id: 'dup-case', packageId: 'p1', term: '  SUN  ', translation: 'sluníčko', exampleSentence: '', position: 5 },
+    { id: 'empty', packageId: 'p1', term: '   ', translation: 'prázdné', exampleSentence: '', position: 6 },
+  ];
+  const unique = deduplicateVocabItems(dupes);
+  assert.equal(unique.length, 4);
+  assert.deepEqual(
+    unique.map((u) => u.id),
+    ['1', '2', '3', '4']
+  );
+
+  // buildMatchRounds never emits duplicate pairs even when given duplicate items
+  const rounds = buildMatchRounds(dupes, 4);
+  assert.equal(rounds.length, 1);
+  assert.equal(rounds[0].length, 4);
+});
+
+test('createRotatedQueue & advanceRotationQueue prevent consecutive repeats across edge cases (1..6 words)', () => {
+  // Single word set: safely handles length 1 without infinite loops
+  const single = createRotatedQueue([sampleItems[0]]);
+  assert.equal(single.length, 1);
+
+  // 2-word set: boundary flip guarantees alternating start across reshuffles
+  const twoItems = sampleItems.slice(0, 2);
+  for (let i = 0; i < 10; i++) {
+    const rotated = createRotatedQueue(twoItems, {
+      prevLastWordId: twoItems[0].id,
+      rng: () => 0.01,
+    });
+    assert.equal(rotated.length, 2);
+    assert.notEqual(rotated[0].id, twoItems[0].id);
+  }
+
+  // 6-word set: full cycle traversal + consecutive anti-repetition + missed word retry spacing
+  const sixItems: VocabItem[] = [
+    ...sampleItems,
+    { id: '5', packageId: 'p1', term: 'bread', translation: 'el pan', exampleSentence: '', position: 4 },
+    { id: '6', packageId: 'p1', term: 'milk', translation: 'la leche', exampleSentence: '', position: 5 },
+  ];
+  let queue = createRotatedQueue(sixItems, { rng: () => 0.42 }).map((item) => ({
+    item,
+    attemptCount: 0,
+  }));
+  assert.equal(new Set(queue.map((q) => q.item.id)).size, 6);
+
+  let lastId: string | null = null;
+  const recent: string[] = [];
+  const missed = new Set<string>();
+
+  // Simulate answering item 0 wrong, then completing remaining items
+  const firstId = queue[0].item.id;
+  missed.add(firstId);
+  lastId = firstId;
+  recent.push(firstId);
+  queue = advanceRotationQueue(queue, {
+    wasCorrect: false,
+    lastWordId: lastId,
+    recentWordIds: recent,
+    missedWordIds: missed,
+  });
+  // Missed item must not immediately appear back at index 0
+  assert.notEqual(queue[0].item.id, firstId);
+  assert.equal(queue.some((q) => q.item.id === firstId && q.attemptCount === 1), true);
+
+  // Step through the rest of the queue verifying zero immediate back-to-back repeats
+  for (let step = 0; step < 10 && queue.length > 0; step++) {
+    const shownId = queue[0].item.id;
+    assert.notEqual(shownId, lastId, `Immediate repeat at step ${step}`);
+    lastId = shownId;
+    recent.push(shownId);
+    queue = advanceRotationQueue(queue, {
+      wasCorrect: true,
+      lastWordId: lastId,
+      recentWordIds: recent,
+      missedWordIds: missed,
+    });
+  }
+});
+
+test('getTargetLanguagePromptInstruction & resolveVisualPromptCue return accurate asset & language strings', () => {
+  assert.equal(
+    getTargetLanguagePromptInstruction('it-IT', 'cs').label,
+    'Napiš slovíčko italsky:'
+  );
+  assert.equal(
+    getTargetLanguagePromptInstruction('es-ES', 'cs').label,
+    'Napiš slovíčko španělsky:'
+  );
+  assert.equal(
+    getTargetLanguagePromptInstruction('Italština', 'en').label,
+    'Write the word in Italian:'
+  );
+
+  const statua = resolveVisualPromptCue('la statua', 'socha');
+  assert.equal(statua.assetId, 'statue');
+  assert.equal(statua.hasConcreteVisual, true);
+  // Second call returns cached object identity
+  assert.equal(resolveVisualPromptCue('la statua', 'socha'), statua);
+
+  const abstract = resolveVisualPromptCue('explicar', 'vysvětlit');
+  assert.equal(abstract.assetId, 'idea');
+  assert.equal(abstract.hasConcreteVisual, true);
+});
+
 

@@ -154,6 +154,7 @@ function buildSeedState(): LocalStoreState {
       joinCode: 'ESP402',
       teacherId: teacherId,
       teacherName: 'Clara Morales',
+      visibility: 'private',
       createdAt: '2026-10-01T10:00:00.000Z',
     },
     {
@@ -164,6 +165,7 @@ function buildSeedState(): LocalStoreState {
       joinCode: 'FRA219',
       teacherId: teacherId,
       teacherName: 'Clara Morales',
+      visibility: 'private',
       createdAt: '2026-10-05T10:00:00.000Z',
     },
   ];
@@ -447,6 +449,7 @@ export const dataService = {
       joinCode: String(c.join_code),
       teacherId: String(c.teacher_id),
       teacherName: profileMap.get(String(c.teacher_id))?.displayName ?? 'Instructor',
+      visibility: c.visibility === 'public' ? 'public' : 'private',
       createdAt: String(c.created_at),
     }));
 
@@ -1355,6 +1358,121 @@ export const dataService = {
 
     writeLocalState(state);
     return this.filterSnapshotForUser(state, actor);
+  },
+
+  async updateClassroom(
+    actor: Profile,
+    payload: {
+      classId: string;
+      name: string;
+      languagePair: string;
+      description: string;
+      visibility?: 'private' | 'public';
+    }
+  ): Promise<WorkspaceSnapshot> {
+    if (!isOwnerEmail(actor.email) && actor.role !== 'teacher') {
+      throw new Error('Only Teachers or Owners can edit classrooms.');
+    }
+    const cleanName = payload.name.trim();
+    if (!cleanName) {
+      throw new Error('Classroom name cannot be empty.');
+    }
+    const cleanLangPair = payload.languagePair.trim() || 'Čeština → Španělština';
+    const cleanDesc = payload.description.trim();
+    const cleanVisibility: 'private' | 'public' =
+      payload.visibility === 'public' ? 'public' : 'private';
+
+    if (supabase) {
+      let query = supabase
+        .from('classes')
+        .update({
+          name: cleanName,
+          language_pair: cleanLangPair,
+          description: cleanDesc,
+          visibility: cleanVisibility,
+        })
+        .eq('id', payload.classId);
+
+      if (!isOwnerEmail(actor.email)) {
+        query = query.eq('teacher_id', actor.id);
+      }
+
+      const { error } = await query;
+      if (error) {
+        // Graceful fallback if visibility column migration 004 hasn't run yet
+        if (error.message.toLowerCase().includes('visibility')) {
+          let fallbackQuery = supabase
+            .from('classes')
+            .update({
+              name: cleanName,
+              language_pair: cleanLangPair,
+              description: cleanDesc,
+            })
+            .eq('id', payload.classId);
+          if (!isOwnerEmail(actor.email)) {
+            fallbackQuery = fallbackQuery.eq('teacher_id', actor.id);
+          }
+          const { error: fbErr } = await fallbackQuery;
+          if (fbErr) throw new Error(fbErr.message);
+        } else {
+          throw new Error(error.message);
+        }
+      }
+      return this.fetchRemoteSnapshot(actor.id);
+    }
+
+    const state = readLocalState();
+    const clsIdx = state.classes.findIndex((c) => c.id === payload.classId);
+    if (clsIdx === -1) throw new Error('Class not found.');
+    const existing = state.classes[clsIdx];
+    if (!isOwnerEmail(actor.email) && existing.teacherId !== actor.id) {
+      throw new Error('Forbidden: you can only edit your own classrooms.');
+    }
+
+    state.classes[clsIdx] = {
+      ...existing,
+      name: cleanName,
+      languagePair: cleanLangPair,
+      description: cleanDesc,
+      visibility: cleanVisibility,
+    };
+    writeLocalState(state);
+    const updatedActor = state.profiles.find((p) => p.id === actor.id) ?? actor;
+    return this.filterSnapshotForUser(state, updatedActor);
+  },
+
+  async removeClassMember(
+    actor: Profile,
+    classId: string,
+    memberUserId: string
+  ): Promise<WorkspaceSnapshot> {
+    if (supabase) {
+      const { error } = await supabase
+        .from('class_members')
+        .delete()
+        .eq('class_id', classId)
+        .eq('user_id', memberUserId);
+      if (error) throw new Error(error.message);
+      return this.fetchRemoteSnapshot(actor.id);
+    }
+
+    const state = readLocalState();
+    const cls = state.classes.find((c) => c.id === classId);
+    if (!cls) throw new Error('Class not found.');
+    const canRemove =
+      memberUserId === actor.id ||
+      isOwnerEmail(actor.email) ||
+      cls.teacherId === actor.id;
+    if (!canRemove) {
+      throw new Error('Forbidden: only the group creator can remove members.');
+    }
+
+    state.classMembers = state.classMembers.filter(
+      (cm) => !(cm.classId === classId && cm.userId === memberUserId)
+    );
+    writeLocalState(state);
+    const updatedActor = state.profiles.find((p) => p.id === actor.id) ?? actor;
+    return this.filterSnapshotForUser(state, updatedActor);
   },
 
   async deleteClassroom(actor: Profile, classId: string): Promise<WorkspaceSnapshot> {

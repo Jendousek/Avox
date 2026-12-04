@@ -1,4 +1,5 @@
 import type {
+  AppLanguage,
   EightModeType,
   ExerciseMode,
   PracticeDifficulty,
@@ -6,6 +7,7 @@ import type {
   SingleExerciseMode,
   VocabItem,
 } from '../types';
+import { normalizeBcp47Lang } from './sound';
 
 export interface DiffSegment {
   char: string;
@@ -189,25 +191,226 @@ export function evaluateAnswerPoints(params: {
 }
 
 /**
- * Splits vocabulary items into matching rounds of up to `batchSize` pairs without leaving a 1-item round.
+ * Deduplicates vocabulary items by both unique ID and normalized term text
+ * (case-insensitive, collapsed whitespace) so memory boards & decks never contain duplicate cards.
+ */
+export function deduplicateVocabItems(items: VocabItem[]): VocabItem[] {
+  const seenIds = new Set<string>();
+  const seenTerms = new Set<string>();
+  const unique: VocabItem[] = [];
+
+  for (const item of items) {
+    const cleanTerm = item.term.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!item.id || !cleanTerm) continue;
+    if (seenIds.has(item.id) || seenTerms.has(cleanTerm)) continue;
+    seenIds.add(item.id);
+    seenTerms.add(cleanTerm);
+    unique.push(item);
+  }
+
+  return unique;
+}
+
+/**
+ * Unbiased Fisher-Yates in-place shuffle returning a new array.
+ */
+export function shuffleFisherYates<T>(
+  items: readonly T[],
+  rng: () => number = Math.random
+): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+/**
+ * Creates a Fisher-Yates shuffled cycle deck of unique vocabulary items:
+ * - Cycles through all unique words once before any word repeats.
+ * - Guarantees the first item of a reshuffled cycle never matches `prevLastWordId` when >1 unique word exists.
+ * - Gives a slight front-half priority boost to recently missed words without allowing immediate repeats.
+ */
+export function createRotatedQueue(
+  items: VocabItem[],
+  options: {
+    prevLastWordId?: string | null;
+    recentWordIds?: string[];
+    missedWordIds?: Iterable<string>;
+    rng?: () => number;
+  } = {}
+): VocabItem[] {
+  const {
+    prevLastWordId = null,
+    recentWordIds = [],
+    missedWordIds = [],
+    rng = Math.random,
+  } = options;
+
+  const unique = deduplicateVocabItems(items);
+  if (unique.length <= 1) return unique;
+
+  const missedSet = new Set(missedWordIds);
+  const shuffled = shuffleFisherYates(unique, rng);
+
+  // Subtle weighted prioritization: pull missed words forward (with randomized order)
+  // while keeping untouched words mixed in smoothly
+  let ordered: VocabItem[];
+  if (missedSet.size > 0) {
+    const missedBucket = shuffled.filter((it) => missedSet.has(it.id));
+    const regularBucket = shuffled.filter((it) => !missedSet.has(it.id));
+    ordered = [...missedBucket, ...regularBucket];
+  } else {
+    ordered = shuffled;
+  }
+
+  // Enforce cross-cycle boundary non-repetition and avoid immediate recent repeats at index 0
+  const blockedFirst = new Set<string>();
+  if (prevLastWordId) blockedFirst.add(prevLastWordId);
+  if (unique.length >= 3 && recentWordIds.length > 0) {
+    blockedFirst.add(recentWordIds[recentWordIds.length - 1]);
+  }
+
+  if (blockedFirst.has(ordered[0].id)) {
+    let swapIdx = ordered.findIndex((it) => !blockedFirst.has(it.id));
+    if (swapIdx === -1 && prevLastWordId) {
+      swapIdx = ordered.findIndex((it) => it.id !== prevLastWordId);
+    }
+    if (swapIdx > 0) {
+      const tmp = ordered[0];
+      ordered[0] = ordered[swapIdx];
+      ordered[swapIdx] = tmp;
+    }
+  }
+
+  return ordered;
+}
+
+export interface RotatableQueueEntry {
+  item: VocabItem;
+  attemptCount: number;
+}
+
+/**
+ * Advances a session queue after an answer or multi-pair round while strictly preventing
+ * immediate back-to-back or recent-window repeats whenever alternatives remain.
+ */
+export function advanceRotationQueue<T extends RotatableQueueEntry>(
+  queue: T[],
+  params: {
+    wasCorrect: boolean;
+    lastWordId: string | null;
+    recentWordIds: string[];
+    missedWordIds?: Set<string>;
+    completedItemIds?: string[];
+  }
+): T[] {
+  const {
+    wasCorrect,
+    lastWordId,
+    recentWordIds,
+    missedWordIds,
+    completedItemIds,
+  } = params;
+
+  let nextQueue = [...queue];
+
+  if (completedItemIds && completedItemIds.length > 0) {
+    const doneSet = new Set(completedItemIds);
+    nextQueue = nextQueue.filter((q) => !doneSet.has(q.item.id));
+  } else if (nextQueue.length > 0) {
+    const [head, ...rest] = nextQueue;
+    if (wasCorrect) {
+      nextQueue = rest;
+    } else {
+      const retryEntry = {
+        ...head,
+        attemptCount: head.attemptCount + 1,
+      };
+      // Place missed item slightly further ahead (at least 2 cards away when possible)
+      const minOffset = rest.length >= 3 ? 2 : rest.length;
+      const weightedOffset = Math.min(
+        rest.length,
+        Math.max(minOffset, Math.ceil(rest.length * 0.45))
+      );
+      nextQueue = [
+        ...rest.slice(0, weightedOffset),
+        retryEntry,
+        ...rest.slice(weightedOffset),
+      ];
+    }
+  }
+
+  if (nextQueue.length <= 1) {
+    return nextQueue;
+  }
+
+  const uniqueRemainingIds = new Set(nextQueue.map((q) => q.item.id));
+  if (uniqueRemainingIds.size <= 1) {
+    return nextQueue;
+  }
+
+  // Dynamic exclusion window scaled to remaining unique cards (last 1..3 shown words)
+  const maxExclude = Math.min(3, uniqueRemainingIds.size - 1);
+  const recentSet = new Set<string>();
+  if (lastWordId) recentSet.add(lastWordId);
+  for (
+    let i = recentWordIds.length - 1;
+    i >= 0 && recentSet.size < maxExclude;
+    i--
+  ) {
+    recentSet.add(recentWordIds[i]);
+  }
+
+  // Prefer a non-recent item at index 0; if any non-recent item was previously missed, give subtle preference
+  const candidateIdx = nextQueue.findIndex((entry) => !recentSet.has(entry.item.id));
+  if (candidateIdx > 0) {
+    const [chosen] = nextQueue.splice(candidateIdx, 1);
+    nextQueue.unshift(chosen);
+  } else if (lastWordId && nextQueue[0].item.id === lastWordId) {
+    const fallbackIdx = nextQueue.findIndex((entry) => entry.item.id !== lastWordId);
+    if (fallbackIdx > 0) {
+      const [chosen] = nextQueue.splice(fallbackIdx, 1);
+      nextQueue.unshift(chosen);
+    }
+  } else if (missedWordIds && missedWordIds.size > 0 && recentSet.has(nextQueue[0].item.id)) {
+    const missedNonRecentIdx = nextQueue.findIndex(
+      (entry) => !recentSet.has(entry.item.id) && missedWordIds.has(entry.item.id)
+    );
+    if (missedNonRecentIdx > 0) {
+      const [chosen] = nextQueue.splice(missedNonRecentIdx, 1);
+      nextQueue.unshift(chosen);
+    }
+  }
+
+  return nextQueue;
+}
+
+/**
+ * Splits deduplicated vocabulary items into matching rounds of up to `batchSize` unique pairs
+ * without leaving a 1-item round or duplicating any pair on the board.
  */
 export function buildMatchRounds(
   items: VocabItem[],
   batchSize: number = 4
 ): VocabItem[][] {
-  if (items.length === 0) return [];
-  if (items.length <= batchSize) return [items];
+  const uniqueItems = deduplicateVocabItems(items);
+  if (uniqueItems.length === 0) return [];
+  if (uniqueItems.length <= batchSize) return [uniqueItems];
 
   const rounds: VocabItem[][] = [];
   let cursor = 0;
-  while (cursor < items.length) {
-    const remaining = items.length - cursor;
+  while (cursor < uniqueItems.length) {
+    const remaining = uniqueItems.length - cursor;
     if (remaining === batchSize + 1 && batchSize >= 2) {
       // Split e.g. 5 remaining into [3, 2] instead of [4, 1]
-      rounds.push(items.slice(cursor, cursor + (batchSize - 1)));
+      rounds.push(uniqueItems.slice(cursor, cursor + (batchSize - 1)));
       cursor += batchSize - 1;
     } else {
-      rounds.push(items.slice(cursor, cursor + batchSize));
+      rounds.push(uniqueItems.slice(cursor, cursor + batchSize));
       cursor += batchSize;
     }
   }
@@ -864,62 +1067,225 @@ export function buildMissingLettersPuzzle(
   };
 }
 
+export type VisualAssetId =
+  | 'coffee'
+  | 'water'
+  | 'bread'
+  | 'table'
+  | 'menu'
+  | 'coin'
+  | 'train'
+  | 'turn_left'
+  | 'bus_stop'
+  | 'map'
+  | 'sun'
+  | 'moon'
+  | 'house'
+  | 'book'
+  | 'clock'
+  | 'sunrise'
+  | 'idea'
+  | 'language'
+  | 'library'
+  | 'travel'
+  | 'key'
+  | 'statue'
+  | 'apple'
+  | 'cat'
+  | 'dog'
+  | 'tree'
+  | 'car'
+  | 'plane'
+  | 'mountain'
+  | 'heart'
+  | 'country'
+  | 'default_card';
+
 export interface VisualPromptCue {
+  assetId: VisualAssetId;
   emoji: string;
   categoryLabelCs: string;
   categoryLabelEn: string;
+  hasConcreteVisual: boolean;
 }
 
 const VISUAL_CUE_RULES: Array<{
   keywords: string[];
+  assetId: VisualAssetId;
   emoji: string;
   categoryLabelCs: string;
   categoryLabelEn: string;
 }> = [
-  { keywords: ['café', 'coffee', 'káva'], emoji: '☕', categoryLabelCs: 'Nápoj', categoryLabelEn: 'Drink' },
-  { keywords: ['agua', 'water', 'voda', 'eau'], emoji: '💧', categoryLabelCs: 'Voda / Nápoj', categoryLabelEn: 'Water' },
-  { keywords: ['pan', 'bread', 'chléb', 'pain'], emoji: '🥖', categoryLabelCs: 'Pečivo', categoryLabelEn: 'Bakery' },
-  { keywords: ['mesa', 'table', 'stůl'], emoji: '🪑', categoryLabelCs: 'Nábytek', categoryLabelEn: 'Furniture' },
-  { keywords: ['menú', 'menu', 'jídlo'], emoji: '🍽️', categoryLabelCs: 'Restaurace', categoryLabelEn: 'Dining' },
-  { keywords: ['cuenta', 'bill', 'účet', 'moneda', 'mince', 'coin'], emoji: '🪙', categoryLabelCs: 'Placení', categoryLabelEn: 'Payment' },
-  { keywords: ['tren', 'train', 'vlak', 'billet', 'lístek', 'jízdenka'], emoji: '🚆', categoryLabelCs: 'Doprava', categoryLabelEn: 'Transit' },
-  { keywords: ['izquierda', 'left', 'doleva', 'turn'], emoji: '⬅️', categoryLabelCs: 'Směr', categoryLabelEn: 'Direction' },
-  { keywords: ['parada', 'arrêt', 'stop', 'zastávka'], emoji: '🚏', categoryLabelCs: 'Zastávka', categoryLabelEn: 'Station' },
-  { keywords: ['mapa', 'plan', 'map'], emoji: '🗺️', categoryLabelCs: 'Mapa města', categoryLabelEn: 'City Map' },
-  { keywords: ['sol', 'sun', 'slunce'], emoji: '☀️', categoryLabelCs: 'Příroda', categoryLabelEn: 'Nature' },
-  { keywords: ['luna', 'moon', 'měsíc'], emoji: '🌙', categoryLabelCs: 'Noc', categoryLabelEn: 'Night' },
-  { keywords: ['casa', 'house', 'dům', 'maison'], emoji: '🏠', categoryLabelCs: 'Domov', categoryLabelEn: 'Home' },
-  { keywords: ['libro', 'book', 'kniha', 'notas', 'notes', 'poznámky'], emoji: '📖', categoryLabelCs: 'Studium', categoryLabelEn: 'Study' },
-  { keywords: ['descanso', 'break', 'přestávka'], emoji: '⏱️', categoryLabelCs: 'Čas a režim', categoryLabelEn: 'Routine' },
-  { keywords: ['temprano', 'early', 'brzy', 'llegar'], emoji: '🌅', categoryLabelCs: 'Ráno a čas', categoryLabelEn: 'Morning' },
-  { keywords: ['recordar', 'remember', 'pamatovat', 'explicar', 'explain', 'preparar', 'prepare'], emoji: '💡', categoryLabelCs: 'Sloveso', categoryLabelEn: 'Action' },
-  { keywords: ['lengua', 'jazyk', 'language'], emoji: '🗣️', categoryLabelCs: 'Komunikace', categoryLabelEn: 'Language' },
+  { keywords: ['café', 'coffee', 'káva', 'kaffee', 'caffè'], assetId: 'coffee', emoji: '☕', categoryLabelCs: 'Nápoj', categoryLabelEn: 'Drink' },
+  { keywords: ['agua', 'water', 'voda', 'eau', 'wasser', 'acqua'], assetId: 'water', emoji: '💧', categoryLabelCs: 'Voda', categoryLabelEn: 'Water' },
+  { keywords: ['pan ', 'el pan', 'bread', 'chléb', 'chleb', 'pain', 'brot', 'pane'], assetId: 'bread', emoji: '🥖', categoryLabelCs: 'Pečivo', categoryLabelEn: 'Bread' },
+  { keywords: ['mesa', 'table', 'stůl', 'tisch', 'tavolo'], assetId: 'table', emoji: '🪑', categoryLabelCs: 'Nábytek', categoryLabelEn: 'Table' },
+  { keywords: ['menú', 'menu', 'jídelní lístek'], assetId: 'menu', emoji: '🍽️', categoryLabelCs: 'Jídelní lístek', categoryLabelEn: 'Menu' },
+  { keywords: ['cuenta', 'bill', 'účet', 'moneda', 'mince', 'coin', 'münze', 'moneta'], assetId: 'coin', emoji: '🪙', categoryLabelCs: 'Platba a mince', categoryLabelEn: 'Coin & Bill' },
+  { keywords: ['tren', 'train', 'vlak', 'billet', 'lístek', 'jízdenka', 'bahn', 'zug', 'treno'], assetId: 'train', emoji: '🚆', categoryLabelCs: 'Vlak a jízdenka', categoryLabelEn: 'Train & Ticket' },
+  { keywords: ['izquierda', 'left', 'doleva', 'links', 'gauche', 'sinistra'], assetId: 'turn_left', emoji: '⬅️', categoryLabelCs: 'Směr vlevo', categoryLabelEn: 'Turn Left' },
+  { keywords: ['parada', 'arrêt', 'stop', 'zastávka', 'haltestelle', 'fermata'], assetId: 'bus_stop', emoji: '🚏', categoryLabelCs: 'Zastávka', categoryLabelEn: 'Transit Stop' },
+  { keywords: ['mapa', 'plan', 'map', 'karte', 'mappa'], assetId: 'map', emoji: '🗺️', categoryLabelCs: 'Mapa města', categoryLabelEn: 'City Map' },
+  { keywords: ['sol', 'sun', 'slunce', 'sonne', 'sole', 'soleil'], assetId: 'sun', emoji: '☀️', categoryLabelCs: 'Slunce', categoryLabelEn: 'Sun' },
+  { keywords: ['luna', 'moon', 'měsíc', 'mond', 'lune'], assetId: 'moon', emoji: '🌙', categoryLabelCs: 'Měsíc', categoryLabelEn: 'Moon' },
+  { keywords: ['casa', 'house', 'dům', 'maison', 'haus'], assetId: 'house', emoji: '🏠', categoryLabelCs: 'Dům', categoryLabelEn: 'House' },
+  { keywords: ['libro', 'book', 'kniha', 'buch', 'livre', 'notas', 'notes', 'poznámky'], assetId: 'book', emoji: '📖', categoryLabelCs: 'Kniha a poznámky', categoryLabelEn: 'Book & Notes' },
+  { keywords: ['descanso', 'break', 'přestávka', 'pause', 'pausa'], assetId: 'clock', emoji: '⏱️', categoryLabelCs: 'Čas a pauza', categoryLabelEn: 'Time & Break' },
+  { keywords: ['temprano', 'early', 'brzy', 'llegar', 'früh', 'presto'], assetId: 'sunrise', emoji: '🌅', categoryLabelCs: 'Ráno a příchod', categoryLabelEn: 'Morning' },
+  { keywords: ['recordar', 'remember', 'pamatovat', 'explicar', 'explain', 'preparar', 'prepare', 'vysvětlit', 'připravit'], assetId: 'idea', emoji: '💡', categoryLabelCs: 'Myšlenka a akce', categoryLabelEn: 'Thought & Action' },
+  { keywords: ['lengua', 'jazyk', 'language', 'sprache', 'lingua'], assetId: 'language', emoji: '🗣️', categoryLabelCs: 'Jazyk', categoryLabelEn: 'Language' },
+  { keywords: ['biblioteca', 'library', 'knihovna', 'bibliothek'], assetId: 'library', emoji: '📚', categoryLabelCs: 'Knihovna', categoryLabelEn: 'Library' },
+  { keywords: ['viajar', 'travel', 'cestovat', 'reise', 'viaggiare'], assetId: 'travel', emoji: '🧳', categoryLabelCs: 'Cestování', categoryLabelEn: 'Travel' },
+  { keywords: ['llave', 'key', 'klíč', 'schlüssel', 'chiave', 'clé'], assetId: 'key', emoji: '🔑', categoryLabelCs: 'Klíč', categoryLabelEn: 'Key' },
+  { keywords: ['statua', 'statue', 'socha', 'david', 'scultura', 'monument'], assetId: 'statue', emoji: '🗿', categoryLabelCs: 'Socha a památka', categoryLabelEn: 'Statue' },
+  { keywords: ['manzana', 'apple', 'jablko', 'apfel', 'mela', 'pomme'], assetId: 'apple', emoji: '🍎', categoryLabelCs: 'Ovoce', categoryLabelEn: 'Apple' },
+  { keywords: ['gato', 'cat', 'kočka', 'katze', 'gatto', 'chat'], assetId: 'cat', emoji: '🐱', categoryLabelCs: 'Kočka', categoryLabelEn: 'Cat' },
+  { keywords: ['perro', 'dog', 'pes', 'hund', 'cane', 'chien'], assetId: 'dog', emoji: '🐶', categoryLabelCs: 'Pes', categoryLabelEn: 'Dog' },
+  { keywords: ['árbol', 'tree', 'strom', 'baum', 'albero', 'arbre'], assetId: 'tree', emoji: '🌳', categoryLabelCs: 'Strom', categoryLabelEn: 'Tree' },
+  { keywords: ['coche', 'auto', 'car', 'voiture', 'macchina'], assetId: 'car', emoji: '🚗', categoryLabelCs: 'Auto', categoryLabelEn: 'Car' },
+  { keywords: ['avión', 'plane', 'letadlo', 'flugzeug', 'aereo'], assetId: 'plane', emoji: '✈️', categoryLabelCs: 'Letadlo', categoryLabelEn: 'Airplane' },
+  { keywords: ['montaña', 'mountain', 'hora', 'berg', 'montagna'], assetId: 'mountain', emoji: '⛰️', categoryLabelCs: 'Hora', categoryLabelEn: 'Mountain' },
+  { keywords: ['corazón', 'heart', 'srdce', 'herz', 'cuore', 'cœur'], assetId: 'heart', emoji: '❤️', categoryLabelCs: 'Srdce', categoryLabelEn: 'Heart' },
+  { keywords: ['país', 'country', 'země', 'stát', 'land', 'paese', 'pays'], assetId: 'country', emoji: '🌍', categoryLabelCs: 'Země a stát', categoryLabelEn: 'Country' },
 ];
 
+const visualCueCache = new Map<string, VisualPromptCue>();
+
 /**
- * Type F: Resolves a crisp visual illustration emoji + category label from item term/translation.
+ * Type F: Resolves and caches a crisp visual illustration asset + category label from item term/translation.
  */
 export function resolveVisualPromptCue(
   term: string,
   translation: string
 ): VisualPromptCue {
-  const haystack = `${term} ${translation}`.toLowerCase();
+  const cacheKey = `${term.trim().toLowerCase()}||${translation.trim().toLowerCase()}`;
+  const cached = visualCueCache.get(cacheKey);
+  if (cached) return cached;
+
+  const haystack = ` ${term} ${translation} `.toLowerCase();
   for (const rule of VISUAL_CUE_RULES) {
     if (rule.keywords.some((kw) => haystack.includes(kw))) {
-      return {
+      const matched: VisualPromptCue = {
+        assetId: rule.assetId,
         emoji: rule.emoji,
         categoryLabelCs: rule.categoryLabelCs,
         categoryLabelEn: rule.categoryLabelEn,
+        hasConcreteVisual: true,
       };
+      visualCueCache.set(cacheKey, matched);
+      return matched;
     }
   }
-  const fallbackPool: VisualPromptCue[] = [
-    { emoji: '📘', categoryLabelCs: 'Slovní zásoba', categoryLabelEn: 'Vocabulary' },
-    { emoji: '🧩', categoryLabelCs: 'Význam slova', categoryLabelEn: 'Word Meaning' },
-    { emoji: '✨', categoryLabelCs: 'Kvíz', categoryLabelEn: 'Visual Quiz' },
-  ];
-  const idx = deterministicHash(haystack, 5) % fallbackPool.length;
-  return fallbackPool[idx];
+
+  const fallbackCue: VisualPromptCue = {
+    assetId: 'default_card',
+    emoji: '📘',
+    categoryLabelCs: 'Slovní zásoba',
+    categoryLabelEn: 'Vocabulary',
+    hasConcreteVisual: false,
+  };
+  visualCueCache.set(cacheKey, fallbackCue);
+  return fallbackCue;
+}
+
+const TARGET_LANG_INSTRUCTION_MAP: Record<
+  string,
+  { cs: string; en: string; csName: string; enName: string }
+> = {
+  'it-IT': {
+    cs: 'Napiš slovíčko italsky:',
+    en: 'Write the word in Italian:',
+    csName: 'italština',
+    enName: 'Italian',
+  },
+  'es-ES': {
+    cs: 'Napiš slovíčko španělsky:',
+    en: 'Write the word in Spanish:',
+    csName: 'španělština',
+    enName: 'Spanish',
+  },
+  'es-MX': {
+    cs: 'Napiš slovíčko španělsky:',
+    en: 'Write the word in Spanish:',
+    csName: 'španělština',
+    enName: 'Spanish',
+  },
+  'de-DE': {
+    cs: 'Napiš slovíčko německy:',
+    en: 'Write the word in German:',
+    csName: 'němčina',
+    enName: 'German',
+  },
+  'fr-FR': {
+    cs: 'Napiš slovíčko francouzsky:',
+    en: 'Write the word in French:',
+    csName: 'francouzština',
+    enName: 'French',
+  },
+  'en-US': {
+    cs: 'Napiš slovíčko anglicky:',
+    en: 'Write the word in English:',
+    csName: 'angličtina',
+    enName: 'English',
+  },
+  'en-GB': {
+    cs: 'Napiš slovíčko anglicky:',
+    en: 'Write the word in English:',
+    csName: 'angličtina',
+    enName: 'English',
+  },
+  'ru-RU': {
+    cs: 'Napiš slovíčko rusky:',
+    en: 'Write the word in Russian:',
+    csName: 'ruština',
+    enName: 'Russian',
+  },
+  'pl-PL': {
+    cs: 'Napiš slovíčko polsky:',
+    en: 'Write the word in Polish:',
+    csName: 'polština',
+    enName: 'Polish',
+  },
+  'cs-CZ': {
+    cs: 'Napiš slovíčko česky:',
+    en: 'Write the word in Czech:',
+    csName: 'čeština',
+    enName: 'Czech',
+  },
+};
+
+/**
+ * Generates an explicit target-language prompt instruction for Image Recognition ("Poznávání obrázků")
+ * derived dynamically from the study set's target language.
+ */
+export function getTargetLanguagePromptInstruction(
+  targetLang: string,
+  uiLang: AppLanguage = 'cs'
+): { label: string; languageName: string; bcp47: string } {
+  const bcp47 = normalizeBcp47Lang(targetLang);
+  const exact = TARGET_LANG_INSTRUCTION_MAP[bcp47];
+  if (exact) {
+    return {
+      label: uiLang === 'cs' ? exact.cs : exact.en,
+      languageName: uiLang === 'cs' ? exact.csName : exact.enName,
+      bcp47,
+    };
+  }
+  const baseMatch = Object.entries(TARGET_LANG_INSTRUCTION_MAP).find(([code]) =>
+    code.startsWith(`${bcp47.split('-')[0]}-`)
+  )?.[1];
+  if (baseMatch) {
+    return {
+      label: uiLang === 'cs' ? baseMatch.cs : baseMatch.en,
+      languageName: uiLang === 'cs' ? baseMatch.csName : baseMatch.enName,
+      bcp47,
+    };
+  }
+  return {
+    label: uiLang === 'cs' ? `Napiš slovíčko (${bcp47}):` : `Write the word (${bcp47}):`,
+    languageName: bcp47,
+    bcp47,
+  };
 }
 
 /**

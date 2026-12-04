@@ -179,6 +179,9 @@ export interface Translations {
     playAudio: string;
     autoPlayAudio: string;
     clearWord: string;
+    autoPlayAudioLabel: string;
+    visualRevealHint: string;
+    visualPromptTitle: string;
     modeTypeLabels: {
       A_choice: string;
       B_spelling: string;
@@ -331,6 +334,17 @@ export interface Translations {
     ocrParsedInfo: (count: number) => string;
     ocrAddToLesson: string;
     ocrRawTextToggle: string;
+    editGroup: string;
+    editGroupTitle: string;
+    groupVisibilityLabel: string;
+    visibilityPrivate: string;
+    visibilityPublic: string;
+    saveGroupChanges: string;
+    groupUpdatedSuccess: string;
+    removeMember: string;
+    confirmRemoveMember: string;
+    confirmRemoveAction: string;
+    memberRemovedSuccess: string;
   };
   settings: {
     title: string;
@@ -594,13 +608,16 @@ const cs: Translations = {
     playAudio: 'Přehrát výslovnost',
     autoPlayAudio: 'Automaticky přehrávat zvuk',
     clearWord: 'Smazat',
+    autoPlayAudioLabel: 'Automaticky přehrávat zvuk',
+    visualRevealHint: 'Zobrazit význam (nápověda)',
+    visualPromptTitle: 'Poznávání obrázků',
     modeTypeLabels: {
       A_choice: 'Zvol správný překlad',
       B_spelling: 'Pravopis / Chytáky',
       C_pexeso: 'Pexeso dvojic',
       D_pairs: 'Označ správný pár',
       E_missing_letters: 'Doplň chybějící písmena',
-      F_visual: 'Co je na obrázku?',
+      F_visual: 'Poznávání obrázků',
       G_typing: 'Přelož psaním',
       H_listening: 'Vyslechni a napiš',
     },
@@ -748,6 +765,17 @@ const cs: Translations = {
     ocrParsedInfo: (count) => `Rozpoznáno ${count} dvojic k úpravě před vložením`,
     ocrAddToLesson: 'Přidat do lekce',
     ocrRawTextToggle: 'Zobrazit rozpoznaný text',
+    editGroup: 'Upravit skupinu',
+    editGroupTitle: 'Upravit skupinu',
+    groupVisibilityLabel: 'Viditelnost skupiny',
+    visibilityPrivate: 'Soukromá (pouze kódem)',
+    visibilityPublic: 'Veřejná',
+    saveGroupChanges: 'Uložit změny',
+    groupUpdatedSuccess: 'Skupina byla aktualizována.',
+    removeMember: 'Odebrat',
+    confirmRemoveMember: 'Opravdu chceš odebrat tohoto uživatele ze skupiny?',
+    confirmRemoveAction: 'Odebrat uživatele',
+    memberRemovedSuccess: 'Uživatel byl odebrán ze skupiny.',
   },
   settings: {
     title: 'Nastavení',
@@ -1010,13 +1038,16 @@ const en: Translations = {
     playAudio: 'Play pronunciation',
     autoPlayAudio: 'Auto-play audio',
     clearWord: 'Clear',
+    autoPlayAudioLabel: 'Auto-play audio',
+    visualRevealHint: 'Show meaning (hint)',
+    visualPromptTitle: 'Image recognition',
     modeTypeLabels: {
       A_choice: 'Choose translation',
       B_spelling: 'Spelling trap',
       C_pexeso: 'Memory pairs',
       D_pairs: 'Match the pair',
       E_missing_letters: 'Missing letters',
-      F_visual: 'Picture prompt',
+      F_visual: 'Image recognition',
       G_typing: 'Type translation',
       H_listening: 'Listen & type',
     },
@@ -1164,6 +1195,17 @@ const en: Translations = {
     ocrParsedInfo: (count) => `Parsed ${count} editable pairs`,
     ocrAddToLesson: 'Add to Lesson',
     ocrRawTextToggle: 'Show raw OCR text',
+    editGroup: 'Edit Group',
+    editGroupTitle: 'Edit Classroom',
+    groupVisibilityLabel: 'Classroom visibility',
+    visibilityPrivate: 'Private (invite code)',
+    visibilityPublic: 'Public',
+    saveGroupChanges: 'Save Changes',
+    groupUpdatedSuccess: 'Classroom updated.',
+    removeMember: 'Remove',
+    confirmRemoveMember: 'Are you sure you want to remove this user from the group?',
+    confirmRemoveAction: 'Remove Member',
+    memberRemovedSuccess: 'Member removed from group.',
   },
   settings: {
     title: 'Settings',
