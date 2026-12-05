@@ -1,10 +1,16 @@
 import type { UserRole } from '../types';
 
+/**
+ * Strictly designated global administrator email addresses (case-insensitive).
+ * Only accounts matching one of these 3 emails can access Owner Center or globally delete users.
+ */
 export const OWNER_EMAILS = [
   'lotkojan8@gmail.com',
   'ernestnovak254@gmail.com',
   'janryba248@gmail.com',
 ] as const;
+
+export const GLOBAL_ADMIN_EMAILS = OWNER_EMAILS;
 
 export function isOwnerEmail(email: string | null | undefined): boolean {
   if (!email) return false;
@@ -29,5 +35,9 @@ export function canAccessTeacherStudio(
 }
 
 export function canAccessOwnerCenter(email: string | null | undefined): boolean {
+  return isOwnerEmail(email);
+}
+
+export function canDeleteUsersGlobally(email: string | null | undefined): boolean {
   return isOwnerEmail(email);
 }

@@ -7,10 +7,15 @@ import {
   Trash2,
   User,
   Volume2,
+  X,
 } from 'lucide-react';
 import type { Translations } from '../i18n/translations';
 import type { Classroom, Profile, UserPreferences } from '../types';
-import { canAccessOwnerCenter, isOwnerEmail } from '../utils/roles';
+import {
+  canAccessOwnerCenter,
+  canDeleteUsersGlobally,
+  isOwnerEmail,
+} from '../utils/roles';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -30,6 +35,7 @@ interface SettingsViewProps {
     newStreak: number | null;
   }) => Promise<void>;
   onOwnerDeleteClass: (classId: string) => Promise<void>;
+  onDeleteUserGlobally?: (targetUserId: string) => Promise<void>;
   t: Translations;
 }
 
@@ -46,12 +52,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSetUserRole,
   onAdjustUserStats,
   onOwnerDeleteClass,
+  onDeleteUserGlobally,
   t,
 }) => {
   const isOwner = canAccessOwnerCenter(currentUser.email);
+  const canGlobalDelete = canDeleteUsersGlobally(currentUser.email);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [pendingDeleteUserId, setPendingDeleteUserId] = useState<string | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [pointDelta, setPointDelta] = useState('100');
   const [streakInput, setStreakInput] = useState('');
 
@@ -188,6 +198,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setEditingUserId(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const handleConfirmDeleteUserGlobally = async (target: Profile) => {
+    if (!canGlobalDelete || !onDeleteUserGlobally) return;
+    if (isOwnerEmail(target.email) || target.id === currentUser.id) return;
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setDeletingUserId(target.id);
+    try {
+      await onDeleteUserGlobally(target.id);
+      setPendingDeleteUserId(null);
+      setStatusMsg(`${target.displayName}: ${t.settings.userDeletedSuccess}`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setDeletingUserId(null);
     }
   };
 
@@ -589,6 +616,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         >
                           {isEditing ? t.common.cancel : t.settings.adjustStats}
                         </button>
+
+                        {canGlobalDelete &&
+                          onDeleteUserGlobally &&
+                          !targetIsOwner &&
+                          u.id !== currentUser.id &&
+                          (pendingDeleteUserId === u.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={deletingUserId === u.id}
+                                data-testid={`confirm-delete-user-${u.id}`}
+                                onClick={() => handleConfirmDeleteUserGlobally(u)}
+                                className="inline-flex min-h-[44px] items-center rounded-full bg-[#dc2626] px-3.5 py-1.5 text-xs font-bold text-[#ffffff] transition-opacity disabled:opacity-50 sm:min-h-[36px]"
+                              >
+                                {t.settings.confirmDeleteUserAction}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingDeleteUserId(null)}
+                                aria-label={t.common.cancel}
+                                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e2e6e3] text-[#5f6b65] hover:text-[#111815] sm:h-9 sm:w-9"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid={`delete-user-${u.id}`}
+                              aria-label={`${t.settings.deleteUserGlobally} ${u.displayName}`}
+                              onClick={() => setPendingDeleteUserId(u.id)}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#dc2626]/30 bg-[#fee2e2]/70 px-3 py-1.5 text-xs font-semibold text-[#dc2626] transition-colors hover:bg-[#dc2626] hover:text-[#ffffff] sm:min-h-[36px]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{t.settings.deleteUserGlobally}</span>
+                            </button>
+                          ))}
                       </div>
                     </div>
 

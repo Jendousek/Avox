@@ -9,8 +9,8 @@ import type {
   VocabItem,
   VocabPackage,
 } from '../types';
-import { computeStreakUpdate, generateClassCode } from '../utils/learningEngine';
-import { isOwnerEmail, resolveEffectiveRole } from '../utils/roles';
+import { computeStreakUpdate, generateClassCode, isSafeImageUrl } from '../utils/learningEngine';
+import { canDeleteUsersGlobally, isOwnerEmail, resolveEffectiveRole } from '../utils/roles';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 export interface WorkspaceSnapshot {
@@ -262,9 +262,9 @@ function buildSeedState(): LocalStoreState {
   ];
 
   const progress: UserProgress[] = [
-    { id: 'pr-1', userId: studentId, packageId: pkg1Id, completedSessions: 2, masteredItems: 6, bestAccuracy: 92, lastPracticedAt: yesterday + 'T14:00:00.000Z' },
-    { id: 'pr-3', userId: studentId, packageId: pkg2Id, completedSessions: 1, masteredItems: 2, bestAccuracy: 68, lastPracticedAt: yesterday + 'T15:00:00.000Z' },
-    { id: 'pr-2', userId: ownerId, packageId: pkg1Id, completedSessions: 4, masteredItems: 6, bestAccuracy: 96, lastPracticedAt: yesterday + 'T16:30:00.000Z' },
+    { id: 'pr-1', userId: studentId, packageId: pkg1Id, completedSessions: 2, masteredItems: 50, bestAccuracy: 92, lastPracticedAt: yesterday + 'T14:00:00.000Z' },
+    { id: 'pr-3', userId: studentId, packageId: pkg2Id, completedSessions: 0, masteredItems: 12, bestAccuracy: 68, lastPracticedAt: yesterday + 'T15:00:00.000Z' },
+    { id: 'pr-2', userId: ownerId, packageId: pkg1Id, completedSessions: 4, masteredItems: 50, bestAccuracy: 96, lastPracticedAt: yesterday + 'T16:30:00.000Z' },
   ];
 
   return {
@@ -480,6 +480,7 @@ export const dataService = {
       term: String(i.term),
       translation: String(i.translation),
       exampleSentence: String(i.example_sentence ?? ''),
+      imageUrl: typeof i.image_url === 'string' && isSafeImageUrl(i.image_url) ? i.image_url.trim() : null,
       position: Number(i.position ?? 0),
     }));
 
@@ -1177,7 +1178,7 @@ export const dataService = {
       sourceLang: string;
       targetLang: string;
       dueDate: string | null;
-      items: Array<{ term: string; translation: string; exampleSentence: string }>;
+      items: Array<{ term: string; translation: string; exampleSentence: string; imageUrl?: string | null }>;
     }
   ): Promise<WorkspaceSnapshot> {
     if (!isOwnerEmail(actor.email) && actor.role !== 'teacher') {
@@ -1208,10 +1209,19 @@ export const dataService = {
         term: item.term,
         translation: item.translation,
         example_sentence: item.exampleSentence,
+        image_url: isSafeImageUrl(item.imageUrl) ? item.imageUrl!.trim() : null,
         position: idx,
       }));
       const { error: itemsErr } = await supabase.from('vocabulary_items').insert(rows);
-      if (itemsErr) throw new Error(itemsErr.message);
+      if (itemsErr) {
+        if (itemsErr.message.toLowerCase().includes('image_url')) {
+          const fallbackRows = rows.map(({ image_url: _omit, ...rest }) => rest);
+          const { error: fbErr } = await supabase.from('vocabulary_items').insert(fallbackRows);
+          if (fbErr) throw new Error(fbErr.message);
+        } else {
+          throw new Error(itemsErr.message);
+        }
+      }
 
       return this.fetchRemoteSnapshot(actor.id);
     }
@@ -1243,6 +1253,7 @@ export const dataService = {
         term: item.term,
         translation: item.translation,
         exampleSentence: item.exampleSentence,
+        imageUrl: isSafeImageUrl(item.imageUrl) ? item.imageUrl!.trim() : null,
         position: idx,
       });
     });
@@ -1261,7 +1272,7 @@ export const dataService = {
       sourceLang: string;
       targetLang: string;
       dueDate: string | null;
-      items: Array<{ term: string; translation: string; exampleSentence: string }>;
+      items: Array<{ term: string; translation: string; exampleSentence: string; imageUrl?: string | null }>;
     }
   ): Promise<WorkspaceSnapshot> {
     if (!isOwnerEmail(actor.email) && actor.role !== 'teacher') {
@@ -1291,10 +1302,19 @@ export const dataService = {
         term: item.term,
         translation: item.translation,
         example_sentence: item.exampleSentence,
+        image_url: isSafeImageUrl(item.imageUrl) ? item.imageUrl!.trim() : null,
         position: idx,
       }));
       const { error: itemsErr } = await supabase.from('vocabulary_items').insert(rows);
-      if (itemsErr) throw new Error(itemsErr.message);
+      if (itemsErr) {
+        if (itemsErr.message.toLowerCase().includes('image_url')) {
+          const fallbackRows = rows.map(({ image_url: _omit, ...rest }) => rest);
+          const { error: fbErr } = await supabase.from('vocabulary_items').insert(fallbackRows);
+          if (fbErr) throw new Error(fbErr.message);
+        } else {
+          throw new Error(itemsErr.message);
+        }
+      }
 
       return this.fetchRemoteSnapshot(actor.id);
     }
@@ -1325,6 +1345,7 @@ export const dataService = {
         term: item.term,
         translation: item.translation,
         exampleSentence: item.exampleSentence,
+        imageUrl: isSafeImageUrl(item.imageUrl) ? item.imageUrl!.trim() : null,
         position: idx,
       });
     });
@@ -1600,6 +1621,65 @@ export const dataService = {
       ...state.profiles[idx],
       role: newRole,
     };
+    writeLocalState(state);
+    const updatedActor = state.profiles.find((p) => p.id === actor.id) ?? actor;
+    return this.filterSnapshotForUser(state, updatedActor);
+  },
+
+  // STRICTLY ADMIN-ONLY (3 whitelisted emails): Globally remove/delete a user account & records
+  async deleteUserGlobally(
+    actor: Profile,
+    targetUserId: string
+  ): Promise<WorkspaceSnapshot> {
+    if (!canDeleteUsersGlobally(actor.email)) {
+      throw new Error('Forbidden: Only designated admin emails can remove users globally.');
+    }
+    if (!targetUserId) {
+      throw new Error('Target user ID is required.');
+    }
+    if (targetUserId === actor.id) {
+      throw new Error('Cannot delete your own active administrator account.');
+    }
+
+    if (supabase) {
+      const { error } = await supabase.rpc('delete_user_globally', {
+        p_target_user_id: targetUserId,
+      });
+      if (error) throw new Error(error.message);
+      return this.fetchRemoteSnapshot(actor.id);
+    }
+
+    const state = readLocalState();
+    const target = state.profiles.find((p) => p.id === targetUserId);
+    if (!target) throw new Error('User not found.');
+    if (isOwnerEmail(target.email)) {
+      throw new Error('Cannot delete a designated administrator account.');
+    }
+
+    const ownedClassIds = new Set(
+      state.classes.filter((c) => c.teacherId === targetUserId).map((c) => c.id)
+    );
+    const ownedPkgIds = new Set(
+      state.packages
+        .filter((p) => p.teacherId === targetUserId || ownedClassIds.has(p.classId))
+        .map((p) => p.id)
+    );
+
+    state.profiles = state.profiles.filter((p) => p.id !== targetUserId);
+    state.authAccounts = state.authAccounts.filter((a) => a.userId !== targetUserId);
+    state.classMembers = state.classMembers.filter(
+      (cm) => cm.userId !== targetUserId && !ownedClassIds.has(cm.classId)
+    );
+    state.classes = state.classes.filter((c) => !ownedClassIds.has(c.id));
+    state.packages = state.packages.filter((p) => !ownedPkgIds.has(p.id));
+    state.vocabItems = state.vocabItems.filter((v) => !ownedPkgIds.has(v.packageId));
+    state.progress = state.progress.filter(
+      (pr) => pr.userId !== targetUserId && !ownedPkgIds.has(pr.packageId)
+    );
+    state.mistakes = (state.mistakes ?? []).filter(
+      (m) => m.userId !== targetUserId && !ownedPkgIds.has(m.packageId)
+    );
+
     writeLocalState(state);
     const updatedActor = state.profiles.find((p) => p.id === actor.id) ?? actor;
     return this.filterSnapshotForUser(state, updatedActor);

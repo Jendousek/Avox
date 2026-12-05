@@ -25,10 +25,11 @@ import {
   Trees,
   Utensils,
 } from 'lucide-react';
-import type { VisualAssetId } from '../utils/learningEngine';
+import { isSafeImageUrl, type VisualAssetId } from '../utils/learningEngine';
 
 interface VisualAssetCardProps {
   assetId: VisualAssetId;
+  customImageUrl?: string | null;
   categoryLabel: string;
   meaningLabel: string;
   hasConcreteVisual: boolean;
@@ -203,6 +204,7 @@ function renderIllustrationSvg(assetId: VisualAssetId, label: string) {
 
 export const VisualAssetCard: React.FC<VisualAssetCardProps> = ({
   assetId,
+  customImageUrl,
   categoryLabel,
   meaningLabel,
   hasConcreteVisual,
@@ -210,16 +212,26 @@ export const VisualAssetCard: React.FC<VisualAssetCardProps> = ({
   onToggleHint,
   showHintButtonLabel,
 }) => {
-  const showMeaningCaption = !hasConcreteVisual || revealHint;
+  const safeCustomUrl = isSafeImageUrl(customImageUrl) ? customImageUrl!.trim() : null;
+  const showMeaningCaption = (!safeCustomUrl && !hasConcreteVisual) || revealHint;
 
   return (
     <div
       data-testid="visual-asset-card"
-      data-visual-asset={assetId}
+      data-visual-asset={safeCustomUrl ? 'custom-image' : assetId}
       className="flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-5 text-center sm:p-7"
     >
       <div className="flex items-center justify-center">
-        {renderIllustrationSvg(assetId, categoryLabel)}
+        {safeCustomUrl ? (
+          <img
+            src={safeCustomUrl}
+            alt={categoryLabel}
+            data-testid="visual-custom-image"
+            className="h-44 w-full max-w-[260px] rounded-2xl border border-[#e2e6e3] bg-[#ffffff] object-cover shadow-xs sm:h-52 sm:max-w-[320px]"
+          />
+        ) : (
+          renderIllustrationSvg(assetId, categoryLabel)
+        )}
       </div>
 
       <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#ffffff] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#5f6b65] border border-[#e2e6e3]">

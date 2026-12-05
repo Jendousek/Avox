@@ -35,6 +35,7 @@ import type {
 import {
   computeCheckpointStatus,
   getPackageMasteryState,
+  getSessionStepTarget,
   readTodayPoints,
 } from '../utils/learningEngine';
 import { isOwnerEmail } from '../utils/roles';
@@ -212,16 +213,26 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     return classPackages.map((pkg) => {
       const items = itemsByPackage.get(pkg.id) ?? [];
       const prog = progressMap.get(pkg.id);
+      const stepTarget = getSessionStepTarget(items.length);
+      const isLegacyCompleted = Boolean(
+        prog &&
+          prog.completedSessions >= 1 &&
+          items.length > 0 &&
+          prog.masteredItems >= items.length &&
+          prog.masteredItems < stepTarget
+      );
+      const effectiveTarget = isLegacyCompleted ? items.length : stepTarget;
       const masteryState = getPackageMasteryState(
         prog?.completedSessions ?? 0,
         prog?.masteredItems ?? 0,
         prog?.bestAccuracy ?? 0,
-        items.length
+        effectiveTarget
       );
       return {
         pkg,
         items,
         prog,
+        stepTarget,
         masteryState,
       };
     });
@@ -818,13 +829,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredPackages.map(({ pkg, items, prog, masteryState }) => {
+              {filteredPackages.map(({ pkg, items, prog, stepTarget, masteryState }) => {
                 const isCompleted = masteryState === 'completed';
                 const isMultiChecked = selectedMultiIds.has(pkg.id);
                 const effectiveMastered = isCompleted
-                  ? items.length
-                  : Math.min(prog?.masteredItems ?? 0, items.length);
-                const checkpoint = computeCheckpointStatus(effectiveMastered, items.length);
+                  ? stepTarget
+                  : Math.min(prog?.masteredItems ?? 0, stepTarget);
+                const checkpoint = computeCheckpointStatus(effectiveMastered, stepTarget);
 
                 return (
                   <article
@@ -911,7 +922,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                             <span className="tabular-nums text-[#111815]">
                               {t.classroomUi.checkpointProgress(
                                 effectiveMastered,
-                                items.length,
+                                stepTarget,
                                 checkpoint.percent
                               )}
                             </span>

@@ -771,6 +771,17 @@ export default function App() {
               const next = await dataService.deleteClassroom(currentUser, classId);
               setSnapshot(next);
             }}
+            onDeleteUserGlobally={
+              ownerEligible
+                ? async (targetUserId) => {
+                    const next = await dataService.deleteUserGlobally(
+                      currentUser,
+                      targetUserId
+                    );
+                    setSnapshot(next);
+                  }
+                : undefined
+            }
             t={t}
           />
         )}

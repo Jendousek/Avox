@@ -13,17 +13,21 @@ import {
   calculateAwardedPoints,
   computeCheckpointStatus,
   computeStreakUpdate,
+  createBalancedSessionSchedule,
   createRotatedQueue,
   deduplicateVocabItems,
   evaluateAnswerPoints,
   evaluateTranslation,
   getBasePointsForMode,
   getComboMultiplier,
+  getEffectiveCooldownWindow,
   getPackageMasteryState,
   getPointsPerCorrectAnswer,
   getPracticeModeCycle,
+  getSessionStepTarget,
   getStreakMilestoneBonus,
   getTargetLanguagePromptInstruction,
+  isSafeImageUrl,
   parseBulkVocabulary,
   parseOcrVocabulary,
   pickCooldownAwareItems,
@@ -33,6 +37,8 @@ import {
 import {
   canAccessOwnerCenter,
   canAccessTeacherStudio,
+  canDeleteUsersGlobally,
+  GLOBAL_ADMIN_EMAILS,
   isOwnerEmail,
   resolveEffectiveRole,
 } from './roles';
@@ -593,6 +599,97 @@ test('10-step word cooldown prevents immediate or premature repeats in >=12-word
   assert.equal(smallRestart[0].id, 'w-1');
   assert.equal(smallRestart[3].id, 'w-4');
 });
+
+test('createBalancedSessionSchedule generates balanced 50-step sequences for 3-word and 40-word sets with safe spacing', () => {
+  assert.equal(getSessionStepTarget(3), 50);
+  assert.equal(getSessionStepTarget(40), 50);
+  assert.equal(getSessionStepTarget(65), 65);
+  assert.equal(getEffectiveCooldownWindow(3), 2);
+  assert.equal(getEffectiveCooldownWindow(40), 10);
+
+  // 3-word set over 50 steps -> 16/17 counts each, zero back-to-back repeats
+  const threeWords: VocabItem[] = Array.from({ length: 3 }, (_, idx) => ({
+    id: `small-${idx + 1}`,
+    packageId: 'p-small',
+    term: `term-${idx + 1}`,
+    translation: `preklad-${idx + 1}`,
+    exampleSentence: '',
+    position: idx,
+  }));
+  const scheduleSmall = createBalancedSessionSchedule(threeWords, 50, {
+    rng: () => 0.42,
+  });
+  assert.equal(scheduleSmall.length, 50);
+  const smallCounts = new Map<string, number>();
+  for (let i = 0; i < scheduleSmall.length; i++) {
+    const id = scheduleSmall[i].id;
+    smallCounts.set(id, (smallCounts.get(id) ?? 0) + 1);
+    if (i > 0) {
+      assert.notEqual(scheduleSmall[i].id, scheduleSmall[i - 1].id);
+    }
+  }
+  for (const word of threeWords) {
+    const cnt = smallCounts.get(word.id) ?? 0;
+    assert.ok(cnt === 16 || cnt === 17, `Expected 16 or 17 for ${word.id}, got ${cnt}`);
+  }
+
+  // 40-word set over 50 steps -> 1/2 counts each, >= 10 steps gap between same word repeats
+  const fortyWords: VocabItem[] = Array.from({ length: 40 }, (_, idx) => ({
+    id: `big-${idx + 1}`,
+    packageId: 'p-big',
+    term: `word-${idx + 1}`,
+    translation: `slovo-${idx + 1}`,
+    exampleSentence: '',
+    position: idx,
+  }));
+  const scheduleBig = createBalancedSessionSchedule(fortyWords, 50, {
+    rng: () => 0.31,
+  });
+  assert.equal(scheduleBig.length, 50);
+  const lastSeenAt = new Map<string, number>();
+  const bigCounts = new Map<string, number>();
+  for (let i = 0; i < scheduleBig.length; i++) {
+    const id = scheduleBig[i].id;
+    bigCounts.set(id, (bigCounts.get(id) ?? 0) + 1);
+    const prevIdx = lastSeenAt.get(id);
+    if (prevIdx !== undefined) {
+      assert.ok(i - prevIdx >= 10, `Expected >= 10 step gap for ${id}, got ${i - prevIdx}`);
+    }
+    lastSeenAt.set(id, i);
+  }
+  for (const word of fortyWords) {
+    const cnt = bigCounts.get(word.id) ?? 0;
+    assert.ok(cnt === 1 || cnt === 2, `Expected 1 or 2 for ${word.id}, got ${cnt}`);
+  }
+});
+
+test('getPracticeModeCycle omits F_visual without custom images and isSafeImageUrl validates image URLs safely', () => {
+  const withoutImagesFirst = getPracticeModeCycle(true, '1pt', 6, false);
+  assert.equal(withoutImagesFirst.includes('F_visual'), false);
+  const withImagesFirst = getPracticeModeCycle(true, '1pt', 6, true);
+  assert.equal(withImagesFirst.includes('F_visual'), true);
+
+  const withoutImagesTwoPt = getPracticeModeCycle(false, '2pt', 6, false);
+  assert.equal(withoutImagesTwoPt.includes('F_visual'), false);
+
+  assert.equal(isSafeImageUrl('data:image/webp;base64,UklGRh4AAABXRUJQVlA4'), true);
+  assert.equal(isSafeImageUrl('https://cdn.example.com/apple.png'), true);
+  assert.equal(isSafeImageUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeImageUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
+  assert.equal(isSafeImageUrl('http://insecure.example.com/a.jpg'), false);
+});
+
+test('canDeleteUsersGlobally restricts global deletion strictly to the 3 designated admin emails', () => {
+  assert.equal(GLOBAL_ADMIN_EMAILS.length, 3);
+  assert.equal(canDeleteUsersGlobally('lotkojan8@gmail.com'), true);
+  assert.equal(canDeleteUsersGlobally(' ERNESTNOVAK254@GMAIL.COM '), true);
+  assert.equal(canDeleteUsersGlobally('janryba248@gmail.com'), true);
+
+  assert.equal(canDeleteUsersGlobally('teacher@lexiflow.demo'), false);
+  assert.equal(canDeleteUsersGlobally('student@lexiflow.demo'), false);
+  assert.equal(canDeleteUsersGlobally(undefined), false);
+});
+
 
 
 

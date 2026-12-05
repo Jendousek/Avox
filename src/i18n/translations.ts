@@ -182,6 +182,10 @@ export interface Translations {
     autoPlayAudioLabel: string;
     visualRevealHint: string;
     visualPromptTitle: string;
+    saveExitLockedWarning: string;
+    exitWithoutSavingBtn: string;
+    pointsUnlockAt50Hint: (pct: number) => string;
+    pendingPointsHint: (pts: number) => string;
     checkpointReached: (pct: number, mastered: number, total: number) => string;
     checkpointProgressLabel: (pct: number, mastered: number, total: number) => string;
     modeTypeLabels: {
@@ -342,6 +346,11 @@ export interface Translations {
     confirmRemoveMember: string;
     confirmRemoveAction: string;
     memberRemovedSuccess: string;
+    imageHeader: string;
+    uploadImage: string;
+    removeImage: string;
+    imageUploadHint: string;
+    customImagesCount: (count: number) => string;
   };
   settings: {
     title: string;
@@ -386,6 +395,10 @@ export interface Translations {
     allClassrooms: (count: number) => string;
     instructor: string;
     codeLabel: string;
+    deleteUserGlobally: string;
+    confirmDeleteUser: string;
+    confirmDeleteUserAction: string;
+    userDeletedSuccess: string;
   };
   stealth: {
     title: string;
@@ -608,8 +621,12 @@ const cs: Translations = {
     autoPlayAudioLabel: 'Automaticky přehrávat zvuk',
     visualRevealHint: 'Zobrazit význam (nápověda)',
     visualPromptTitle: 'Poznávání obrázků',
+    saveExitLockedWarning: 'Uložení pokroku a připsání bodů se odemyká až od 50 % lekce (nebo při 100 % dokončení). Pokud odejdeš dříve, získáš 0 bodů.',
+    exitWithoutSavingBtn: 'Odejít bez uložení (0 bodů)',
+    pointsUnlockAt50Hint: (pct) => `Body se přičtou při dosažení 50 % (nyní ${pct} %)`,
+    pendingPointsHint: (pts) => `+${pts} b. čeká na 50 %`,
     checkpointReached: (pct, mastered, total) =>
-      `Milník ${pct}% splněn (${mastered}/${total} slovíček)`,
+      `Milník ${pct}% splněn (${mastered}/${total} kroků)`,
     checkpointProgressLabel: (pct, mastered, total) =>
       `Postup: ${pct}% (${mastered}/${total})`,
     modeTypeLabels: {
@@ -687,7 +704,7 @@ const cs: Translations = {
     classLabelPrefix: 'Třída',
     unlimitedHeroSub: 'Neomezené procvičování slovní zásoby',
     checkpointProgress: (mastered, total, pct) =>
-      `${mastered}/${total} slovíček (${pct}%)`,
+      `${mastered}/${total} kroků (${pct}%)`,
   },
   leaderboard: {
     title: 'Žebříček třídy',
@@ -773,6 +790,12 @@ const cs: Translations = {
     confirmRemoveMember: 'Opravdu chceš odebrat tohoto uživatele ze skupiny?',
     confirmRemoveAction: 'Odebrat uživatele',
     memberRemovedSuccess: 'Uživatel byl odebrán ze skupiny.',
+    imageHeader: 'Obrázek (volitelné)',
+    uploadImage: 'Nahrát obrázek',
+    removeImage: 'Odebrat obrázek',
+    imageUploadHint: 'Volitelné vlastní obrázky se zobrazí v režimu „Poznej co je na obrázku“. Pokud žádný nenahraješ, režim se automaticky přeskočí.',
+    customImagesCount: (count) =>
+      count === 1 ? '1 vlastní obrázek' : count < 5 ? `${count} vlastní obrázky` : `${count} vlastních obrázků`,
   },
   settings: {
     title: 'Nastavení',
@@ -817,6 +840,10 @@ const cs: Translations = {
     allClassrooms: (count) => `Všechny třídy (${count})`,
     instructor: 'Vyučující',
     codeLabel: 'Kód',
+    deleteUserGlobally: 'Smazat uživatele',
+    confirmDeleteUser: 'Trvale odstranit účet?',
+    confirmDeleteUserAction: 'Potvrdit smazání',
+    userDeletedSuccess: 'Uživatel byl globálně odstraněn.',
   },
   stealth: {
     title: 'Rozpis bodů',
@@ -1038,8 +1065,12 @@ const en: Translations = {
     autoPlayAudioLabel: 'Auto-play audio',
     visualRevealHint: 'Show meaning (hint)',
     visualPromptTitle: 'Image recognition',
+    saveExitLockedWarning: 'Saving progress and awarding points unlocks once you reach 50% (or 100% completion). Leaving earlier awards 0 points.',
+    exitWithoutSavingBtn: 'Exit without saving (0 pts)',
+    pointsUnlockAt50Hint: (pct) => `Points unlock at 50% checkpoint (${pct}% now)`,
+    pendingPointsHint: (pts) => `+${pts} pts pending 50%`,
     checkpointReached: (pct, mastered, total) =>
-      `${pct}% milestone reached (${mastered}/${total} words)`,
+      `${pct}% milestone reached (${mastered}/${total} steps)`,
     checkpointProgressLabel: (pct, mastered, total) =>
       `Progress: ${pct}% (${mastered}/${total})`,
     modeTypeLabels: {
@@ -1117,7 +1148,7 @@ const en: Translations = {
     classLabelPrefix: 'Class',
     unlimitedHeroSub: 'Unlimited vocabulary practice',
     checkpointProgress: (mastered, total, pct) =>
-      `${mastered}/${total} words (${pct}%)`,
+      `${mastered}/${total} steps (${pct}%)`,
   },
   leaderboard: {
     title: 'Classroom Leaderboard',
@@ -1203,6 +1234,12 @@ const en: Translations = {
     confirmRemoveMember: 'Are you sure you want to remove this user from the group?',
     confirmRemoveAction: 'Remove Member',
     memberRemovedSuccess: 'Member removed from group.',
+    imageHeader: 'Image (optional)',
+    uploadImage: 'Upload image',
+    removeImage: 'Remove image',
+    imageUploadHint: 'Optional custom images power the Image Recognition mode. Lessons with no uploaded images automatically skip that mode.',
+    customImagesCount: (count) =>
+      count === 1 ? '1 custom image' : `${count} custom images`,
   },
   settings: {
     title: 'Settings',
@@ -1247,6 +1284,10 @@ const en: Translations = {
     allClassrooms: (count) => `All Classrooms (${count})`,
     instructor: 'Instructor',
     codeLabel: 'Code',
+    deleteUserGlobally: 'Delete user',
+    confirmDeleteUser: 'Permanently delete?',
+    confirmDeleteUserAction: 'Confirm delete',
+    userDeletedSuccess: 'User permanently deleted.',
   },
   stealth: {
     title: 'Points Breakdown',

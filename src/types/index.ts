@@ -80,6 +80,7 @@ export interface VocabItem {
   term: string;
   translation: string;
   exampleSentence: string;
+  imageUrl?: string | null;
   position: number;
 }
 

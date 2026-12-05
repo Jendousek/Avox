@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
   ChevronDown,
   ChevronUp,
+  ImagePlus,
   Link2,
   Pencil,
   Plus,
@@ -23,7 +24,11 @@ import {
   type VocabItem,
   type VocabPackage,
 } from '../types';
-import { parseBulkVocabulary, parseOcrVocabulary } from '../utils/learningEngine';
+import {
+  isSafeImageUrl,
+  parseBulkVocabulary,
+  parseOcrVocabulary,
+} from '../utils/learningEngine';
 import { isOwnerEmail } from '../utils/roles';
 import { speakWord } from '../utils/sound';
 import { UserAvatarWithStatus } from './UserAvatarWithStatus';
@@ -32,6 +37,59 @@ interface DraftVocabRow {
   term: string;
   translation: string;
   exampleSentence: string;
+  imageUrl?: string | null;
+}
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+]);
+
+async function compressWordImageFile(file: File): Promise<string> {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+    throw new Error('Unsupported image format. Use PNG, JPG, WEBP, or GIF.');
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('Image file is too large (max 10 MB).');
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to load image file.'));
+      el.src = objectUrl;
+    });
+
+    const maxDim = 480;
+    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Canvas image processing is unavailable.');
+    }
+    ctx.drawImage(img, 0, 0, width, height);
+
+    let dataUrl = canvas.toDataURL('image/webp', 0.82);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    }
+    if (!isSafeImageUrl(dataUrl)) {
+      throw new Error('Processed image failed safety validation.');
+    }
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 const OCR_LANGUAGE_OPTIONS = [
@@ -216,17 +274,44 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   const [savingGroup, setSavingGroup] = useState(false);
   const [groupSaved, setGroupSaved] = useState(false);
 
+  const lessonEditorSectionRef = useRef<HTMLElement | null>(null);
+  const lessonTitleInputRef = useRef<HTMLInputElement | null>(null);
+
   const [pendingRemoveMemberId, setPendingRemoveMemberId] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [removeMemberError, setRemoveMemberError] = useState<string | null>(null);
 
+  const imageUrlByTermMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of tableRows) {
+      const key = row.term.trim().toLowerCase();
+      if (key && row.imageUrl && isSafeImageUrl(row.imageUrl)) {
+        map.set(key, row.imageUrl);
+      }
+    }
+    return map;
+  }, [tableRows]);
+
   const parsedBulkItems = useMemo(() => parseBulkVocabulary(bulkText), [bulkText]);
   const activeDraftItems = useMemo(() => {
     if (inputTab === 'table') {
-      return tableRows.filter((r) => r.term.trim() && r.translation.trim());
+      return tableRows
+        .filter((r) => r.term.trim() && r.translation.trim())
+        .map((r) => ({
+          ...r,
+          imageUrl: isSafeImageUrl(r.imageUrl) ? r.imageUrl : null,
+        }));
     }
-    return parsedBulkItems;
-  }, [inputTab, tableRows, parsedBulkItems]);
+    return parsedBulkItems.map((r) => ({
+      ...r,
+      imageUrl: imageUrlByTermMap.get(r.term.trim().toLowerCase()) ?? null,
+    }));
+  }, [inputTab, tableRows, parsedBulkItems, imageUrlByTermMap]);
+
+  const customImageCount = useMemo(
+    () => activeDraftItems.filter((it) => isSafeImageUrl(it.imageUrl)).length,
+    [activeDraftItems]
+  );
 
   const profileMap = useMemo(
     () => new Map(allProfiles.map((p) => [p.id, p])),
@@ -245,9 +330,14 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
   const handleSwitchInputTab = (nextTab: 'bulk' | 'table' | 'photo') => {
     if (nextTab === 'table' && inputTab === 'bulk') {
-      const parsed = parseBulkVocabulary(bulkText);
+      const parsed = parseBulkVocabulary(bulkText).map((r) => ({
+        ...r,
+        imageUrl: imageUrlByTermMap.get(r.term.trim().toLowerCase()) ?? null,
+      }));
       setTableRows(
-        parsed.length > 0 ? parsed : [{ term: '', translation: '', exampleSentence: '' }]
+        parsed.length > 0
+          ? parsed
+          : [{ term: '', translation: '', exampleSentence: '', imageUrl: null }]
       );
     } else if (nextTab === 'bulk' && inputTab === 'table') {
       setBulkText(serializeRowsToBulkText(tableRows));
@@ -359,6 +449,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
         term: v.term,
         translation: v.translation,
         exampleSentence: v.exampleSentence,
+        imageUrl: v.imageUrl ?? null,
       }));
     setEditingPackageId(pkg.id);
     setTargetClassId(pkg.classId);
@@ -367,11 +458,42 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     setTargetLang(pkg.targetLang);
     setOcrLang(mapTargetLangToOcrLang(pkg.targetLang));
     setDueDate(pkg.dueDate ?? '');
-    setTableRows(items.length > 0 ? items : [{ term: '', translation: '', exampleSentence: '' }]);
+    setTableRows(
+      items.length > 0
+        ? items
+        : [{ term: '', translation: '', exampleSentence: '', imageUrl: null }]
+    );
     setBulkText(serializeRowsToBulkText(items));
     setPkgError(null);
     setPkgSuccess(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.requestAnimationFrame(() => {
+      lessonEditorSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+      lessonTitleInputRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleRowWordImageUpload = async (
+    idx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPkgError(null);
+    try {
+      const compressed = await compressWordImageFile(file);
+      setTableRows((prev) => {
+        const next = [...prev];
+        if (!next[idx]) return prev;
+        next[idx] = { ...next[idx], imageUrl: compressed };
+        return next;
+      });
+    } catch (err) {
+      setPkgError(err instanceof Error ? err.message : 'Image upload failed.');
+    }
   };
 
   const handleCancelEdit = () => {
@@ -380,7 +502,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     setPkgDesc('');
     setDueDate('');
     setBulkText('');
-    setTableRows([{ term: '', translation: '', exampleSentence: '' }]);
+    setTableRows([{ term: '', translation: '', exampleSentence: '', imageUrl: null }]);
     setPkgError(null);
   };
 
@@ -665,7 +787,11 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
         </div>
 
         {/* Right: Vocabulary Lesson Creator / Editor */}
-        <section className="editorial-card p-4 sm:p-7 lg:col-span-7">
+        <section
+          ref={lessonEditorSectionRef}
+          data-testid="lesson-editor-section"
+          className="editorial-card scroll-mt-24 p-4 sm:p-7 lg:col-span-7"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e2e6e3] pb-4">
             <div className="min-w-0">
               <h2 className="text-xl font-bold text-[#111815]">
@@ -724,6 +850,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                   {t.studio.lessonTitle}
                 </label>
                 <input
+                  ref={lessonTitleInputRef}
                   id="pkg-title"
                   type="text"
                   value={pkgTitle}
@@ -840,9 +967,16 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                   </button>
                 </div>
 
-                <span className="tabular-nums rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-bold text-[#0e3b2c]">
-                  {t.studio.parsedPairs(activeDraftItems.length)}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="tabular-nums rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-bold text-[#0e3b2c]">
+                    {t.studio.parsedPairs(activeDraftItems.length)}
+                  </span>
+                  {customImageCount > 0 && (
+                    <span className="tabular-nums rounded-full bg-[#ede9fe] px-3 py-1 text-xs font-bold text-[#4c1d95]">
+                      {t.studio.customImagesCount(customImageCount)}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {inputTab === 'bulk' && (
@@ -863,13 +997,17 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
               {inputTab === 'table' && (
                 <div className="space-y-2.5">
+                  <p className="text-[11px] font-medium text-[#5f6b65]">
+                    {t.studio.imageUploadHint}
+                  </p>
                   <div className="max-h-72 overflow-x-auto overflow-y-auto rounded-2xl border border-[#e2e6e3] bg-[#ffffff]">
-                    <table className="w-full min-w-[500px] text-left text-xs">
+                    <table className="w-full min-w-[600px] text-left text-xs">
                       <thead className="border-b border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65]">
                         <tr>
                           <th className="px-3 py-2 font-bold">{t.studio.termHeader}</th>
                           <th className="px-3 py-2 font-bold">{t.studio.translationHeader}</th>
                           <th className="px-3 py-2 font-bold">{t.studio.exampleHeader}</th>
+                          <th className="px-3 py-2 font-bold">{t.studio.imageHeader}</th>
                           <th className="w-11 px-1 py-2" />
                         </tr>
                       </thead>
@@ -918,6 +1056,42 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                 className="w-full rounded-xl border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] focus:bg-[#ffffff] md:py-1.5 md:text-xs"
                               />
                             </td>
+                            <td className="p-1.5">
+                              {isSafeImageUrl(row.imageUrl) ? (
+                                <div className="flex items-center gap-1.5">
+                                  <img
+                                    src={row.imageUrl!}
+                                    alt={row.term || 'Word preview'}
+                                    className="h-9 w-9 shrink-0 rounded-lg border border-[#e2e6e3] object-cover"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const next = [...tableRows];
+                                      next[idx] = { ...next[idx], imageUrl: null };
+                                      setTableRows(next);
+                                    }}
+                                    aria-label={`${t.studio.removeImage} ${row.term}`}
+                                    title={t.studio.removeImage}
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#dc2626] hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 py-1 text-[11px] font-semibold text-[#5f6b65] transition-colors hover:border-[#7c3aed] hover:text-[#4c1d95]">
+                                  <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                  <span className="whitespace-nowrap">{t.studio.uploadImage}</span>
+                                  <input
+                                    type="file"
+                                    data-testid={`word-image-input-${idx}`}
+                                    accept="image/png,image/jpeg,image/webp,image/gif"
+                                    onChange={(e) => handleRowWordImageUpload(idx, e)}
+                                    className="sr-only"
+                                  />
+                                </label>
+                              )}
+                            </td>
                             <td className="p-1.5 text-center">
                               <button
                                 type="button"
@@ -926,7 +1100,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                                   setTableRows(
                                     next.length > 0
                                       ? next
-                                      : [{ term: '', translation: '', exampleSentence: '' }]
+                                      : [{ term: '', translation: '', exampleSentence: '', imageUrl: null }]
                                   );
                                 }}
                                 aria-label="Remove row"
@@ -945,7 +1119,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     onClick={() =>
                       setTableRows([
                         ...tableRows,
-                        { term: '', translation: '', exampleSentence: '' },
+                        { term: '', translation: '', exampleSentence: '', imageUrl: null },
                       ])
                     }
                     className="btn-pill-outline inline-flex min-h-[44px] items-center gap-1.5 px-4 text-xs font-semibold sm:min-h-[36px]"
@@ -1219,6 +1393,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         <button
                           type="button"
                           onClick={() => handleStartEditLesson(pkg)}
+                          data-testid={`edit-lesson-${pkg.id}`}
                           aria-label={`${t.studio.editLesson} ${pkg.title}`}
                           className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#5f6b65] transition-colors hover:bg-[#ede9fe] hover:text-[#4c1d95] sm:h-9 sm:w-9"
                         >
@@ -1242,14 +1417,23 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                             key={item.id}
                             className="flex items-center justify-between gap-2 py-2 text-xs"
                           >
-                            <div className="min-w-0">
-                              <span className="font-semibold text-[#111815]">
-                                {item.term}
-                              </span>
-                              <span className="mx-1.5 text-[#5f6b65]/50">—</span>
-                              <span className="font-medium text-[#5f6b65]">
-                                {item.translation}
-                              </span>
+                            <div className="flex min-w-0 items-center gap-2">
+                              {isSafeImageUrl(item.imageUrl) && (
+                                <img
+                                  src={item.imageUrl!}
+                                  alt={item.term}
+                                  className="h-7 w-7 shrink-0 rounded-lg border border-[#e2e6e3] object-cover"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <span className="font-semibold text-[#111815]">
+                                  {item.term}
+                                </span>
+                                <span className="mx-1.5 text-[#5f6b65]/50">—</span>
+                                <span className="font-medium text-[#5f6b65]">
+                                  {item.translation}
+                                </span>
+                              </div>
                             </div>
                             <button
                               type="button"

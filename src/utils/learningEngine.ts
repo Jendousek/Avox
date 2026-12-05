@@ -97,20 +97,57 @@ export const TWO_PT_EIGHT_CYCLE: EightModeType[] = [
 export function getPracticeModeCycle(
   isFirstCompletion: boolean,
   difficulty: PracticeDifficulty,
-  itemCount: number
+  itemCount: number,
+  hasCustomImages: boolean = true
 ): EightModeType[] {
   const allowPairs = itemCount >= 2;
+  let cycle: EightModeType[];
   if (isFirstCompletion) {
-    return allowPairs
+    cycle = allowPairs
       ? FIRST_COMPLETION_EIGHT_CYCLE
       : FIRST_COMPLETION_EIGHT_CYCLE.filter((m) => m !== 'C_pexeso' && m !== 'D_pairs');
+  } else if (difficulty === '2pt') {
+    cycle = TWO_PT_EIGHT_CYCLE;
+  } else {
+    cycle = allowPairs
+      ? ONE_PT_EIGHT_CYCLE
+      : ONE_PT_EIGHT_CYCLE.filter((m) => m !== 'C_pexeso' && m !== 'D_pairs');
   }
-  if (difficulty === '2pt') {
-    return TWO_PT_EIGHT_CYCLE;
+
+  return hasCustomImages ? cycle : cycle.filter((m) => m !== 'F_visual');
+}
+
+export const DEFAULT_SESSION_STEPS = 50;
+
+/**
+ * Decouples session length from raw word count so even small 3-word lessons
+ * run a full mixed practice sequence (default 50 steps) while larger sets (>50 words)
+ * cover at least every unique word once.
+ */
+export function getSessionStepTarget(
+  uniqueWordCount: number,
+  requestedSteps: number = DEFAULT_SESSION_STEPS
+): number {
+  if (!Number.isFinite(uniqueWordCount) || uniqueWordCount <= 0) return 0;
+  return Math.max(Math.max(1, Math.floor(requestedSteps)), Math.floor(uniqueWordCount));
+}
+
+/**
+ * Validates custom image URLs for safe rendering (strictly data:image raster base64 or https URLs).
+ */
+export function isSafeImageUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed)) {
+    return true;
   }
-  return allowPairs
-    ? ONE_PT_EIGHT_CYCLE
-    : ONE_PT_EIGHT_CYCLE.filter((m) => m !== 'C_pexeso' && m !== 'D_pairs');
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -315,6 +352,146 @@ export interface RotatableQueueEntry {
 }
 
 /**
+ * Computes the safe effective cooldown window scaled to set size so small sets
+ * (e.g. 3 words -> cooldown 2) rotate cleanly without deadlocking while larger sets
+ * enforce up to 10-step spacing.
+ */
+export function getEffectiveCooldownWindow(
+  uniqueWordCount: number,
+  cooldownWindow: number = WORD_COOLDOWN_WINDOW
+): number {
+  if (uniqueWordCount <= 1) return 0;
+  return Math.min(Math.max(1, cooldownWindow), Math.max(1, uniqueWordCount - 1));
+}
+
+/**
+ * Builds an evenly distributed multi-round schedule of `targetSteps` exercises
+ * across `items`:
+ * - Every unique word appears `floor(targetSteps/N)` or `ceil(targetSteps/N)` times.
+ * - Strictly avoids back-to-back repeats whenever `N > 1`.
+ * - Enforces up to `cooldownWindow` (default 10, scaled safely to `N - 1`) step spacing.
+ */
+export function createBalancedSessionSchedule(
+  items: VocabItem[],
+  targetSteps: number = DEFAULT_SESSION_STEPS,
+  options: {
+    recentWordIds?: string[];
+    missedWordIds?: Iterable<string>;
+    cooldownWindow?: number;
+    rng?: () => number;
+  } = {}
+): VocabItem[] {
+  const {
+    recentWordIds = [],
+    missedWordIds = [],
+    cooldownWindow = WORD_COOLDOWN_WINDOW,
+    rng = Math.random,
+  } = options;
+
+  const unique = deduplicateVocabItems(items);
+  if (unique.length === 0 || targetSteps <= 0) return [];
+  if (unique.length === 1) {
+    return Array.from({ length: targetSteps }, () => unique[0]);
+  }
+
+  const effectiveCooldown = getEffectiveCooldownWindow(unique.length, cooldownWindow);
+  const missedSet = new Set(missedWordIds);
+  const schedule: VocabItem[] = [];
+  const seededHistory = [...recentWordIds.slice(-effectiveCooldown * 2)];
+
+  const fullRounds = Math.floor(targetSteps / unique.length);
+  const remainder = targetSteps % unique.length;
+
+  const appendRound = (poolInput: VocabItem[]) => {
+    const roundStartIdx = schedule.length;
+    const pool = [...poolInput];
+
+    while (pool.length > 0) {
+      const combinedIds = [
+        ...seededHistory,
+        ...schedule.map((it) => it.id),
+      ];
+      const activeWindow = combinedIds.slice(-effectiveCooldown);
+      const recentRank = new Map<string, number>();
+      activeWindow.forEach((id, idx) => recentRank.set(id, idx));
+
+      const prevId = schedule.length > 0 ? schedule[schedule.length - 1].id : combinedIds[combinedIds.length - 1] ?? null;
+
+      let pickIdx = pool.findIndex((it) => !recentRank.has(it.id) && it.id !== prevId);
+      if (pickIdx < 0) {
+        // Fallback: pick oldest-seen item inside window that differs from prevId
+        let bestRank = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < pool.length; i++) {
+          if (prevId && pool[i].id === prevId) continue;
+          const rank = recentRank.get(pool[i].id) ?? -1;
+          if (rank < bestRank) {
+            bestRank = rank;
+            pickIdx = i;
+          }
+        }
+      }
+
+      if (pickIdx >= 0) {
+        const [chosen] = pool.splice(pickIdx, 1);
+        schedule.push(chosen);
+      } else {
+        // Only possible when pool.length === 1 and sole remaining item equals prevId:
+        // repair by swapping with an earlier safe slot inside the current round.
+        const soleItem = pool.pop()!;
+        let swapped = false;
+        for (let k = schedule.length - 2; k >= roundStartIdx; k--) {
+          const candidate = schedule[k];
+          const leftId = k > 0 ? schedule[k - 1].id : null;
+          const rightId = k + 1 < schedule.length ? schedule[k + 1].id : null;
+          if (
+            candidate.id !== prevId &&
+            soleItem.id !== leftId &&
+            soleItem.id !== rightId
+          ) {
+            schedule[k] = soleItem;
+            schedule.push(candidate);
+            swapped = true;
+            break;
+          }
+        }
+        if (!swapped) {
+          schedule.push(soleItem);
+        }
+      }
+    }
+  };
+
+  for (let r = 0; r < fullRounds; r++) {
+    const shuffled = shuffleFisherYates(unique, rng);
+    const ordered =
+      r === 0 && missedSet.size > 0
+        ? [
+            ...shuffled.filter((it) => missedSet.has(it.id)),
+            ...shuffled.filter((it) => !missedSet.has(it.id)),
+          ]
+        : shuffled;
+    appendRound(ordered);
+  }
+
+  if (remainder > 0) {
+    const recentTail = new Set(
+      [...seededHistory, ...schedule.map((it) => it.id)].slice(-effectiveCooldown)
+    );
+    const shuffled = shuffleFisherYates(unique, rng);
+    const nonRecent = shuffled.filter((it) => !recentTail.has(it.id));
+    const recentRest = shuffled.filter((it) => recentTail.has(it.id));
+    const partialPool = [
+      ...nonRecent.filter((it) => missedSet.has(it.id)),
+      ...nonRecent.filter((it) => !missedSet.has(it.id)),
+      ...recentRest,
+    ].slice(0, remainder);
+    appendRound(partialPool);
+  }
+
+  return schedule;
+}
+
+/**
  * Advances a session queue after an answer or multi-pair round while enforcing up to a
  * `cooldownWindow` (default 10) step gap before any shown/missed word reappears,
  * gracefully scaling down for smaller sets (< 10 unique words).
@@ -327,6 +504,7 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
     recentWordIds: string[];
     missedWordIds?: Set<string>;
     completedItemIds?: string[];
+    consumedItemId?: string | null;
     cooldownWindow?: number;
   }
 ): T[] {
@@ -336,14 +514,39 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
     recentWordIds,
     missedWordIds,
     completedItemIds,
+    consumedItemId = null,
     cooldownWindow = WORD_COOLDOWN_WINDOW,
   } = params;
 
   let nextQueue = [...queue];
 
   if (completedItemIds && completedItemIds.length > 0) {
-    const doneSet = new Set(completedItemIds);
-    nextQueue = nextQueue.filter((q) => !doneSet.has(q.item.id));
+    // Consume one occurrence per completed pair item so balanced multi-round queues stay intact
+    for (const doneId of completedItemIds) {
+      const idx = nextQueue.findIndex((q) => q.item.id === doneId);
+      if (idx >= 0) {
+        nextQueue.splice(idx, 1);
+      } else if (nextQueue.length > 0) {
+        nextQueue.shift();
+      }
+    }
+  } else if (consumedItemId && nextQueue.length > 0 && nextQueue[0].item.id !== consumedItemId) {
+    // e.g. F_visual picked an image-bearing word further down the queue
+    const idx = nextQueue.findIndex((q) => q.item.id === consumedItemId);
+    if (wasCorrect) {
+      if (idx >= 0) {
+        nextQueue.splice(idx, 1);
+      } else {
+        nextQueue.shift();
+      }
+    } else if (idx >= 0) {
+      const [missedEntry] = nextQueue.splice(idx, 1);
+      const retryEntry = { ...missedEntry, attemptCount: missedEntry.attemptCount + 1 };
+      const uniqueCount = new Set(nextQueue.map((q) => q.item.id)).size + 1;
+      const effectiveWin = getEffectiveCooldownWindow(uniqueCount, cooldownWindow);
+      const offset = Math.min(nextQueue.length, Math.max(effectiveWin, Math.ceil(nextQueue.length * 0.35)));
+      nextQueue.splice(offset, 0, retryEntry);
+    }
   } else if (nextQueue.length > 0) {
     const [head, ...rest] = nextQueue;
     if (wasCorrect) {
@@ -353,8 +556,7 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
         ...head,
         attemptCount: head.attemptCount + 1,
       };
-      // Space missed item by at least `cooldownWindow` steps when enough items remain,
-      // otherwise push to the back of the remaining queue.
+      // Space missed item by up to `cooldownWindow` steps scaled to remaining queue size
       const weightedOffset = Math.min(
         rest.length,
         Math.max(cooldownWindow, Math.ceil(rest.length * 0.5))
@@ -376,10 +578,10 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
     return nextQueue;
   }
 
-  // Build ordered recency rank over the last `cooldownWindow` steps
-  const effectiveWindow = Math.max(1, cooldownWindow);
+  // Build ordered recency rank over the full cooldown window (falling back to oldest-seen below if needed)
+  const fullWindow = Math.max(1, cooldownWindow);
   const dedupedRecent: string[] = [];
-  for (let i = Math.max(0, recentWordIds.length - effectiveWindow * 2); i < recentWordIds.length; i++) {
+  for (let i = Math.max(0, recentWordIds.length - fullWindow * 2); i < recentWordIds.length; i++) {
     const id = recentWordIds[i];
     const existingIdx = dedupedRecent.indexOf(id);
     if (existingIdx >= 0) dedupedRecent.splice(existingIdx, 1);
@@ -391,7 +593,7 @@ export function advanceRotationQueue<T extends RotatableQueueEntry>(
     dedupedRecent.push(lastWordId);
   }
 
-  const activeWindow = dedupedRecent.slice(-effectiveWindow);
+  const activeWindow = dedupedRecent.slice(-fullWindow);
   const recentRank = new Map<string, number>();
   activeWindow.forEach((id, idx) => {
     recentRank.set(id, idx);
