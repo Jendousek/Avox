@@ -43,6 +43,7 @@ import {
   getTargetLanguagePromptInstruction,
   isSafeImageUrl,
   pickCooldownAwareItems,
+  resolveUnfinishedLessonResumeSteps,
   resolveVisualPromptCue,
   WORD_COOLDOWN_WINDOW,
   type TranslateCheckResult,
@@ -194,6 +195,9 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       : '1pt';
 
   const isVirtualSession = isMistakeDrill || pkg.id === '__multi__';
+  const isQuickGame = Boolean(initialEightType);
+  const isUnfinishedLessonSession =
+    isFirstCompletionMode && !isVirtualSession && !isQuickGame;
   const uniqueItems = useMemo(() => deduplicateVocabItems(items), [items]);
   const itemsWithCustomImages = useMemo(
     () => uniqueItems.filter((it) => isSafeImageUrl(it.imageUrl)),
@@ -205,13 +209,15 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     ? Math.max(1, uniqueItems.length)
     : getSessionStepTarget(uniqueItems.length);
 
-  const initialCompletedSteps = useMemo(() => {
-    if (!isFirstCompletionMode || isVirtualSession || sessionTargetSteps <= 0) {
-      return 0;
-    }
-    const clamped = Math.max(0, Math.floor(initialMasteredCount));
-    return clamped > 0 && clamped < sessionTargetSteps ? clamped : 0;
-  }, [isFirstCompletionMode, isVirtualSession, sessionTargetSteps, initialMasteredCount]);
+  const initialCompletedSteps = useMemo(
+    () =>
+      resolveUnfinishedLessonResumeSteps({
+        isUnfinishedLesson: isUnfinishedLessonSession,
+        initialMasteredCount,
+        sessionTargetSteps,
+      }),
+    [isUnfinishedLessonSession, initialMasteredCount, sessionTargetSteps]
+  );
 
   const [difficulty, setDifficulty] = useState<PracticeDifficulty>(initialDifficulty);
   const [stepIndex, setStepIndex] = useState(0);
@@ -549,13 +555,21 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
     setSavingResult(true);
     try {
-      await onCompleteSession({
-        packageId: pkg.id,
-        pointsEarned: unsavedPoints,
-        accuracy,
-        masteredCount: completedItemCount,
-        fallbackPackageId: uniqueItems[0]?.packageId,
-      });
+      if (isQuickGame && onFlushPartialPoints) {
+        await onFlushPartialPoints({
+          packageId: pkg.id,
+          pointsEarned: unsavedPoints,
+          fallbackPackageId: uniqueItems[0]?.packageId,
+        });
+      } else {
+        await onCompleteSession({
+          packageId: pkg.id,
+          pointsEarned: unsavedPoints,
+          accuracy,
+          masteredCount: completedItemCount,
+          fallbackPackageId: uniqueItems[0]?.packageId,
+        });
+      }
       persistedPointsRef.current += unsavedPoints;
     } finally {
       setSavingResult(false);
@@ -569,7 +583,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   };
 
   const handleSaveAndExit = async () => {
-    if (!sessionFinished && !checkpointStatus.reached50) {
+    if (isUnfinishedLessonSession && !sessionFinished && !checkpointStatus.reached50) {
       setSaveBlockedWarning(true);
       return;
     }
@@ -582,13 +596,13 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     if (
       !sessionFinished &&
       onFlushPartialPoints &&
-      (unsaved > 0 || (isFirstCompletionMode && completedSteps > 0))
+      (unsaved > 0 || (isUnfinishedLessonSession && completedSteps > 0))
     ) {
       try {
         await onFlushPartialPoints({
           packageId: pkg.id,
           pointsEarned: unsaved,
-          masteredCount: isFirstCompletionMode ? completedSteps : undefined,
+          masteredCount: isUnfinishedLessonSession ? completedSteps : undefined,
           fallbackPackageId: uniqueItems[0]?.packageId,
         });
         persistedPointsRef.current += unsaved;
@@ -657,7 +671,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setSessionBonusPoints(nextBonusPoints);
     setTotalMastered(nextMastered);
 
-    if (wasCorrect && checkpointStatus.reached50) {
+    if (wasCorrect && (!isUnfinishedLessonSession || checkpointStatus.reached50)) {
       syncTodayEarnedDelta(nextSessionPoints);
     }
 
@@ -699,7 +713,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     });
 
     const nextSteps = Math.max(0, sessionTargetSteps - nextQueue.length);
-    if (nextSteps > prevSteps && sessionTargetSteps > 0) {
+    if (isUnfinishedLessonSession && nextSteps > prevSteps && sessionTargetSteps > 0) {
       const prevCp = computeCheckpointStatus(prevSteps, sessionTargetSteps);
       const nextCp = computeCheckpointStatus(nextSteps, sessionTargetSteps);
       if (nextCp.reached50) {
@@ -985,7 +999,10 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   const progressPct = checkpointStatus.percent;
 
-  const isScoringUnlocked = checkpointStatus.reached50 || sessionFinished;
+  const isScoringUnlocked =
+    !isUnfinishedLessonSession || checkpointStatus.reached50 || sessionFinished;
+  const canSaveAndExit =
+    !isUnfinishedLessonSession || checkpointStatus.reached50 || sessionFinished;
   const unlockedPoints = isScoringUnlocked ? sessionPoints : 0;
 
   const liveTotalPoints =
@@ -1105,41 +1122,47 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   animate={{ width: `${progressPct}%` }}
                   transition={{ type: 'spring', stiffness: 260, damping: 28 }}
                 />
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 left-1/4 top-0 w-0.5 bg-[#ffffff]/80"
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 left-1/2 top-0 w-0.5 bg-[#ffffff]/80"
-                />
+                {isUnfinishedLessonSession && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 left-1/4 top-0 w-0.5 bg-[#ffffff]/80"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 left-1/2 top-0 w-0.5 bg-[#ffffff]/80"
+                    />
+                  </>
+                )}
               </div>
               <div className="flex items-center justify-between text-[10px] font-bold tabular-nums">
                 <span data-testid="practice-progress-pct" className="text-[#5f6b65]">
                   {progressPct}%
                 </span>
-                <div className="flex items-center gap-1">
-                  <span
-                    data-testid="practice-cp-25"
-                    className={`rounded-full px-1.5 py-0.5 ${
-                      checkpointStatus.reached25
-                        ? 'bg-[#dcfce7] text-[#15803d]'
-                        : 'bg-[#f5f6f4] text-[#5f6b65]'
-                    }`}
-                  >
-                    25%
-                  </span>
-                  <span
-                    data-testid="practice-cp-50"
-                    className={`rounded-full px-1.5 py-0.5 ${
-                      checkpointStatus.reached50
-                        ? 'bg-[#dcfce7] text-[#15803d]'
-                        : 'bg-[#f5f6f4] text-[#5f6b65]'
-                    }`}
-                  >
-                    50%
-                  </span>
-                </div>
+                {isUnfinishedLessonSession && (
+                  <div className="flex items-center gap-1">
+                    <span
+                      data-testid="practice-cp-25"
+                      className={`rounded-full px-1.5 py-0.5 ${
+                        checkpointStatus.reached25
+                          ? 'bg-[#dcfce7] text-[#15803d]'
+                          : 'bg-[#f5f6f4] text-[#5f6b65]'
+                      }`}
+                    >
+                      25%
+                    </span>
+                    <span
+                      data-testid="practice-cp-50"
+                      className={`rounded-full px-1.5 py-0.5 ${
+                        checkpointStatus.reached50
+                          ? 'bg-[#dcfce7] text-[#15803d]'
+                          : 'bg-[#f5f6f4] text-[#5f6b65]'
+                      }`}
+                    >
+                      50%
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1922,7 +1945,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           )}
         </div>
 
-        {saveBlockedWarning && !checkpointStatus.reached50 && (
+        {saveBlockedWarning && !canSaveAndExit && (
           <div
             data-testid="save-exit-locked-warning"
             role="alert"
@@ -1949,21 +1972,21 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             onClick={handleSaveAndExit}
             data-testid="save-and-exit-btn"
             className={`flex min-h-[50px] flex-1 items-center justify-between px-5 text-xs font-bold uppercase tracking-[0.08em] disabled:opacity-60 sm:px-6 sm:text-sm ${
-              checkpointStatus.reached50
+              canSaveAndExit
                 ? 'btn-save-exit-glow text-[#ffffff]'
                 : 'rounded-full border border-[#e2e6e3] bg-[#e2e6e3]/75 text-[#5f6b65] transition-colors hover:border-[#7c3aed]/40 hover:text-[#111815]'
             }`}
           >
             <DoorOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t.practice.saveAndExit}</span>
-            {checkpointStatus.reached50 ? (
+            {canSaveAndExit ? (
               <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : (
               <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
           </button>
 
-          {!checkpointStatus.reached50 && (
+          {!canSaveAndExit && (
             <button
               type="button"
               onClick={handleExitWithoutSaving}

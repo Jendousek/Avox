@@ -263,6 +263,7 @@ export interface Translations {
     classLabelPrefix: string;
     unlimitedHeroSub: string;
     checkpointProgress: (mastered: number, total: number, pct: number) => string;
+    quickGameRequiresImages: string;
   };
   leaderboard: {
     title: string;
@@ -351,6 +352,10 @@ export interface Translations {
     removeImage: string;
     imageUploadHint: string;
     customImagesCount: (count: number) => string;
+    noImagesWarningTitle: string;
+    noImagesWarningBody: string;
+    noImagesGoUploadBtn: string;
+    noImagesConfirmBtn: string;
   };
   settings: {
     title: string;
@@ -705,6 +710,7 @@ const cs: Translations = {
     unlimitedHeroSub: 'Neomezené procvičování slovní zásoby',
     checkpointProgress: (mastered, total, pct) =>
       `${mastered}/${total} kroků (${pct}%)`,
+    quickGameRequiresImages: 'Bez obrázků',
   },
   leaderboard: {
     title: 'Žebříček třídy',
@@ -796,6 +802,11 @@ const cs: Translations = {
     imageUploadHint: 'Volitelné vlastní obrázky se zobrazí v režimu „Poznej co je na obrázku“. Pokud žádný nenahraješ, režim se automaticky přeskočí.',
     customImagesCount: (count) =>
       count === 1 ? '1 vlastní obrázek' : count < 5 ? `${count} vlastní obrázky` : `${count} vlastních obrázků`,
+    noImagesWarningTitle: 'Upozornění: Nenahrál jsi žádné obrázky',
+    noImagesWarningBody:
+      'K žádnému slovíčku nebyl nahrán vlastní obrázek. Pokud lekci uložíš bez obrázků, nebude obsahovat žádná cvičení „Poznávání obrázků“.',
+    noImagesGoUploadBtn: 'Vrátit se a nahrát obrázky',
+    noImagesConfirmBtn: 'Uložit lekci bez obrázků',
   },
   settings: {
     title: 'Nastavení',
@@ -1149,6 +1160,7 @@ const en: Translations = {
     unlimitedHeroSub: 'Unlimited vocabulary practice',
     checkpointProgress: (mastered, total, pct) =>
       `${mastered}/${total} steps (${pct}%)`,
+    quickGameRequiresImages: 'No images',
   },
   leaderboard: {
     title: 'Classroom Leaderboard',
@@ -1240,6 +1252,11 @@ const en: Translations = {
     imageUploadHint: 'Optional custom images power the Image Recognition mode. Lessons with no uploaded images automatically skip that mode.',
     customImagesCount: (count) =>
       count === 1 ? '1 custom image' : `${count} custom images`,
+    noImagesWarningTitle: 'Warning: No images uploaded',
+    noImagesWarningBody:
+      'You have not uploaded any custom images for this lesson. If you continue without images, no Image Recognition ("Poznávání obrázků") exercises will be included.',
+    noImagesGoUploadBtn: 'Go back & upload images',
+    noImagesConfirmBtn: 'Save without image exercises',
   },
   settings: {
     title: 'Settings',

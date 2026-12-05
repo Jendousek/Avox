@@ -1619,6 +1619,44 @@ export function computeCheckpointStatus(
 }
 
 /**
+ * Resolves the starting step count when resuming an unfinished lesson:
+ * - Strictly applies ONLY to unfinished lessons (`isUnfinishedLesson && !isLessonCompleted`).
+ * - Returns the exact 50% checkpoint step count if the learner has already reached/crossed 50%.
+ * - Otherwise returns 0 (start from the beginning, 0%).
+ * - QuickGames, completed lessons ("K procvičování"), and virtual drills always return 0.
+ */
+export function resolveUnfinishedLessonResumeSteps(params: {
+  isUnfinishedLesson: boolean;
+  initialMasteredCount: number;
+  sessionTargetSteps: number;
+  isLessonCompleted?: boolean;
+}): number {
+  const {
+    isUnfinishedLesson,
+    initialMasteredCount,
+    sessionTargetSteps,
+    isLessonCompleted = false,
+  } = params;
+
+  if (!isUnfinishedLesson || isLessonCompleted || sessionTargetSteps <= 1) {
+    return 0;
+  }
+
+  const clamped = Math.max(0, Math.floor(initialMasteredCount));
+  if (clamped <= 0) {
+    return 0;
+  }
+
+  const status = computeCheckpointStatus(clamped, sessionTargetSteps);
+  if (!status.reached50) {
+    return 0;
+  }
+
+  const checkpoint50Steps = Math.ceil(sessionTargetSteps / 2);
+  return checkpoint50Steps < sessionTargetSteps ? checkpoint50Steps : 0;
+}
+
+/**
  * Computes the 3-state hexagon mastery status for a vocabulary package:
  * - 'unstarted' (gray)
  * - 'in_progress' (amber/violet — partial checkpoints 1%..99%)

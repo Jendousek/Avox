@@ -36,7 +36,9 @@ import {
   computeCheckpointStatus,
   getPackageMasteryState,
   getSessionStepTarget,
+  isSafeImageUrl,
   readTodayPoints,
+  resolveUnfinishedLessonResumeSteps,
 } from '../utils/learningEngine';
 import { isOwnerEmail } from '../utils/roles';
 import {
@@ -250,6 +252,24 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     () => packagesWithMeta.filter((entry) => entry.masteryState === 'completed'),
     [packagesWithMeta]
   );
+
+  const visualQuickGamePkg = useMemo(() => {
+    const preferredOrder = [
+      ...practicePackages.map((e) => e.pkg),
+      ...classPackages,
+      ...packages,
+    ];
+    const seen = new Set<string>();
+    for (const candidate of preferredOrder) {
+      if (seen.has(candidate.id)) continue;
+      seen.add(candidate.id);
+      const pkgItems = itemsByPackage.get(candidate.id) ?? [];
+      if (pkgItems.some((it) => isSafeImageUrl(it.imageUrl))) {
+        return candidate;
+      }
+    }
+    return null;
+  }, [practicePackages, classPackages, packages, itemsByPackage]);
 
   const activeTabList =
     packageTab === 'todo' ? toCompletePackages : practicePackages;
@@ -622,7 +642,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     {t.classroomUi.quickGames}
                   </p>
                   <p className="text-xs text-[#5f6b65]">
-                    {t.classroomUi.gamesAvailable(8)}
+                    {t.classroomUi.gamesAvailable(visualQuickGamePkg ? 8 : 7)}
                   </p>
                 </div>
               </div>
@@ -834,7 +854,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 const isMultiChecked = selectedMultiIds.has(pkg.id);
                 const effectiveMastered = isCompleted
                   ? stepTarget
-                  : Math.min(prog?.masteredItems ?? 0, stepTarget);
+                  : resolveUnfinishedLessonResumeSteps({
+                      isUnfinishedLesson: true,
+                      initialMasteredCount: prog?.masteredItems ?? 0,
+                      sessionTargetSteps: stepTarget,
+                      isLessonCompleted: isCompleted,
+                    });
                 const checkpoint = computeCheckpointStatus(effectiveMastered, stepTarget);
 
                 return (
@@ -1461,29 +1486,44 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     { type: 'H_listening', diff: '2pt', label: t.practice.modeTypeLabels.H_listening },
                   ] as Array<{ type: EightModeType; diff: PracticeDifficulty; label: string }>
                 ).map((game) => {
-                  const targetPkg = classPackages[0] ?? packages[0];
+                  const defaultPkg =
+                    practicePackages[0]?.pkg ?? classPackages[0] ?? packages[0] ?? null;
+                  const targetPkg =
+                    game.type === 'F_visual' ? visualQuickGamePkg : defaultPkg;
+                  const missingImages = game.type === 'F_visual' && !targetPkg;
                   return (
                     <button
                       key={game.type}
                       type="button"
                       disabled={!targetPkg}
+                      data-testid={`quickgame-${game.type}`}
                       onClick={() => {
                         if (targetPkg) {
                           setQuickGamesOpen(false);
                           launchDifficulty(targetPkg, game.diff, game.type);
                         }
                       }}
-                      className="flex min-h-[48px] items-center justify-between gap-2 rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3 text-left text-xs font-semibold text-[#111815] transition-colors hover:border-[#7c3aed] hover:bg-[#ede9fe]"
+                      className={`flex min-h-[48px] items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left text-xs font-semibold transition-colors ${
+                        !targetPkg
+                          ? 'cursor-not-allowed border-[#e2e6e3] bg-[#f5f6f4]/60 text-[#5f6b65]/60'
+                          : 'border-[#e2e6e3] bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed] hover:bg-[#ede9fe]'
+                      }`}
                     >
                       <span className="min-w-0">{game.label}</span>
                       <span
                         className={`tabular-nums shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          game.diff === '2pt'
-                            ? 'bg-[#ede9fe] text-[#4c1d95]'
-                            : 'bg-[#dcfce7] text-[#0e3b2c]'
+                          missingImages
+                            ? 'bg-[#e2e6e3]/70 text-[#5f6b65]'
+                            : game.diff === '2pt'
+                              ? 'bg-[#ede9fe] text-[#4c1d95]'
+                              : 'bg-[#dcfce7] text-[#0e3b2c]'
                         }`}
                       >
-                        {game.diff === '2pt' ? '+2 b.' : '+1 b.'}
+                        {missingImages
+                          ? t.classroomUi.quickGameRequiresImages
+                          : game.diff === '2pt'
+                            ? '+2 b.'
+                            : '+1 b.'}
                       </span>
                     </button>
                   );
@@ -1637,11 +1677,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </div>
 
               <div className="mt-5 max-h-60 space-y-3 overflow-y-auto pr-1">
-                {packagesWithMeta.map(({ pkg, items, prog }) => {
-                  const pct =
-                    items.length > 0 && prog
-                      ? Math.min(100, Math.round((prog.masteredItems / items.length) * 100))
-                      : 0;
+                {packagesWithMeta.map(({ pkg, prog, stepTarget, masteryState }) => {
+                  const cp = computeCheckpointStatus(
+                    masteryState === 'completed' ? stepTarget : prog?.masteredItems ?? 0,
+                    stepTarget
+                  );
+                  const pct = masteryState === 'completed' ? 100 : cp.percent;
                   return (
                     <div key={pkg.id} className="space-y-1.5">
                       <div className="flex justify-between gap-2 text-xs">
@@ -1653,9 +1694,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                         </span>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-[#f5f6f4]">
-                        <div
+                        <motion.div
                           className="h-full rounded-full bg-gradient-to-r from-[#15803d] to-[#7c3aed]"
-                          style={{ width: `${pct}%` }}
+                          initial={false}
+                          animate={{ width: `${pct}%` }}
+                          transition={{ type: 'spring', stiffness: 260, damping: 28 }}
                         />
                       </div>
                     </div>

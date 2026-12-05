@@ -31,6 +31,7 @@ import {
   parseBulkVocabulary,
   parseOcrVocabulary,
   pickCooldownAwareItems,
+  resolveUnfinishedLessonResumeSteps,
   resolveVisualPromptCue,
   WORD_COOLDOWN_WINDOW,
 } from './learningEngine';
@@ -689,6 +690,104 @@ test('canDeleteUsersGlobally restricts global deletion strictly to the 3 designa
   assert.equal(canDeleteUsersGlobally('student@lexiflow.demo'), false);
   assert.equal(canDeleteUsersGlobally(undefined), false);
 });
+
+test('resolveUnfinishedLessonResumeSteps strictly resumes unfinished lessons at 0% below 50% and at 50% checkpoint once reached', () => {
+  // Unfinished lesson with 50 steps: < 25 starts at 0, >= 25 starts strictly at 25 (50% checkpoint)
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: true,
+      initialMasteredCount: 0,
+      sessionTargetSteps: 50,
+    }),
+    0
+  );
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: true,
+      initialMasteredCount: 12,
+      sessionTargetSteps: 50,
+    }),
+    0
+  );
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: true,
+      initialMasteredCount: 24,
+      sessionTargetSteps: 50,
+    }),
+    0
+  );
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: true,
+      initialMasteredCount: 25,
+      sessionTargetSteps: 50,
+    }),
+    25
+  );
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: true,
+      initialMasteredCount: 37,
+      sessionTargetSteps: 50,
+    }),
+    25
+  );
+
+  // Odd step count (e.g. 65 steps -> 50% checkpoint is 33)
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: true,
+      initialMasteredCount: 32,
+      sessionTargetSteps: 65,
+    }),
+    0
+  );
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: true,
+      initialMasteredCount: 33,
+      sessionTargetSteps: 65,
+    }),
+    33
+  );
+
+  // Strictly excluded for QuickGames, completed lessons ("K procvičování"), and mistake drills
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: false,
+      initialMasteredCount: 25,
+      sessionTargetSteps: 50,
+    }),
+    0
+  );
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: false,
+      initialMasteredCount: 50,
+      sessionTargetSteps: 50,
+    }),
+    0
+  );
+  assert.equal(
+    resolveUnfinishedLessonResumeSteps({
+      isUnfinishedLesson: true,
+      initialMasteredCount: 50,
+      sessionTargetSteps: 50,
+      isLessonCompleted: true,
+    }),
+    0
+  );
+});
+
+test('getPracticeModeCycle excludes F_visual for lessons with zero uploaded images across all sizes and difficulties', () => {
+  for (const itemCount of [1, 2, 6, 50]) {
+    assert.equal(getPracticeModeCycle(true, '1pt', itemCount, false).includes('F_visual'), false);
+    assert.equal(getPracticeModeCycle(false, '1pt', itemCount, false).includes('F_visual'), false);
+    assert.equal(getPracticeModeCycle(false, '2pt', itemCount, false).includes('F_visual'), false);
+  }
+});
+
 
 
 

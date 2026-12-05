@@ -609,12 +609,19 @@ export default function App() {
             packageLangMap={packageLangMap}
             isMistakeDrill={activePracticePkg.id === MISTAKES_PKG_ID}
             isFirstCompletion={activePracticeMode === 'first_completion'}
-            initialMasteredCount={
-              snapshot.progress.find(
+            initialMasteredCount={(() => {
+              if (activePracticeMode !== 'first_completion' || activeEightType) {
+                return 0;
+              }
+              const prog = snapshot.progress.find(
                 (pr) =>
                   pr.userId === currentUser.id && pr.packageId === activePracticePkg.id
-              )?.masteredItems ?? 0
-            }
+              );
+              if (!prog || prog.completedSessions >= 1) {
+                return 0;
+              }
+              return prog.masteredItems;
+            })()}
             initialMode={activePracticeMode}
             initialEightType={activeEightType}
             answerStreak={answerStreak}

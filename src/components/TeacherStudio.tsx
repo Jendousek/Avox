@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Camera,
   Check,
   ChevronDown,
@@ -258,6 +259,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   const [pkgError, setPkgError] = useState<string | null>(null);
   const [pkgSuccess, setPkgSuccess] = useState<string | null>(null);
   const [creatingPkg, setCreatingPkg] = useState(false);
+  const [noImagesWarningOpen, setNoImagesWarningOpen] = useState(false);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
@@ -276,6 +278,8 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
   const lessonEditorSectionRef = useRef<HTMLElement | null>(null);
   const lessonTitleInputRef = useRef<HTMLInputElement | null>(null);
+  const tableContainerRef = useRef<HTMLDivElement | null>(null);
+  const noImagesWarningRef = useRef<HTMLDivElement | null>(null);
 
   const [pendingRemoveMemberId, setPendingRemoveMemberId] = useState<string | null>(null);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
@@ -329,6 +333,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     '';
 
   const handleSwitchInputTab = (nextTab: 'bulk' | 'table' | 'photo') => {
+    setNoImagesWarningOpen(false);
     if (nextTab === 'table' && inputTab === 'bulk') {
       const parsed = parseBulkVocabulary(bulkText).map((r) => ({
         ...r,
@@ -466,6 +471,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     setBulkText(serializeRowsToBulkText(items));
     setPkgError(null);
     setPkgSuccess(null);
+    setNoImagesWarningOpen(false);
     window.requestAnimationFrame(() => {
       lessonEditorSectionRef.current?.scrollIntoView({
         behavior: 'smooth',
@@ -491,6 +497,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
         next[idx] = { ...next[idx], imageUrl: compressed };
         return next;
       });
+      setNoImagesWarningOpen(false);
     } catch (err) {
       setPkgError(err instanceof Error ? err.message : 'Image upload failed.');
     }
@@ -504,6 +511,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     setBulkText('');
     setTableRows([{ term: '', translation: '', exampleSentence: '', imageUrl: null }]);
     setPkgError(null);
+    setNoImagesWarningOpen(false);
   };
 
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -555,24 +563,10 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     setInputTab('table');
   };
 
-  const handleSavePackageSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeSavePackage = async () => {
     setPkgError(null);
     setPkgSuccess(null);
-
-    if (!activeClassForPkg) {
-      setPkgError(t.studio.noClassroomsAvailable);
-      return;
-    }
-    if (!pkgTitle.trim()) {
-      setPkgError(t.studio.lessonPlaceholder);
-      return;
-    }
-    if (activeDraftItems.length === 0) {
-      setPkgError(t.studio.bulkSubtitle);
-      return;
-    }
-
+    setNoImagesWarningOpen(false);
     setCreatingPkg(true);
     try {
       if (editingPackageId) {
@@ -604,12 +598,57 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
       setPkgDesc('');
       setDueDate('');
       setBulkText('');
-      setTableRows([{ term: '', translation: '', exampleSentence: '' }]);
+      setTableRows([{ term: '', translation: '', exampleSentence: '', imageUrl: null }]);
     } catch (err) {
       setPkgError(err instanceof Error ? err.message : 'Error');
     } finally {
       setCreatingPkg(false);
     }
+  };
+
+  const handleSavePackageSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPkgError(null);
+    setPkgSuccess(null);
+
+    if (!activeClassForPkg) {
+      setPkgError(t.studio.noClassroomsAvailable);
+      return;
+    }
+    if (!pkgTitle.trim()) {
+      setPkgError(t.studio.lessonPlaceholder);
+      return;
+    }
+    if (activeDraftItems.length === 0) {
+      setPkgError(t.studio.bulkSubtitle);
+      return;
+    }
+
+    if (customImageCount === 0 && !noImagesWarningOpen) {
+      setNoImagesWarningOpen(true);
+      window.requestAnimationFrame(() => {
+        noImagesWarningRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+        });
+      });
+      return;
+    }
+
+    await executeSavePackage();
+  };
+
+  const handleGoBackToUploadImages = () => {
+    setNoImagesWarningOpen(false);
+    if (inputTab !== 'table') {
+      handleSwitchInputTab('table');
+    }
+    window.requestAnimationFrame(() => {
+      tableContainerRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
   };
 
   const inspectedMembers = classMembers.filter(
@@ -996,7 +1035,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
               )}
 
               {inputTab === 'table' && (
-                <div className="space-y-2.5">
+                <div ref={tableContainerRef} className="space-y-2.5">
                   <p className="text-[11px] font-medium text-[#5f6b65]">
                     {t.studio.imageUploadHint}
                   </p>
@@ -1327,20 +1366,66 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
               </p>
             )}
 
-            <button
-              type="submit"
-              disabled={creatingPkg}
-              className="btn-pill-forest inline-flex h-12 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {creatingPkg
-                  ? t.studio.publishing
-                  : editingPackageId
-                    ? t.studio.saveLessonChanges
-                    : t.studio.publishLesson}
-              </span>
-            </button>
+            {noImagesWarningOpen ? (
+              <div
+                ref={noImagesWarningRef}
+                data-testid="no-images-warning"
+                role="alertdialog"
+                aria-labelledby="no-images-warning-title"
+                className="overflow-hidden rounded-2xl border-2 border-[#dc2626] bg-[#fef2f2] shadow-md"
+              >
+                <div className="flex items-center gap-2.5 bg-[#dc2626] px-4 py-3 text-[#ffffff]">
+                  <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <h3 id="no-images-warning-title" className="text-sm font-bold leading-snug">
+                    {t.studio.noImagesWarningTitle}
+                  </h3>
+                </div>
+                <div className="space-y-4 p-4">
+                  <p className="text-xs font-semibold leading-relaxed text-[#7f1d1d] sm:text-sm">
+                    {t.studio.noImagesWarningBody}
+                  </p>
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <button
+                      type="button"
+                      data-testid="no-images-go-back-btn"
+                      onClick={handleGoBackToUploadImages}
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border-2 border-[#dc2626] bg-[#ffffff] px-4 py-2 text-xs font-bold text-[#b91c1c] transition-colors hover:bg-[#fee2e2]"
+                    >
+                      <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t.studio.noImagesGoUploadBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="no-images-confirm-submit-btn"
+                      disabled={creatingPkg}
+                      onClick={executeSavePackage}
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#dc2626] px-4 py-2 text-xs font-bold text-[#ffffff] transition-colors hover:bg-[#b91c1c] disabled:opacity-50"
+                    >
+                      <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        {creatingPkg ? t.studio.publishing : t.studio.noImagesConfirmBtn}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="submit"
+                disabled={creatingPkg}
+                data-testid="studio-submit-lesson-btn"
+                className="btn-pill-forest inline-flex h-12 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {creatingPkg
+                    ? t.studio.publishing
+                    : editingPackageId
+                      ? t.studio.saveLessonChanges
+                      : t.studio.publishLesson}
+                </span>
+              </button>
+            )}
           </form>
         </section>
       </div>
