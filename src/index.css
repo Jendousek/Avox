@@ -105,13 +105,51 @@
     radial-gradient(circle at 14% 85%, rgba(21, 128, 61, 0.35) 0%, rgba(14, 59, 44, 0) 54%);
 }
 
+/* 3D Perspective & Card-Flip Utilities */
+.perspective-800 {
+  perspective: 800px;
+}
+
+.perspective-900 {
+  perspective: 900px;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+.flip-face-front {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(0deg) translateZ(1px);
+}
+
+.flip-face-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(180deg) translateZ(1px);
+}
+
 /* Tactile Pill Buttons */
 .btn-pill-forest {
   background-color: var(--green-deep);
   color: #ffffff;
   border: 1px solid var(--green-deep);
   border-radius: var(--radius-pill);
-  transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease;
 }
 
 .btn-pill-lime {
@@ -120,7 +158,7 @@
   border: 1px solid var(--green-lime);
   border-radius: var(--radius-pill);
   font-weight: 600;
-  transition: transform 0.22s var(--ease-spring), filter 0.2s ease;
+  transition: transform 0.22s var(--ease-spring), filter 0.2s ease, box-shadow 0.22s ease;
 }
 
 .btn-pill-violet {
@@ -129,7 +167,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   font-weight: 600;
-  transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, color 0.2s ease;
+  transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, color 0.2s ease, box-shadow 0.22s ease;
 }
 
 .btn-pill-outline {
@@ -137,7 +175,7 @@
   color: var(--ink);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-pill);
-  transition: transform 0.22s var(--ease-spring), border-color 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.22s var(--ease-spring), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.22s ease;
 }
 
 .btn-save-exit-glow {
@@ -157,48 +195,56 @@
 /* Hover effects strictly guarded for pointer devices (zero sticky touch hovers) */
 @media (hover: hover) and (pointer: fine) {
   .editorial-card-hover:hover {
-    transform: translateY(-3px);
+    transform: perspective(900px) translateY(-3px) rotateX(1.5deg);
     border-color: var(--green-brand);
     box-shadow: 0 12px 28px -14px rgba(14, 59, 44, 0.16);
   }
+  .editorial-card-border-hover:hover {
+    border-color: var(--green-brand);
+    box-shadow: 0 14px 30px -14px rgba(14, 59, 44, 0.18);
+  }
   .editorial-lift:hover {
-    transform: translateY(-4px);
+    transform: perspective(900px) translateY(-4px) rotateX(1.5deg);
   }
   .btn-pill-forest:hover:not(:disabled) {
     background-color: var(--green-brand);
     border-color: var(--green-brand);
-    transform: translateY(-2px);
+    box-shadow: 0 10px 20px -10px rgba(14, 59, 44, 0.45);
+    transform: perspective(600px) translateY(-2px) rotateX(2deg);
   }
   .btn-pill-lime:hover:not(:disabled) {
     filter: brightness(1.04);
-    transform: translateY(-2px);
+    box-shadow: 0 10px 20px -10px rgba(14, 59, 44, 0.35);
+    transform: perspective(600px) translateY(-2px) rotateX(2deg);
   }
   .btn-pill-violet:hover:not(:disabled) {
     background-color: var(--violet-brand);
     color: #ffffff;
-    transform: translateY(-2px);
+    box-shadow: 0 10px 20px -10px rgba(76, 29, 149, 0.38);
+    transform: perspective(600px) translateY(-2px) rotateX(2deg);
   }
   .btn-pill-outline:hover:not(:disabled) {
     border-color: var(--green-deep);
     background-color: var(--surface);
-    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -12px rgba(17, 24, 21, 0.25);
+    transform: perspective(600px) translateY(-2px) rotateX(2deg);
   }
   .btn-save-exit-glow:hover:not(:disabled) {
     background-color: #166534;
     border-color: #4ade80;
     box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.42), 0 12px 26px -4px rgba(21, 128, 61, 0.7);
-    transform: translateY(-2px);
+    transform: perspective(600px) translateY(-2px) rotateX(2deg);
   }
 }
 
-/* Crisp tactile feedback on tap/click */
+/* Crisp tactile 3D press feedback on tap/click */
 .btn-pill-forest:active:not(:disabled),
 .btn-pill-lime:active:not(:disabled),
 .btn-pill-violet:active:not(:disabled),
 .btn-pill-outline:active:not(:disabled),
 .btn-save-exit-glow:active:not(:disabled),
 .editorial-card-hover:active {
-  transform: scale(0.98);
+  transform: perspective(600px) translateY(1px) scale(0.98) rotateX(-2deg);
 }
 
 /* Horizontal scrollable pill strip with hidden scrollbar */
@@ -249,11 +295,29 @@
     animation: none;
   }
   .editorial-card,
+  .editorial-card-hover,
+  .editorial-lift,
+  .preserve-3d,
   .btn-pill-forest,
   .btn-pill-lime,
   .btn-pill-violet,
   .btn-pill-outline,
   .btn-save-exit-glow {
-    transition: none;
+    transition: none !important;
+  }
+  .editorial-card-hover:hover,
+  .editorial-lift:hover,
+  .btn-pill-forest:hover:not(:disabled),
+  .btn-pill-lime:hover:not(:disabled),
+  .btn-pill-violet:hover:not(:disabled),
+  .btn-pill-outline:hover:not(:disabled),
+  .btn-save-exit-glow:hover:not(:disabled),
+  .btn-pill-forest:active:not(:disabled),
+  .btn-pill-lime:active:not(:disabled),
+  .btn-pill-violet:active:not(:disabled),
+  .btn-pill-outline:active:not(:disabled),
+  .btn-save-exit-glow:active:not(:disabled),
+  .editorial-card-hover:active {
+    transform: none !important;
   }
 }

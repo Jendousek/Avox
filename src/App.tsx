@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { Header } from './components/Header';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LandingPage } from './components/LandingPage';
@@ -504,7 +505,7 @@ export default function App() {
 
   if (!currentUser || !snapshot) {
     return (
-      <>
+      <MotionConfig reducedMotion="user">
         <LandingPage
           theme={preferences.theme}
           language={preferences.language}
@@ -529,7 +530,7 @@ export default function App() {
           t={t}
         />
         <OfflineIndicator t={t} />
-      </>
+      </MotionConfig>
     );
   }
 
@@ -553,8 +554,9 @@ export default function App() {
   };
 
   return (
-    <div className="editorial-stage relative min-h-[100dvh] bg-[#ffffff] text-[#111815]">
-      <LuxuryBackdrop />
+    <MotionConfig reducedMotion="user">
+      <div className="editorial-stage relative min-h-[100dvh] bg-[#ffffff] text-[#111815]">
+        <LuxuryBackdrop />
 
       {safeView !== 'practice' && (
         <Header
@@ -835,5 +837,6 @@ export default function App() {
 
       <OfflineIndicator t={t} />
     </div>
+    </MotionConfig>
   );
 }

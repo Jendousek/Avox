@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { Classroom, OwnerStealthBoosts, Profile } from '../types';
 
@@ -55,8 +56,6 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
-
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedDelta = Number.parseInt(pointDeltaStr, 10);
@@ -87,16 +86,27 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="points-breakdown-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-7">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="points-breakdown-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose();
+          }}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+            animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+            className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-7"
+          >
         <div className="flex items-start justify-between gap-4 border-b border-[#e2e6e3] pb-4">
           <div className="min-w-0">
             <h2
@@ -341,8 +351,10 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
               {boosts.liveOnlineAlerts ? t.common.on : t.common.off}
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+          </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

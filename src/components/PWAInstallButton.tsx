@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import type { Translations } from '../i18n/translations';
 
@@ -61,17 +62,27 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <span>{isIOS ? t.pwa.installIOS : t.pwa.addToHome}</span>
         </button>
 
-        {showIOSGuide && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pwa-guide-title"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowIOSGuide(false);
-            }}
-          >
-            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-sm overflow-y-auto p-5 text-[#111815] sm:p-6">
+        <AnimatePresence>
+          {showIOSGuide && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pwa-guide-title"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setShowIOSGuide(false);
+              }}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+                animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+                className="editorial-popup-panel max-h-[90dvh] w-full max-w-sm overflow-y-auto p-5 text-[#111815] sm:p-6"
+              >
               <div className="flex items-start justify-between gap-4 border-b border-[#e2e6e3] pb-4">
                 <h3
                   id="pwa-guide-title"
@@ -108,9 +119,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               >
                 {t.common.done}
               </button>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </>
     );
   }

@@ -15,7 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import {
   TARGET_LANGUAGES,
@@ -1672,17 +1672,27 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
       </div>
 
       {/* Edit Group Modal */}
-      {editGroupClass && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-group-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEditGroupClass(null);
-          }}
-        >
-          <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-6">
+      <AnimatePresence>
+        {editGroupClass && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-group-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setEditGroupClass(null);
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-6"
+            >
             <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-3.5">
               <h3 id="edit-group-modal-title" className="text-lg font-bold text-[#111815]">
                 {t.studio.editGroupTitle}
@@ -1782,9 +1792,10 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

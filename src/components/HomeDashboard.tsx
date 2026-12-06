@@ -47,6 +47,7 @@ import {
   stopSpeech,
 } from '../utils/sound';
 import { HexagonMasteryRow, SingleHexagon } from './HexagonBadge';
+import { Tilt3D } from './Tilt3D';
 import { UserAvatarWithStatus } from './UserAvatarWithStatus';
 
 interface HomeDashboardProps {
@@ -612,167 +613,179 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {/* Slovíčko dne */}
-            <button
-              type="button"
-              onClick={() => {
-                setWotdRevealed(false);
-                setWotdOpen(true);
-                if (wotdEntry && readAutoPlayAudioPref()) {
-                  speakWord(
-                    wotdEntry.item.term,
-                    wotdEntry.pkg?.targetLang ?? 'es-ES',
-                    { isAutoPlay: true }
-                  );
-                }
-              }}
-              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#dcfce7] text-[#15803d]">
-                  <Calendar className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#111815]">
-                    {t.classroomUi.wordOfDay}
-                  </p>
-                  <p className="truncate text-xs text-[#5f6b65]">
-                    {wotdEntry?.item.term ?? '—'}
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                  wotdDoneToday
-                    ? 'bg-[#dcfce7] text-[#15803d]'
-                    : 'border border-[#e2e6e3] bg-[#f5f6f4] text-transparent'
-                }`}
-                aria-label={wotdDoneToday ? t.classroomUi.wordOfDayDone : undefined}
-              >
-                {wotdDoneToday && <Check className="h-4 w-4 stroke-[2.5]" />}
-              </span>
-            </button>
-
-            {/* QuickGames */}
-            <button
-              type="button"
-              onClick={() => setQuickGamesOpen(true)}
-              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#7c3aed]">
-                  <Gamepad2 className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#111815]">
-                    {t.classroomUi.quickGames}
-                  </p>
-                  <p className="text-xs text-[#5f6b65]">
-                    {t.classroomUi.gamesAvailable(visualQuickGamePkg ? 8 : 7)}
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#7c3aed]" />
-            </button>
-
-            {/* Příběhy a kontext */}
-            <button
-              type="button"
-              onClick={() => {
-                setStoryIndex(0);
-                setStoriesOpen(true);
-                const firstStory = storyCards[0];
-                if (firstStory && readAutoPlayAudioPref()) {
-                  speakWord(
-                    firstStory.item.term,
-                    firstStory.pkg?.targetLang ?? 'es-ES',
-                    { isAutoPlay: true }
-                  );
-                }
-              }}
-              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#dcfce7] text-[#15803d]">
-                  <Sparkles className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#111815]">
-                    {t.classroomUi.aiStories}
-                  </p>
-                  <p className="truncate text-xs text-[#5f6b65]">
-                    {t.classroomUi.aiStoriesSub}
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#15803d]" />
-            </button>
-
-            {/* Moje poznámky */}
-            <button
-              type="button"
-              onClick={() => setNotesOpen(true)}
-              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#f5f6f4] text-[#0e3b2c]">
-                  <NotebookPen className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#111815]">
-                    {t.classroomUi.myNotes}
-                  </p>
-                  <p className="truncate text-xs text-[#5f6b65]">
-                    {notesText.trim() || t.classroomUi.notesPlaceholder}
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#0e3b2c]" />
-            </button>
-
-            {/* Moje grafy */}
-            <button
-              type="button"
-              onClick={() => setChartsOpen(true)}
-              className="editorial-card editorial-card-hover group flex items-center justify-between p-4 text-left"
-            >
-              <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#7c3aed]">
-                  <BarChart3 className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#111815]">
-                    {t.classroomUi.myCharts}
-                  </p>
-                  <p className="text-xs text-[#5f6b65]">
-                    {t.classroomUi.chartsSub}
-                  </p>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#7c3aed]" />
-            </button>
-
-            {/* Chybná slovíčka (optional drill tile when mistakes exist) */}
-            {mistakeVocabCount > 0 && (
+            <Tilt3D maxTilt={4} liftY={-3} className="h-full" innerClassName="h-full">
               <button
                 type="button"
-                onClick={() => onStartPracticeMistakes('multiple_choice')}
-                className="group flex items-center justify-between rounded-[1.5rem] border border-[#dc2626]/25 bg-[#fee2e2]/45 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#dc2626]"
+                onClick={() => {
+                  setWotdRevealed(false);
+                  setWotdOpen(true);
+                  if (wotdEntry && readAutoPlayAudioPref()) {
+                    speakWord(
+                      wotdEntry.item.term,
+                      wotdEntry.pkg?.targetLang ?? 'es-ES',
+                      { isAutoPlay: true }
+                    );
+                  }
+                }}
+                className="editorial-card editorial-card-border-hover group flex h-full w-full items-center justify-between p-4 text-left"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fee2e2] text-[#dc2626]">
-                    <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#dcfce7] text-[#15803d]">
+                    <Calendar className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-[#111815]">
-                      {t.classroomUi.mistakesQuickLabel}
+                      {t.classroomUi.wordOfDay}
                     </p>
-                    <p className="tabular-nums text-xs font-semibold text-[#dc2626]">
-                      {t.dashboard.cardsCount(mistakeVocabCount)}
+                    <p className="truncate text-xs text-[#5f6b65]">
+                      {wotdEntry?.item.term ?? '—'}
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-[#dc2626] transition-transform group-hover:translate-x-1" />
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                    wotdDoneToday
+                      ? 'bg-[#dcfce7] text-[#15803d]'
+                      : 'border border-[#e2e6e3] bg-[#f5f6f4] text-transparent'
+                  }`}
+                  aria-label={wotdDoneToday ? t.classroomUi.wordOfDayDone : undefined}
+                >
+                  {wotdDoneToday && <Check className="h-4 w-4 stroke-[2.5]" />}
+                </span>
               </button>
+            </Tilt3D>
+
+            {/* QuickGames */}
+            <Tilt3D maxTilt={4} liftY={-3} className="h-full" innerClassName="h-full">
+              <button
+                type="button"
+                onClick={() => setQuickGamesOpen(true)}
+                className="editorial-card editorial-card-border-hover group flex h-full w-full items-center justify-between p-4 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#7c3aed]">
+                    <Gamepad2 className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#111815]">
+                      {t.classroomUi.quickGames}
+                    </p>
+                    <p className="text-xs text-[#5f6b65]">
+                      {t.classroomUi.gamesAvailable(visualQuickGamePkg ? 8 : 7)}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#7c3aed]" />
+              </button>
+            </Tilt3D>
+
+            {/* Příběhy a kontext */}
+            <Tilt3D maxTilt={4} liftY={-3} className="h-full" innerClassName="h-full">
+              <button
+                type="button"
+                onClick={() => {
+                  setStoryIndex(0);
+                  setStoriesOpen(true);
+                  const firstStory = storyCards[0];
+                  if (firstStory && readAutoPlayAudioPref()) {
+                    speakWord(
+                      firstStory.item.term,
+                      firstStory.pkg?.targetLang ?? 'es-ES',
+                      { isAutoPlay: true }
+                    );
+                  }
+                }}
+                className="editorial-card editorial-card-border-hover group flex h-full w-full items-center justify-between p-4 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#dcfce7] text-[#15803d]">
+                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#111815]">
+                      {t.classroomUi.aiStories}
+                    </p>
+                    <p className="truncate text-xs text-[#5f6b65]">
+                      {t.classroomUi.aiStoriesSub}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#15803d]" />
+              </button>
+            </Tilt3D>
+
+            {/* Moje poznámky */}
+            <Tilt3D maxTilt={4} liftY={-3} className="h-full" innerClassName="h-full">
+              <button
+                type="button"
+                onClick={() => setNotesOpen(true)}
+                className="editorial-card editorial-card-border-hover group flex h-full w-full items-center justify-between p-4 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#f5f6f4] text-[#0e3b2c]">
+                    <NotebookPen className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#111815]">
+                      {t.classroomUi.myNotes}
+                    </p>
+                    <p className="truncate text-xs text-[#5f6b65]">
+                      {notesText.trim() || t.classroomUi.notesPlaceholder}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#0e3b2c]" />
+              </button>
+            </Tilt3D>
+
+            {/* Moje grafy */}
+            <Tilt3D maxTilt={4} liftY={-3} className="h-full" innerClassName="h-full">
+              <button
+                type="button"
+                onClick={() => setChartsOpen(true)}
+                className="editorial-card editorial-card-border-hover group flex h-full w-full items-center justify-between p-4 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#7c3aed]">
+                    <BarChart3 className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#111815]">
+                      {t.classroomUi.myCharts}
+                    </p>
+                    <p className="text-xs text-[#5f6b65]">
+                      {t.classroomUi.chartsSub}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#7c3aed]" />
+              </button>
+            </Tilt3D>
+
+            {/* Chybná slovíčka (optional drill tile when mistakes exist) */}
+            {mistakeVocabCount > 0 && (
+              <Tilt3D maxTilt={4} liftY={-3} className="h-full" innerClassName="h-full">
+                <button
+                  type="button"
+                  onClick={() => onStartPracticeMistakes('multiple_choice')}
+                  className="group flex h-full w-full items-center justify-between rounded-[1.5rem] border border-[#dc2626]/25 bg-[#fee2e2]/45 p-4 text-left transition-colors hover:border-[#dc2626]"
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#fee2e2] text-[#dc2626]">
+                      <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#111815]">
+                        {t.classroomUi.mistakesQuickLabel}
+                      </p>
+                      <p className="tabular-nums text-xs font-semibold text-[#dc2626]">
+                        {t.dashboard.cardsCount(mistakeVocabCount)}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-[#dc2626] transition-transform group-hover:translate-x-1" />
+                </button>
+              </Tilt3D>
             )}
           </div>
         </section>
@@ -888,11 +901,17 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 const checkpoint = computeCheckpointStatus(effectiveMastered, stepTarget);
 
                 return (
-                  <article
+                  <Tilt3D
                     key={pkg.id}
-                    data-testid={`package-card-${pkg.id}`}
-                    className="editorial-card editorial-card-hover flex min-w-0 flex-col justify-between p-5 sm:p-6"
+                    maxTilt={4}
+                    liftY={-3}
+                    className="h-full"
+                    innerClassName="h-full"
                   >
+                    <article
+                      data-testid={`package-card-${pkg.id}`}
+                      className="editorial-card editorial-card-border-hover flex h-full min-w-0 flex-col justify-between p-5 sm:p-6"
+                    >
                     <div>
                       {/* Top Status Pill + Hexagon Mastery Row */}
                       <div className="flex items-center justify-between gap-2">
@@ -1056,6 +1075,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       )}
                     </div>
                   </article>
+                  </Tilt3D>
                 );
               })}
             </div>
@@ -1348,9 +1368,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setNotesOpen(false);
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+            className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7"
+            >
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.myNotes}
@@ -1383,7 +1409,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   {t.common.save}
                 </button>
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1404,9 +1430,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 setWotdOpen(false);
               }
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+            className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-7">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-7"
+            >
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-bold text-[#0e3b2c]">
                   <Calendar className="h-3.5 w-3.5 text-[#15803d]" />
@@ -1425,33 +1457,63 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 </button>
               </div>
 
-              <div className="mt-5 rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-5 text-center sm:p-6">
-                <p className="break-words text-2xl font-bold text-[#111815] sm:text-3xl">
-                  {wotdEntry.item.term}
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    speakWord(wotdEntry.item.term, wotdEntry.pkg?.targetLang ?? 'es-ES')
-                  }
-                  className="btn-pill-outline mt-4 inline-flex min-h-[44px] items-center gap-2 px-5 text-xs font-semibold"
+              <div className="perspective-900 mt-5">
+                <motion.div
+                  initial={false}
+                  animate={{ rotateY: wotdRevealed ? 180 : 0 }}
+                  transition={{ type: 'spring', stiffness: 280, damping: 24, mass: 0.75 }}
+                  className="preserve-3d relative grid w-full"
                 >
-                  <Volume2 className="h-4 w-4 text-[#15803d]" />
-                  <span>{t.practice.pronounce}</span>
-                </button>
-
-                {wotdRevealed && (
-                  <div className="mt-5 border-t border-[#e2e6e3] pt-4">
-                    <p className="break-words text-lg font-bold text-[#15803d]">
-                      {wotdEntry.item.translation}
+                  <div
+                    aria-hidden={wotdRevealed}
+                    className="flip-face-front col-start-1 row-start-1 flex flex-col items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-5 text-center sm:p-6"
+                  >
+                    <p className="break-words text-2xl font-bold text-[#111815] sm:text-3xl">
+                      {wotdEntry.item.term}
                     </p>
-                    {wotdEntry.item.exampleSentence && (
-                      <p className="mt-1.5 text-xs italic text-[#5f6b65]">
-                        „{wotdEntry.item.exampleSentence}“
-                      </p>
-                    )}
+                    <button
+                      type="button"
+                      tabIndex={wotdRevealed ? -1 : undefined}
+                      onClick={() =>
+                        speakWord(wotdEntry.item.term, wotdEntry.pkg?.targetLang ?? 'es-ES')
+                      }
+                      className="btn-pill-outline mt-4 inline-flex min-h-[44px] items-center gap-2 px-5 text-xs font-semibold"
+                    >
+                      <Volume2 className="h-4 w-4 text-[#15803d]" />
+                      <span>{t.practice.pronounce}</span>
+                    </button>
                   </div>
-                )}
+
+                  <div
+                    aria-hidden={!wotdRevealed}
+                    className="flip-face-back col-start-1 row-start-1 flex flex-col items-center justify-center rounded-2xl border border-[#15803d]/35 bg-[#f5f6f4] p-5 text-center sm:p-6"
+                  >
+                    <p className="break-words text-xl font-bold text-[#111815] sm:text-2xl">
+                      {wotdEntry.item.term}
+                    </p>
+                    <div className="mt-3 w-full border-t border-[#e2e6e3] pt-3">
+                      <p className="break-words text-lg font-bold text-[#15803d]">
+                        {wotdEntry.item.translation}
+                      </p>
+                      {wotdEntry.item.exampleSentence && (
+                        <p className="mt-1.5 text-xs italic text-[#5f6b65]">
+                          „{wotdEntry.item.exampleSentence}“
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      tabIndex={!wotdRevealed ? -1 : undefined}
+                      onClick={() =>
+                        speakWord(wotdEntry.item.term, wotdEntry.pkg?.targetLang ?? 'es-ES')
+                      }
+                      className="btn-pill-outline mt-4 inline-flex min-h-[44px] items-center gap-2 px-5 text-xs font-semibold"
+                    >
+                      <Volume2 className="h-4 w-4 text-[#15803d]" />
+                      <span>{t.practice.pronounce}</span>
+                    </button>
+                  </div>
+                </motion.div>
               </div>
 
               <div className="mt-5">
@@ -1476,7 +1538,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   </button>
                 )}
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1494,9 +1556,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setQuickGamesOpen(false);
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+            className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7"
+            >
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.quickGames}
@@ -1566,7 +1634,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   );
                 })}
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1587,9 +1655,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 setStoriesOpen(false);
               }
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+            className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7"
+            >
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.storyModalTitle}
@@ -1611,28 +1685,36 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   const card = storyCards[storyIndex % storyCards.length];
                   return (
                     <div className="mt-5 space-y-4">
-                      <div className="rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 sm:p-5">
-                        <p className="text-xs font-bold uppercase tracking-wider text-[#7c3aed]">
-                          {card.item.term} · {card.item.translation}
-                        </p>
-                        <p className="mt-3 text-lg font-semibold leading-snug text-[#111815] sm:text-xl">
-                          „{card.item.exampleSentence}“
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            speakWord(
-                              card.item.term,
-                              card.pkg?.targetLang ?? 'es-ES'
-                            )
-                          }
-                          className="btn-pill-outline mt-4 inline-flex min-h-[44px] items-center gap-2 px-4 text-xs font-semibold"
+                      <div className="perspective-900">
+                        <motion.div
+                          key={storyIndex}
+                          initial={{ opacity: 0, rotateY: -20, scale: 0.97 }}
+                          animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                          transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+                          className="rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 sm:p-5"
                         >
-                          <Volume2 className="h-3.5 w-3.5 text-[#15803d]" />
-                          <span>
-                            {t.practice.pronounce} ({card.item.term})
-                          </span>
-                        </button>
+                          <p className="text-xs font-bold uppercase tracking-wider text-[#7c3aed]">
+                            {card.item.term} · {card.item.translation}
+                          </p>
+                          <p className="mt-3 text-lg font-semibold leading-snug text-[#111815] sm:text-xl">
+                            „{card.item.exampleSentence}“
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speakWord(
+                                card.item.term,
+                                card.pkg?.targetLang ?? 'es-ES'
+                              )
+                            }
+                            className="btn-pill-outline mt-4 inline-flex min-h-[44px] items-center gap-2 px-4 text-xs font-semibold"
+                          >
+                            <Volume2 className="h-3.5 w-3.5 text-[#15803d]" />
+                            <span>
+                              {t.practice.pronounce} ({card.item.term})
+                            </span>
+                          </button>
+                        </motion.div>
                       </div>
                       <button
                         type="button"
@@ -1658,7 +1740,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               ) : (
                 <p className="mt-4 text-sm text-[#5f6b65]">{t.dashboard.emptyTitle}</p>
               )}
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1676,9 +1758,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setChartsOpen(false);
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+            className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7"
+            >
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.chartsModalTitle}
@@ -1751,7 +1839,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   );
                 })}
               </div>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1769,9 +1857,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setWordListPkg(null);
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
+            className="perspective-1200 fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, rotateX: 7, y: 12 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, rotateX: 5, y: 8 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 26 }}
+              className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7"
+            >
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <div className="min-w-0">
                   <h3 className="break-words text-xl font-bold text-[#111815]">
@@ -1812,7 +1906,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   </li>
                 ))}
               </ul>
-            </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

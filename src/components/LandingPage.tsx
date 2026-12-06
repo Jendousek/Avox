@@ -19,6 +19,7 @@ import { AuthScreen } from './AuthScreen';
 import { AvoxLogo } from './AvoxLogo';
 import { IntroCurtain } from './IntroCurtain';
 import { LandingMenuOverlay } from './LandingMenuOverlay';
+import { Tilt3D } from './Tilt3D';
 
 interface LandingPageProps {
   theme: 'light' | 'dark';
@@ -533,45 +534,52 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Tilted Botanical-Violet Flashcard Center */}
               <div className="flex justify-center lg:col-span-4">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={currentShowcase.index}
-                    initial={{ opacity: 0, y: 10, rotate: 1 }}
-                    animate={{ opacity: 1, y: 0, rotate: 2.5 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.28 }}
-                    className={`flex aspect-[3/4] w-full max-w-[280px] flex-col justify-between rounded-[1.75rem] bg-gradient-to-br ${currentShowcase.gradient} p-6 text-[#ffffff] shadow-2xl shadow-[#0e3b2c]/25`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#bef264]">
-                        {currentShowcase.ttsLang}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => speakWord(currentShowcase.word, currentShowcase.ttsLang)}
-                        aria-label={isCs ? 'Přehrát výslovnost' : 'Play pronunciation'}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#ffffff] text-[#0e3b2c] shadow-sm transition-transform hover:scale-105"
-                      >
-                        <Volume2 className="h-5 w-5" />
-                      </button>
-                    </div>
-
-                    <div className="flex justify-center py-2">
-                      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 backdrop-blur-sm">
-                        <BookOpen className="h-8 w-8 text-[#bef264]" aria-hidden="true" />
+                <Tilt3D
+                  maxTilt={6}
+                  liftY={-4}
+                  baseRotateDeg={2.5}
+                  className="w-full max-w-[280px]"
+                >
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={currentShowcase.index}
+                      initial={{ opacity: 0, rotateY: -65, scale: 0.94 }}
+                      animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                      exit={{ opacity: 0, rotateY: 65, scale: 0.94 }}
+                      transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+                      className={`flex aspect-[3/4] w-full flex-col justify-between rounded-[1.75rem] bg-gradient-to-br ${currentShowcase.gradient} p-6 text-[#ffffff] shadow-2xl shadow-[#0e3b2c]/25`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#bef264]">
+                          {currentShowcase.ttsLang}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => speakWord(currentShowcase.word, currentShowcase.ttsLang)}
+                          aria-label={isCs ? 'Přehrát výslovnost' : 'Play pronunciation'}
+                          className="relative z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#ffffff] text-[#0e3b2c] shadow-sm transition-transform hover:scale-105"
+                        >
+                          <Volume2 className="h-5 w-5" />
+                        </button>
                       </div>
-                    </div>
 
-                    <div className="border-t border-white/20 pt-4">
-                      <p className="text-3xl font-bold tracking-tight text-[#ffffff]">
-                        {currentShowcase.word}
-                      </p>
-                      <p className="mt-1.5 text-sm font-medium text-white/80">
-                        {isCs ? currentShowcase.meaning : currentShowcase.meaningEn}
-                      </p>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
+                      <div className="flex justify-center py-2">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 backdrop-blur-sm">
+                          <BookOpen className="h-8 w-8 text-[#bef264]" aria-hidden="true" />
+                        </div>
+                      </div>
+
+                      <div className="border-t border-white/20 pt-4">
+                        <p className="text-3xl font-bold tracking-tight text-[#ffffff]">
+                          {currentShowcase.word}
+                        </p>
+                        <p className="mt-1.5 text-sm font-medium text-white/80">
+                          {isCs ? currentShowcase.meaning : currentShowcase.meaningEn}
+                        </p>
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+                </Tilt3D>
               </div>
 
               {/* Lavender Chip & Details Right */}
@@ -681,45 +689,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-7">
-              <div className="flex min-h-[280px] flex-col justify-between rounded-[1.75rem] bg-[#0e3b2c] p-7 text-[#ffffff] transition-transform duration-300 hover:-translate-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-[#bef264]">
-                    {isCs ? '01 · BALÍČKY' : '01 · DECKS'}
-                  </span>
-                  <Layers className="h-6 w-6 text-[#bef264]" aria-hidden="true" />
+              <Tilt3D maxTilt={5} liftY={-4} className="h-full" innerClassName="h-full">
+                <div className="flex h-full min-h-[280px] flex-col justify-between rounded-[1.75rem] bg-[#0e3b2c] p-7 text-[#ffffff] shadow-lg shadow-[#0e3b2c]/15">
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-[#bef264]">
+                      {isCs ? '01 · BALÍČKY' : '01 · DECKS'}
+                    </span>
+                    <Layers className="h-6 w-6 text-[#bef264]" aria-hidden="true" />
+                  </div>
+                  <div className="pt-8">
+                    <h3 className="text-2xl font-bold">
+                      {isCs ? 'Třídní balíčky' : 'Classroom Decks'}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-white/75">
+                      {isCs
+                        ? 'Přehled slovíček s výslovností, filtr i mixování více balíků najednou.'
+                        : 'Word lists with pronunciation, search, and multi-deck custom mixes.'}
+                    </p>
+                  </div>
                 </div>
-                <div className="pt-8">
-                  <h3 className="text-2xl font-bold">
-                    {isCs ? 'Třídní balíčky' : 'Classroom Decks'}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/75">
-                    {isCs
-                      ? 'Přehled slovíček s výslovností, filtr i mixování více balíků najednou.'
-                      : 'Word lists with pronunciation, search, and multi-deck custom mixes.'}
-                  </p>
-                </div>
-              </div>
+              </Tilt3D>
 
-              <div className="flex min-h-[280px] flex-col justify-between rounded-[1.75rem] bg-[#4c1d95] p-7 text-[#ffffff] transition-transform duration-300 hover:-translate-y-1 sm:mt-8">
-                <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-[#ede9fe]">
-                    {isCs ? '02 · PÓDIUM' : '02 · PODIUM'}
-                  </span>
-                  <span className="tabular-nums text-2xl font-bold text-[#bef264]">
-                    #1
-                  </span>
+              <Tilt3D maxTilt={5} liftY={-4} className="h-full sm:mt-8" innerClassName="h-full">
+                <div className="flex h-full min-h-[280px] flex-col justify-between rounded-[1.75rem] bg-[#4c1d95] p-7 text-[#ffffff] shadow-lg shadow-[#4c1d95]/15">
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-[#ede9fe]">
+                      {isCs ? '02 · PÓDIUM' : '02 · PODIUM'}
+                    </span>
+                    <span className="tabular-nums text-2xl font-bold text-[#bef264]">
+                      #1
+                    </span>
+                  </div>
+                  <div className="pt-8">
+                    <h3 className="text-2xl font-bold">
+                      {isCs ? 'Žebříček a série' : 'Leaderboard & Streaks'}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-white/80">
+                      {isCs
+                        ? 'Stupně vítězů v každé třídě, aktivní stav online a okamžitý přehled bodů.'
+                        : 'Live classroom podium, online presence indicators, and real-time scores.'}
+                    </p>
+                  </div>
                 </div>
-                <div className="pt-8">
-                  <h3 className="text-2xl font-bold">
-                    {isCs ? 'Žebříček a série' : 'Leaderboard & Streaks'}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/80">
-                    {isCs
-                      ? 'Stupně vítězů v každé třídě, aktivní stav online a okamžitý přehled bodů.'
-                      : 'Live classroom podium, online presence indicators, and real-time scores.'}
-                  </p>
-                </div>
-              </div>
+              </Tilt3D>
             </div>
           </div>
         </section>
@@ -950,13 +962,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setAuthModalOpen(false);
             }}
-            className="fixed inset-0 z-[180] flex items-center justify-center overflow-y-auto bg-[#0e3b2c]/60 p-4 backdrop-blur-sm"
+            className="perspective-1200 fixed inset-0 z-[180] flex items-center justify-center overflow-y-auto bg-[#0e3b2c]/60 p-4 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.97, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97, y: 10 }}
-              transition={{ duration: 0.2 }}
+              initial={{ opacity: 0, scale: 0.95, rotateX: 8, y: 14 }}
+              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, rotateX: 6, y: 8 }}
+              transition={{ type: 'spring', stiffness: 310, damping: 26 }}
               className="w-full max-w-[440px]"
             >
               <AuthScreen

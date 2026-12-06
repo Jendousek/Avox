@@ -152,6 +152,69 @@ function clearMasteredIds(userId: string, packageId: string): void {
   }
 }
 
+interface PexesoFlipTileProps {
+  label: string;
+  isFlipped: boolean;
+  isMatched: boolean;
+  isWrong: boolean;
+  isSelected: boolean;
+  isStealthHint?: boolean;
+  onClick: () => void;
+}
+
+const PexesoFlipTile: React.FC<PexesoFlipTileProps> = ({
+  label,
+  isFlipped,
+  isMatched,
+  isWrong,
+  isSelected,
+  isStealthHint = false,
+  onClick,
+}) => {
+  const frontClass = isStealthHint
+    ? 'border-[#15803d]/60 border-dashed bg-[#dcfce7]/50 text-[#0e3b2c]'
+    : 'border-[#e2e6e3]/70 bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed] shadow-sm';
+
+  const backClass = isMatched
+    ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-70'
+    : isWrong
+      ? 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
+      : isSelected
+        ? 'border-[#7c3aed] bg-[#ede9fe] text-[#4c1d95] shadow-md'
+        : 'border-[#e2e6e3] bg-[#ffffff] text-[#111815]';
+
+  return (
+    <button
+      type="button"
+      disabled={isMatched}
+      onClick={onClick}
+      aria-pressed={isFlipped}
+      aria-label={isFlipped ? label : '?'}
+      className="perspective-800 group relative block min-h-[76px] w-full cursor-pointer rounded-2xl text-center focus-visible:outline-none disabled:cursor-default sm:min-h-[84px]"
+    >
+      <motion.span
+        initial={false}
+        animate={{ rotateY: isFlipped ? 180 : 0 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 24, mass: 0.7 }}
+        className="preserve-3d relative grid h-full min-h-[76px] w-full sm:min-h-[84px]"
+      >
+        <span
+          aria-hidden={isFlipped}
+          className={`flip-face-front col-start-1 row-start-1 flex min-h-[76px] w-full items-center justify-center rounded-2xl border-[1.5px] p-2.5 text-sm font-bold transition-colors sm:min-h-[84px] sm:p-3 ${frontClass}`}
+        >
+          <span>?</span>
+        </span>
+        <span
+          aria-hidden={!isFlipped}
+          className={`flip-face-back col-start-1 row-start-1 flex min-h-[76px] w-full items-center justify-center break-words rounded-2xl border-[1.5px] p-2.5 text-xs font-semibold transition-colors sm:min-h-[84px] sm:p-3 sm:text-sm ${backClass}`}
+        >
+          <span className="break-words leading-snug">{label}</span>
+        </span>
+      </motion.span>
+    </button>
+  );
+};
+
 export const PracticeArena: React.FC<PracticeArenaProps> = ({
   user,
   pkg,
@@ -1030,11 +1093,11 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     const accuracy =
       totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 100;
     return (
-      <div className="pb-safe-lg flex min-h-[100dvh] items-center justify-center bg-[#f5f6f4] px-3.5 py-8 text-[#111815] sm:px-4 sm:py-12">
+      <div className="pb-safe-lg perspective-1200 flex min-h-[100dvh] items-center justify-center bg-[#f5f6f4] px-3.5 py-8 text-[#111815] sm:px-4 sm:py-12">
         <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.22 }}
+          initial={{ opacity: 0, scale: 0.94, rotateX: 8, y: 14 }}
+          animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+          transition={{ type: 'spring', stiffness: 280, damping: 24 }}
           className="w-full max-w-[640px] rounded-[1.75rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-center shadow-sm sm:rounded-[2rem] sm:p-10"
         >
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dcfce7]">
@@ -1330,7 +1393,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         </AnimatePresence>
 
         {/* 2. MAIN EDITORIAL EXERCISE CARD (TYPES A–H) */}
-        <div className="my-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-4 shadow-sm sm:rounded-[2rem] sm:p-9">
+        <div className="my-auto perspective-1200">
+          <motion.div
+            key={`${activeEightType}-${stepIndex}`}
+            initial={{ opacity: 0, rotateX: -6, y: 8, scale: 0.99 }}
+            animate={{ opacity: 1, rotateX: 0, y: 0, scale: 1 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-4 shadow-sm sm:rounded-[2rem] sm:p-9"
+          >
           {/* TYPE A: Zvol správný překlad */}
           {activeEightType === 'A_choice' && currentEntry && (
             <div className="space-y-6">
@@ -1464,23 +1534,15 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   const isFlipped = isMatched || isSelected || isWrong;
 
                   return (
-                    <button
+                    <PexesoFlipTile
                       key={`pex-top-${it.id}`}
-                      type="button"
-                      disabled={isMatched}
+                      label={it.term}
+                      isFlipped={isFlipped}
+                      isMatched={isMatched}
+                      isWrong={isWrong}
+                      isSelected={isSelected}
                       onClick={() => handlePairTileTap('top', it.id)}
-                      className={`min-h-[76px] break-words rounded-2xl border-[1.5px] p-2.5 text-center text-xs font-semibold transition-all sm:min-h-[84px] sm:p-3 sm:text-sm ${
-                        isMatched
-                          ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-65'
-                          : isWrong
-                            ? 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
-                            : isSelected
-                              ? 'border-[#7c3aed] bg-[#ede9fe] text-[#4c1d95]'
-                              : 'border-transparent bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed]'
-                      }`}
-                    >
-                      {isFlipped ? it.term : '?'}
-                    </button>
+                    />
                   );
                 })}
               </div>
@@ -1503,25 +1565,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                     effectiveAutoHint && selectedTopId === it.id && !isMatched;
 
                   return (
-                    <button
+                    <PexesoFlipTile
                       key={`pex-bot-${it.id}`}
-                      type="button"
-                      disabled={isMatched}
+                      label={it.translation}
+                      isFlipped={isFlipped}
+                      isMatched={isMatched}
+                      isWrong={isWrong}
+                      isSelected={isSelected}
+                      isStealthHint={isStealthHint}
                       onClick={() => handlePairTileTap('bottom', it.id)}
-                      className={`min-h-[76px] break-words rounded-2xl border-[1.5px] p-2.5 text-center text-xs font-semibold transition-all sm:min-h-[84px] sm:p-3 sm:text-sm ${
-                        isMatched
-                          ? 'border-[#15803d] bg-[#dcfce7] text-[#0e3b2c] opacity-65'
-                          : isWrong
-                            ? 'border-[#dc2626] bg-[#fee2e2] text-[#dc2626]'
-                            : isSelected
-                              ? 'border-[#7c3aed] bg-[#ede9fe] text-[#4c1d95]'
-                              : isStealthHint
-                                ? 'border-[#15803d]/60 border-dashed bg-[#dcfce7]/50 text-[#0e3b2c]'
-                                : 'border-transparent bg-[#f5f6f4] text-[#111815] hover:border-[#7c3aed]'
-                      }`}
-                    >
-                      {isFlipped ? it.translation : '?'}
-                    </button>
+                    />
                   );
                 })}
               </div>
@@ -1896,6 +1949,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               </div>
             </form>
           )}
+          </motion.div>
         </div>
       </div>
 
