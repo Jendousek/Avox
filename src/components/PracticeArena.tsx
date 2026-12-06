@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
   Delete,
   DoorOpen,
   Lock,
@@ -50,7 +51,7 @@ import {
 } from '../utils/learningEngine';
 import { playTone, resolveTtsPayload, speakWord, stopSpeech } from '../utils/sound';
 import { isOwnerEmail } from '../utils/roles';
-import { LexiMascot } from './LexiMascot';
+import { AvoxLogo } from './AvoxLogo';
 import { VisualAssetCard } from './VisualAssetCard';
 
 interface PracticeArenaProps {
@@ -1037,7 +1038,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           className="w-full max-w-[640px] rounded-[1.75rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-center shadow-sm sm:rounded-[2rem] sm:p-10"
         >
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dcfce7]">
-            <LexiMascot variant="dark" mood="happy" className="h-11 w-11" />
+            <CheckCircle2 className="h-9 w-9 text-[#15803d]" aria-hidden="true" />
           </div>
           <h1 className="mt-5 text-3xl font-bold tracking-tight text-[#111815] sm:text-4xl">
             {t.practice.sessionComplete}
@@ -1113,7 +1114,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         <header className="flex flex-wrap items-center justify-between gap-2 rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] px-3 py-2.5 shadow-sm sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3">
           {/* Left: Reactive Mascot + Checkpoint Progress Bar (25% / 50% ticks) */}
           <div className="flex min-w-[116px] flex-1 items-center gap-2 sm:gap-3">
-            <LexiMascot variant="dark" mood={mascotMood} className="h-8 w-8 shrink-0" />
+            <AvoxLogo variant="dark" mood={mascotMood} className="h-8 w-8 shrink-0" />
             <div className="flex w-full max-w-[190px] flex-col gap-1">
               <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[#f5f6f4]">
                 <motion.div

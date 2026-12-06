@@ -4,7 +4,6 @@ import {
   BookOpen,
   Bus,
   Car,
-  Cat,
   Clock,
   CornerUpLeft,
   Dog,
@@ -177,8 +176,6 @@ function renderIllustrationSvg(assetId: VisualAssetId, label: string) {
       return <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#ede9fe] text-[#4c1d95] sm:h-28 sm:w-28"><KeyRound className="h-12 w-12" /></div>;
     case 'apple':
       return <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#dcfce7] text-[#15803d] sm:h-28 sm:w-28"><Apple className="h-12 w-12" /></div>;
-    case 'cat':
-      return <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#ede9fe] text-[#4c1d95] sm:h-28 sm:w-28"><Cat className="h-12 w-12" /></div>;
     case 'dog':
       return <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c] sm:h-28 sm:w-28"><Dog className="h-12 w-12" /></div>;
     case 'tree':

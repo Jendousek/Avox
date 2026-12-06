@@ -129,7 +129,7 @@ test('bulk parser handles tabs, dashes, semicolons, and CSV cleanly', () => {
     # comment line
     house\tla casa\tMi casa es grande.
     dog - el perro
-    cat — el gato
+    sun — el sol
     book; el libro; Leo un libro.
     tree, el árbol
   `;
@@ -141,7 +141,7 @@ test('bulk parser handles tabs, dashes, semicolons, and CSV cleanly', () => {
     exampleSentence: 'Mi casa es grande.',
   });
   assert.equal(parsed[1].translation, 'el perro');
-  assert.equal(parsed[2].translation, 'el gato');
+  assert.equal(parsed[2].translation, 'el sol');
   assert.equal(parsed[3].exampleSentence, 'Leo un libro.');
   assert.equal(parsed[4].translation, 'el árbol');
 });

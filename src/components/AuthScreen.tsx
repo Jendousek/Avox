@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { AppLanguage } from '../types';
-import { LexiMascot } from './LexiMascot';
+import { AvoxLogo } from './AvoxLogo';
 
 interface AuthScreenProps {
   theme: 'light' | 'dark';
@@ -107,7 +107,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {modalMode && (
         <div className="mb-5 flex items-center justify-between border-b border-[#e2e6e3] pb-4">
           <div className="flex items-center gap-2.5">
-            <LexiMascot variant="dark" className="h-7 w-7" />
+            <AvoxLogo variant="dark" className="h-7 w-7" />
             <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#0e3b2c]">
               {t.common.appName}
             </span>
@@ -389,7 +389,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     <div className="editorial-stage pb-safe-lg flex min-h-[100dvh] flex-col p-2 sm:p-3">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between border-b border-[#e2e6e3] px-4 py-4 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <LexiMascot variant="dark" className="h-7 w-7" />
+          <AvoxLogo variant="dark" className="h-7 w-7" />
           <span className="text-sm font-bold uppercase tracking-[0.18em] text-[#0e3b2c]">
             {t.common.appName}
           </span>

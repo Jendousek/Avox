@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -15,6 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import {
   TARGET_LANGUAGES,
@@ -655,6 +656,17 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     (cm) => cm.classId === activeInspectClassId
   );
 
+  useEffect(() => {
+    if (!editGroupClass) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEditGroupClass(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editGroupClass]);
+
   const inputClass =
     'mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2.5 text-base text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-sm';
 
@@ -1215,9 +1227,11 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         {t.studio.ocrProcessing(ocrProgress)}
                       </p>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e2e6e3]">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#15803d] to-[#7c3aed] transition-all"
-                          style={{ width: `${ocrProgress}%` }}
+                        <motion.div
+                          className="h-full rounded-full bg-gradient-to-r from-[#15803d] to-[#7c3aed]"
+                          initial={false}
+                          animate={{ width: `${ocrProgress}%` }}
+                          transition={{ duration: 0.16 }}
                         />
                       </div>
                     </div>
@@ -1660,12 +1674,15 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
       {/* Edit Group Modal */}
       {editGroupClass && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111815]/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-group-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditGroupClass(null);
+          }}
         >
-          <div className="w-full max-w-md rounded-[1.75rem] border border-[#e2e6e3] bg-[#ffffff] p-5 shadow-xl sm:p-6">
+          <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-6">
             <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-3.5">
               <h3 id="edit-group-modal-title" className="text-lg font-bold text-[#111815]">
                 {t.studio.editGroupTitle}

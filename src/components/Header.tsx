@@ -12,7 +12,7 @@ import {
 import type { Translations } from '../i18n/translations';
 import type { AppLanguage, AppView, Profile } from '../types';
 import { canAccessTeacherStudio, isOwnerEmail } from '../utils/roles';
-import { LexiMascot } from './LexiMascot';
+import { AvoxLogo } from './AvoxLogo';
 
 interface HeaderProps {
   user: Profile;
@@ -85,7 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onNavigate('dashboard')}
               className="flex shrink-0 items-center gap-2 text-[#0e3b2c] transition-opacity hover:opacity-85"
             >
-              <LexiMascot variant="dark" mood="happy" className="h-7 w-7 shrink-0" />
+              <AvoxLogo variant="dark" mood="happy" className="h-7 w-7 shrink-0" />
               <span className="text-xs font-bold uppercase tracking-[0.18em] sm:text-sm">
                 AVOX
               </span>

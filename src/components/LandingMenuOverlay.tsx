@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AppLanguage } from '../types';
-import { LexiMascot } from './LexiMascot';
+import { AvoxLogo } from './AvoxLogo';
 
 interface LandingMenuOverlayProps {
   open: boolean;
@@ -62,7 +62,7 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
         >
           <div className="flex items-center justify-between border-b border-white/15 pb-5">
             <div className="flex items-center gap-3">
-              <LexiMascot variant="light" className="h-8 w-8" />
+              <AvoxLogo variant="light" className="h-8 w-8" />
               <span className="text-sm font-bold tracking-[0.18em] uppercase text-[#ffffff]">
                 AVOX
               </span>

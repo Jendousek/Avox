@@ -1371,7 +1371,6 @@ export type VisualAssetId =
   | 'key'
   | 'statue'
   | 'apple'
-  | 'cat'
   | 'dog'
   | 'tree'
   | 'car'
@@ -1419,7 +1418,6 @@ const VISUAL_CUE_RULES: Array<{
   { keywords: ['llave', 'key', 'klíč', 'schlüssel', 'chiave', 'clé'], assetId: 'key', emoji: '🔑', categoryLabelCs: 'Klíč', categoryLabelEn: 'Key' },
   { keywords: ['statua', 'statue', 'socha', 'david', 'scultura', 'monument'], assetId: 'statue', emoji: '🗿', categoryLabelCs: 'Socha a památka', categoryLabelEn: 'Statue' },
   { keywords: ['manzana', 'apple', 'jablko', 'apfel', 'mela', 'pomme'], assetId: 'apple', emoji: '🍎', categoryLabelCs: 'Ovoce', categoryLabelEn: 'Apple' },
-  { keywords: ['gato', 'cat', 'kočka', 'katze', 'gatto', 'chat'], assetId: 'cat', emoji: '🐱', categoryLabelCs: 'Kočka', categoryLabelEn: 'Cat' },
   { keywords: ['perro', 'dog', 'pes', 'hund', 'cane', 'chien'], assetId: 'dog', emoji: '🐶', categoryLabelCs: 'Pes', categoryLabelEn: 'Dog' },
   { keywords: ['árbol', 'tree', 'strom', 'baum', 'albero', 'arbre'], assetId: 'tree', emoji: '🌳', categoryLabelCs: 'Strom', categoryLabelEn: 'Tree' },
   { keywords: ['coche', 'auto', 'car', 'voiture', 'macchina'], assetId: 'car', emoji: '🚗', categoryLabelCs: 'Auto', categoryLabelEn: 'Car' },

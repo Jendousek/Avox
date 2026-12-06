@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KeyRound, X } from 'lucide-react';
 import type { Translations } from '../i18n/translations';
 
@@ -19,6 +19,15 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onDismiss();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onDismiss]);
 
   if (!open) return null;
 
@@ -53,8 +62,11 @@ export const PasswordRecoveryModal: React.FC<PasswordRecoveryModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="password-recovery-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onDismiss();
+      }}
     >
-      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
+      <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-7">
         <div className="flex items-start justify-between gap-3 border-b border-[#e2e6e3] pb-4">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#ede9fe] text-[#4c1d95]">

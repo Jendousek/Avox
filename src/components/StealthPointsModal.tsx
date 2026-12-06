@@ -46,6 +46,15 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
     }
   }, [open, user.dailyStreak, classes, selectedClassId]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleApply = async (e: React.FormEvent) => {
@@ -83,8 +92,11 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="points-breakdown-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
+      <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-7">
         <div className="flex items-start justify-between gap-4 border-b border-[#e2e6e3] pb-4">
           <div className="min-w-0">
             <h2

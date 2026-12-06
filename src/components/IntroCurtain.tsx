@@ -1,18 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { LexiMascot } from './LexiMascot';
+import { AvoxLogo } from './AvoxLogo';
 
 interface IntroCurtainProps {
   visible: boolean;
   onFinish: () => void;
 }
 
-export const LexiFlowLogoMark: React.FC<{
+export const AvoxLogoMark: React.FC<{
   className?: string;
   variant?: 'light' | 'dark';
   mood?: 'neutral' | 'happy' | 'oops';
 }> = ({ className = 'h-7 w-7', variant = 'dark', mood = 'neutral' }) => (
-  <LexiMascot variant={variant} mood={mood} className={className} />
+  <AvoxLogo variant={variant} mood={mood} className={className} />
 );
 
 export const IntroCurtain: React.FC<IntroCurtainProps> = ({
@@ -62,16 +62,18 @@ export const IntroCurtain: React.FC<IntroCurtainProps> = ({
             className="flex flex-col items-center gap-6"
           >
             <div className="flex items-center gap-3.5">
-              <LexiMascot variant="light" mood="happy" className="h-10 w-10" />
+              <AvoxLogo variant="light" mood="happy" className="h-10 w-10" />
               <span className="text-2xl font-bold tracking-[0.2em] uppercase text-[#ffffff]">
                 AVOX
               </span>
             </div>
 
             <div className="relative h-1 w-48 overflow-hidden rounded-full bg-white/15">
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-[#bef264] transition-none"
-                style={{ width: `${progress}%` }}
+              <motion.div
+                className="absolute inset-y-0 left-0 rounded-full bg-[#bef264]"
+                initial={false}
+                animate={{ width: `${progress}%` }}
+                transition={{ duration: 0.05, ease: 'linear' }}
               />
             </div>
 

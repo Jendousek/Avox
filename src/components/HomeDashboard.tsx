@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -138,6 +138,31 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const [storyIndex, setStoryIndex] = useState(0);
   const [chartsOpen, setChartsOpen] = useState(false);
   const [wordListPkg, setWordListPkg] = useState<VocabPackage | null>(null);
+
+  const anyModalOpen =
+    notesOpen ||
+    wotdOpen ||
+    quickGamesOpen ||
+    storiesOpen ||
+    chartsOpen ||
+    Boolean(wordListPkg);
+
+  useEffect(() => {
+    if (!anyModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        stopSpeech();
+        setNotesOpen(false);
+        setWotdOpen(false);
+        setQuickGamesOpen(false);
+        setStoriesOpen(false);
+        setChartsOpen(false);
+        setWordListPkg(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [anyModalOpen]);
 
   // Stealth Owner triple-click / long-press on LexiPoints badge
   const clickTimestampsRef = useRef<number[]>([]);
@@ -1320,9 +1345,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.myNotes}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setNotesOpen(false);
+            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
+            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.myNotes}
@@ -1370,9 +1398,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.wordOfDay}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                stopSpeech();
+                setWotdOpen(false);
+              }
+            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
+            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-md overflow-y-auto p-5 text-[#111815] sm:p-7">
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-bold text-[#0e3b2c]">
                   <Calendar className="h-3.5 w-3.5 text-[#15803d]" />
@@ -1457,9 +1491,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.quickGames}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setQuickGamesOpen(false);
+            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
+            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.quickGames}
@@ -1544,9 +1581,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.storyModalTitle}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                stopSpeech();
+                setStoriesOpen(false);
+              }
+            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
+            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.storyModalTitle}
@@ -1630,9 +1673,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.classroomUi.chartsModalTitle}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setChartsOpen(false);
+            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
+            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <h3 className="text-xl font-bold text-[#111815]">
                   {t.classroomUi.chartsModalTitle}
@@ -1720,9 +1766,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={`${t.classroomUi.wordListTitle} — ${wordListPkg.title}`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setWordListPkg(null);
+            }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e3b2c]/55 p-3 backdrop-blur-sm sm:p-4"
           >
-            <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl sm:p-7">
+            <div className="editorial-popup-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto p-5 text-[#111815] sm:p-7">
               <div className="flex items-center justify-between gap-3 border-b border-[#e2e6e3] pb-4">
                 <div className="min-w-0">
                   <h3 className="break-words text-xl font-bold text-[#111815]">

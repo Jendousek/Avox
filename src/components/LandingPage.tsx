@@ -3,6 +3,8 @@ import Lenis from 'lenis';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
+  Layers,
   Menu,
   Volume2,
 } from 'lucide-react';
@@ -14,9 +16,9 @@ import type { Translations } from '../i18n/translations';
 import type { AppLanguage } from '../types';
 import { speakWord } from '../utils/sound';
 import { AuthScreen } from './AuthScreen';
+import { AvoxLogo } from './AvoxLogo';
 import { IntroCurtain } from './IntroCurtain';
 import { LandingMenuOverlay } from './LandingMenuOverlay';
-import { LexiMascot } from './LexiMascot';
 
 interface LandingPageProps {
   theme: 'light' | 'dark';
@@ -209,6 +211,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (!authModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAuthModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [authModalOpen]);
+
   const isCs = language === 'cs';
   const currentShowcase = SHOWCASE_SLIDES[showcaseSlide];
   const currentHeroSlide = HERO_SLIDES[heroSlide];
@@ -261,7 +274,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               href="#hero-title"
               className="flex min-w-0 shrink-0 items-center gap-1.5 text-[#ffffff] min-[380px]:gap-2.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2"
             >
-              <LexiMascot variant="light" mood="happy" className="h-7 w-7 shrink-0 min-[380px]:h-8 min-[380px]:w-8" />
+              <AvoxLogo variant="light" mood="happy" className="h-7 w-7 shrink-0 min-[380px]:h-8 min-[380px]:w-8" />
               <span className="text-[11px] font-bold uppercase tracking-[0.12em] min-[380px]:text-sm min-[380px]:tracking-[0.2em]">
                 AVOX
               </span>
@@ -312,14 +325,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </button>
             </div>
           </header>
-
-          {/* Subtle Editorial Watermark Maskot behind bottom-right */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-12 top-16 opacity-[0.06] sm:right-12"
-          >
-            <LexiMascot variant="light" className="h-[22rem] w-[22rem]" />
-          </div>
 
           {/* Center Monumental Display Headline */}
           <div className="relative z-10 my-auto py-10 sm:py-14">
@@ -552,7 +557,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
 
                     <div className="flex justify-center py-2">
-                      <LexiMascot variant="light" mood="happy" className="h-20 w-20 opacity-90" />
+                      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 backdrop-blur-sm">
+                        <BookOpen className="h-8 w-8 text-[#bef264]" aria-hidden="true" />
+                      </div>
                     </div>
 
                     <div className="border-t border-white/20 pt-4">
@@ -679,7 +686,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-[#bef264]">
                     {isCs ? '01 · BALÍČKY' : '01 · DECKS'}
                   </span>
-                  <LexiMascot variant="light" className="h-10 w-10" />
+                  <Layers className="h-6 w-6 text-[#bef264]" aria-hidden="true" />
                 </div>
                 <div className="pt-8">
                   <h3 className="text-2xl font-bold">
@@ -849,7 +856,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="mt-10 grid grid-cols-1 gap-8 text-sm sm:grid-cols-3">
             <div className="space-y-3">
               <div className="flex items-center gap-2.5">
-                <LexiMascot variant="light" className="h-7 w-7" />
+                <AvoxLogo variant="light" className="h-7 w-7" />
                 <span className="text-xs font-bold uppercase tracking-[0.2em]">
                   AVOX
                 </span>
@@ -940,6 +947,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label={t.auth.signIn}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setAuthModalOpen(false);
+            }}
             className="fixed inset-0 z-[180] flex items-center justify-center overflow-y-auto bg-[#0e3b2c]/60 p-4 backdrop-blur-sm"
           >
             <motion.div
