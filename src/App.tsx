@@ -29,6 +29,12 @@ import type {
 } from './types';
 import { formatOwnerJoinAlertText } from './utils/presence';
 import { canAccessTeacherStudio, isOwnerEmail } from './utils/roles';
+import {
+  cancelSmoothScroll,
+  measureStickyHeaderOffset,
+  smoothScrollToId,
+  smoothScrollToTop,
+} from './utils/smoothScroll';
 
 const OwnerJoinAlertsToast = lazy(() =>
   import('./components/OwnerJoinAlertsToast').then((m) => ({
@@ -104,11 +110,14 @@ export default function App() {
   const [stealthBoosts, setStealthBoosts] = useState<OwnerStealthBoosts>(loadOwnerBoosts);
   const [ownerAlerts, setOwnerAlerts] = useState<OwnerOnlineAlert[]>([]);
   const [headerClassName, setHeaderClassName] = useState<string | undefined>(undefined);
+  const [dashboardSection, setDashboardSection] = useState<'overview' | 'packages'>('overview');
+  const [scrollCommandNonce, setScrollCommandNonce] = useState(0);
 
   const t = useMemo(() => getTranslations(preferences.language), [preferences.language]);
   const stealthBoostsRef = useRef(stealthBoosts);
   const tRef = useRef(t);
   const snapshotRef = useRef(snapshot);
+  const pendingScrollTargetRef = useRef<'top' | 'package-list-section' | null>(null);
 
   useEffect(() => {
     stealthBoostsRef.current = stealthBoosts;
@@ -493,6 +502,118 @@ export default function App() {
     );
   }, [activePracticePkg, virtualDrillItems, snapshot]);
 
+  const isAuthenticated = Boolean(!loadingSession && currentUser && snapshot);
+  const canStudio = currentUser
+    ? canAccessTeacherStudio(currentUser.email, currentUser.role)
+    : false;
+  const safeView: AppView =
+    activeView === 'studio' && !canStudio
+      ? 'dashboard'
+      : activeView === 'practice' && (!activePracticePkg || activePracticeItems.length === 0)
+        ? 'dashboard'
+        : activeView;
+
+  const resolvedActiveClassName = headerClassName ?? participatingClasses[0]?.name;
+
+  useEffect(() => {
+    return () => {
+      cancelSmoothScroll();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || safeView !== 'dashboard') {
+      setDashboardSection('overview');
+      return;
+    }
+
+    const syncActiveDashboardSection = () => {
+      const pkgSection = document.getElementById('package-list-section');
+      if (!pkgSection) {
+        setDashboardSection('overview');
+        return;
+      }
+      const threshold = measureStickyHeaderOffset(32);
+      const rect = pkgSection.getBoundingClientRect();
+      setDashboardSection(rect.top <= threshold ? 'packages' : 'overview');
+    };
+
+    syncActiveDashboardSection();
+    window.addEventListener('scroll', syncActiveDashboardSection, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', syncActiveDashboardSection);
+    };
+  }, [isAuthenticated, safeView]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    if (safeView === 'practice') {
+      cancelSmoothScroll();
+      pendingScrollTargetRef.current = null;
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+
+    const pending = pendingScrollTargetRef.current;
+    if (!pending) return;
+
+    let raf1 = 0;
+    let raf2 = 0;
+
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        const target = pendingScrollTargetRef.current;
+        pendingScrollTargetRef.current = null;
+        if (target === 'package-list-section' && safeView === 'dashboard') {
+          if (smoothScrollToId('package-list-section')) {
+            setDashboardSection('packages');
+          }
+        } else if (target === 'top') {
+          smoothScrollToTop();
+        }
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [isAuthenticated, safeView, scrollCommandNonce]);
+
+  const handleNavigateView = useCallback(
+    (nextView: AppView) => {
+      cancelSmoothScroll();
+      if (nextView === safeView) {
+        pendingScrollTargetRef.current = null;
+        smoothScrollToTop();
+        if (nextView === 'dashboard') {
+          setDashboardSection('overview');
+        }
+        return;
+      }
+      pendingScrollTargetRef.current = 'top';
+      setDashboardSection('overview');
+      setActiveView(nextView);
+      setScrollCommandNonce((n) => n + 1);
+    },
+    [safeView]
+  );
+
+  const handleScrollToPackages = useCallback(() => {
+    cancelSmoothScroll();
+    if (safeView === 'dashboard') {
+      pendingScrollTargetRef.current = null;
+      if (smoothScrollToId('package-list-section')) {
+        setDashboardSection('packages');
+      }
+      return;
+    }
+    pendingScrollTargetRef.current = 'package-list-section';
+    setActiveView('dashboard');
+    setScrollCommandNonce((n) => n + 1);
+  }, [safeView]);
+
   if (loadingSession) {
     return (
       <div className="editorial-stage flex min-h-[100dvh] items-center justify-center bg-[#ffffff] text-[#111815]">
@@ -534,25 +655,6 @@ export default function App() {
     );
   }
 
-  const canStudio = canAccessTeacherStudio(currentUser.email, currentUser.role);
-  const safeView: AppView =
-    activeView === 'studio' && !canStudio
-      ? 'dashboard'
-      : activeView === 'practice' && (!activePracticePkg || activePracticeItems.length === 0)
-        ? 'dashboard'
-        : activeView;
-
-  const resolvedActiveClassName = headerClassName ?? participatingClasses[0]?.name;
-
-  const handleScrollToPackages = () => {
-    setActiveView('dashboard');
-    window.setTimeout(() => {
-      document
-        .getElementById('package-list-section')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 60);
-  };
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="editorial-stage relative min-h-[100dvh] bg-[#ffffff] text-[#111815]">
@@ -562,10 +664,11 @@ export default function App() {
         <Header
           user={currentUser}
           activeView={safeView}
+          activeSection={dashboardSection}
           activeClassName={resolvedActiveClassName}
           language={preferences.language}
           onChangeLanguage={handleChangeLanguage}
-          onNavigate={setActiveView}
+          onNavigate={handleNavigateView}
           onScrollToPackages={handleScrollToPackages}
           onStartQuickPractice={handleStartQuickPractice}
           onSignOut={handleSignOut}
@@ -594,7 +697,7 @@ export default function App() {
               const next = await dataService.joinClassByCode(currentUser.id, code);
               setSnapshot(next);
             }}
-            onNavigateLeaderboard={() => setActiveView('leaderboard')}
+            onNavigateLeaderboard={() => handleNavigateView('leaderboard')}
             onOpenStealthModal={
               ownerEligible ? () => setStealthModalOpen(true) : undefined
             }
@@ -676,10 +779,14 @@ export default function App() {
               setSnapshot(next);
             }}
             onExit={() => {
+              cancelSmoothScroll();
               setActivePracticePkg(null);
               setActiveEightType(undefined);
               setVirtualDrillItems(null);
+              pendingScrollTargetRef.current = 'top';
+              setDashboardSection('overview');
               setActiveView('dashboard');
+              setScrollCommandNonce((n) => n + 1);
             }}
             t={t}
           />

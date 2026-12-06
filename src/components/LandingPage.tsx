@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
 } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { AppLanguage } from '../types';
+import { cancelSmoothScroll, smoothScrollToId } from '../utils/smoothScroll';
 import { speakWord } from '../utils/sound';
 import { AuthScreen } from './AuthScreen';
 import { AvoxLogo } from './AvoxLogo';
@@ -181,16 +182,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [heroSlide, setHeroSlide] = useState(0);
   const [showcaseSlide, setShowcaseSlide] = useState(0);
   const [activeProgram, setActiveProgram] = useState(0);
+  const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return;
+    if (prefersReduced) {
+      lenisRef.current = null;
+      return;
+    }
 
     const lenis = new Lenis({
       duration: 1.0,
       smoothWheel: true,
     });
+    lenisRef.current = lenis;
 
     let rafId = 0;
     const raf = (time: number) => {
@@ -201,8 +207,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
     return () => {
       cancelAnimationFrame(rafId);
+      lenisRef.current = null;
       lenis.destroy();
+      cancelSmoothScroll();
     };
+  }, []);
+
+  const scrollToLandingSection = useCallback((hrefOrId: string) => {
+    const cleanId = hrefOrId.startsWith('#') ? hrefOrId.slice(1) : hrefOrId;
+    const target = document.getElementById(cleanId);
+    if (!target) return;
+
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(target, { offset: -16, duration: 0.95 });
+      return;
+    }
+
+    smoothScrollToId(cleanId, { extraGapPx: 16, ignoreStickyHeader: true });
   }, []);
 
   useEffect(() => {
@@ -238,6 +259,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         onOpenAuth={() => setAuthModalOpen(true)}
+        onNavigateSection={scrollToLandingSection}
         language={language}
         onChangeLanguage={onChangeLanguage}
       />
@@ -253,18 +275,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               <a
                 href="#programs"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToLandingSection('#programs');
+                }}
                 className="whitespace-nowrap transition-colors hover:text-[#ffffff]"
               >
                 {isCs ? 'Režimy učení' : 'Learning Modes'}
               </a>
               <a
                 href="#facilities"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToLandingSection('#facilities');
+                }}
                 className="whitespace-nowrap transition-colors hover:text-[#ffffff]"
               >
                 {isCs ? 'Třídy a balíčky' : 'Classes & Decks'}
               </a>
               <a
                 href="#testimonials"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToLandingSection('#testimonials');
+                }}
                 className="whitespace-nowrap transition-colors hover:text-[#ffffff]"
               >
                 {isCs ? 'Jak to funguje' : 'How It Works'}
@@ -273,6 +307,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <a
               href="#hero-title"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToLandingSection('#hero-title');
+              }}
               className="flex min-w-0 shrink-0 items-center gap-1.5 text-[#ffffff] min-[380px]:gap-2.5 lg:absolute lg:left-1/2 lg:-translate-x-1/2"
             >
               <AvoxLogo variant="light" mood="happy" className="h-7 w-7 shrink-0 min-[380px]:h-8 min-[380px]:w-8" />
@@ -886,17 +924,38 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </p>
               <ul className="space-y-1.5">
                 <li>
-                  <a href="#programs" className="transition-colors hover:text-[#ffffff]">
+                  <a
+                    href="#programs"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToLandingSection('#programs');
+                    }}
+                    className="transition-colors hover:text-[#ffffff]"
+                  >
                     {isCs ? 'Režimy učení' : 'Learning Modes'}
                   </a>
                 </li>
                 <li>
-                  <a href="#facilities" className="transition-colors hover:text-[#ffffff]">
+                  <a
+                    href="#facilities"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToLandingSection('#facilities');
+                    }}
+                    className="transition-colors hover:text-[#ffffff]"
+                  >
                     {isCs ? 'Třídy a balíčky' : 'Classes & Decks'}
                   </a>
                 </li>
                 <li>
-                  <a href="#testimonials" className="transition-colors hover:text-[#ffffff]">
+                  <a
+                    href="#testimonials"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollToLandingSection('#testimonials');
+                    }}
+                    className="transition-colors hover:text-[#ffffff]"
+                  >
                     {isCs ? 'Jak to funguje' : 'How It Works'}
                   </a>
                 </li>

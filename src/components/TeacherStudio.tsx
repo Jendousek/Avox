@@ -32,6 +32,7 @@ import {
   parseOcrVocabulary,
 } from '../utils/learningEngine';
 import { isOwnerEmail } from '../utils/roles';
+import { smoothScrollToElement } from '../utils/smoothScroll';
 import { speakWord } from '../utils/sound';
 import { UserAvatarWithStatus } from './UserAvatarWithStatus';
 
@@ -474,10 +475,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     setPkgSuccess(null);
     setNoImagesWarningOpen(false);
     window.requestAnimationFrame(() => {
-      lessonEditorSectionRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      });
+      smoothScrollToElement(lessonEditorSectionRef.current);
       lessonTitleInputRef.current?.focus({ preventScroll: true });
     });
   };
@@ -628,10 +626,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     if (customImageCount === 0 && !noImagesWarningOpen) {
       setNoImagesWarningOpen(true);
       window.requestAnimationFrame(() => {
-        noImagesWarningRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'nearest',
-        });
+        smoothScrollToElement(noImagesWarningRef.current, { extraGapPx: 24 });
       });
       return;
     }
@@ -645,10 +640,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
       handleSwitchInputTab('table');
     }
     window.requestAnimationFrame(() => {
-      tableContainerRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
+      smoothScrollToElement(tableContainerRef.current, { extraGapPx: 24 });
     });
   };
 

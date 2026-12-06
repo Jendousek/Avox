@@ -46,6 +46,7 @@ import {
   speakWord,
   stopSpeech,
 } from '../utils/sound';
+import { smoothScrollToTop } from '../utils/smoothScroll';
 import { HexagonMasteryRow, SingleHexagon } from './HexagonBadge';
 import { Tilt3D } from './Tilt3D';
 import { UserAvatarWithStatus } from './UserAvatarWithStatus';
@@ -427,7 +428,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     <div className="min-h-[calc(100dvh-64px)] bg-[#ffffff] pb-mobile-nav text-[#111815] sm:min-h-[calc(100dvh-68px)]">
       <div className="mx-auto max-w-[1440px] space-y-8 px-3.5 py-5 sm:space-y-10 sm:px-8 sm:py-8">
         {/* 1. FOREST-GREEN CLASS HERO BANNER */}
-        <section className="editorial-hero-gradient rounded-[1.75rem] p-4 text-[#ffffff] sm:rounded-[2rem] sm:p-9">
+        <section
+          id="overview-section"
+          className="editorial-hero-gradient scroll-mt-20 rounded-[1.75rem] p-4 text-[#ffffff] sm:scroll-mt-24 sm:rounded-[2rem] sm:p-9"
+        >
           {/* Class Switcher + Join Classroom */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -794,7 +798,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <section
           id="package-list-section"
           aria-labelledby="package-list-heading"
-          className="space-y-6"
+          className="scroll-mt-20 space-y-6 sm:scroll-mt-24"
         >
           {/* Editorial Section Header + Pill Search */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -1339,7 +1343,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
             <button
               type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              onClick={() => smoothScrollToTop()}
               className="btn-pill-outline order-2 min-h-[44px] px-5 text-xs font-semibold sm:order-1"
             >
               {t.classroomUi.backBtn}

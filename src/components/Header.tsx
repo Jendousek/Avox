@@ -17,6 +17,7 @@ import { AvoxLogo } from './AvoxLogo';
 interface HeaderProps {
   user: Profile;
   activeView: AppView;
+  activeSection?: 'overview' | 'packages';
   activeClassName?: string;
   language: AppLanguage;
   onChangeLanguage: (lang: AppLanguage) => void;
@@ -31,6 +32,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   user,
   activeView,
+  activeSection = 'overview',
   activeClassName,
   language,
   onChangeLanguage,
@@ -76,7 +78,10 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[#e2e6e3] bg-[#ffffff]/95 backdrop-blur-md">
+      <header
+        data-sticky-header="true"
+        className="sticky top-0 z-40 border-b border-[#e2e6e3] bg-[#ffffff]/95 backdrop-blur-md"
+      >
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3.5 py-2.5 sm:px-8 sm:py-3">
           {/* Left: Brand Wordmark + Active Classroom Tag */}
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -107,7 +112,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => onNavigate('dashboard')}
               className={`inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
-                activeView === 'dashboard'
+                activeView === 'dashboard' && activeSection !== 'packages'
                   ? 'bg-[#0e3b2c] text-[#ffffff]'
                   : 'text-[#5f6b65] hover:text-[#111815]'
               }`}
@@ -118,7 +123,11 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onScrollToPackages}
-              className="inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold text-[#5f6b65] transition-colors hover:text-[#111815] whitespace-nowrap"
+              className={`inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
+                activeView === 'dashboard' && activeSection === 'packages'
+                  ? 'bg-[#0e3b2c] text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
+              }`}
             >
               {t.nav.packages}
             </button>

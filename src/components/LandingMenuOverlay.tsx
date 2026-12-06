@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AppLanguage } from '../types';
+import { smoothScrollToId } from '../utils/smoothScroll';
 import { AvoxLogo } from './AvoxLogo';
 
 interface LandingMenuOverlayProps {
   open: boolean;
   onClose: () => void;
   onOpenAuth: () => void;
+  onNavigateSection?: (href: string) => void;
   language: AppLanguage;
   onChangeLanguage: (lang: AppLanguage) => void;
 }
@@ -16,10 +18,30 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
   open,
   onClose,
   onOpenAuth,
+  onNavigateSection,
   language,
   onChangeLanguage,
 }) => {
   const isCs = language === 'cs';
+  const pendingScrollTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingScrollTimerRef.current !== null) {
+        window.clearTimeout(pendingScrollTimerRef.current);
+      }
+    };
+  }, []);
+
   const navLinks = [
     {
       label: isCs ? 'Režimy učení' : 'Learning Modes',
@@ -39,11 +61,18 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
   ];
 
   const handleLinkClick = (href: string) => {
-    onClose();
-    const target = document.querySelector(href);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth' });
+    if (pendingScrollTimerRef.current !== null) {
+      window.clearTimeout(pendingScrollTimerRef.current);
     }
+    onClose();
+    pendingScrollTimerRef.current = window.setTimeout(() => {
+      pendingScrollTimerRef.current = null;
+      if (onNavigateSection) {
+        onNavigateSection(href);
+      } else {
+        smoothScrollToId(href, { extraGapPx: 16, ignoreStickyHeader: true });
+      }
+    }, 90);
   };
 
   return (
