@@ -1,7 +1,6 @@
-import React, { useRef } from 'react';
+import React, { useId, useRef } from 'react';
 import {
   Award,
-  BookOpen,
   Flame,
   GraduationCap,
   Home,
@@ -9,10 +8,12 @@ import {
   Settings,
   Trophy,
 } from 'lucide-react';
+import { LayoutGroup, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { AppLanguage, AppView, Profile } from '../types';
 import { canAccessTeacherStudio, isOwnerEmail } from '../utils/roles';
 import { AvoxLogo } from './AvoxLogo';
+import { SLIDE_SPRING, SlidingPill } from './SlidingControls';
 
 interface HeaderProps {
   user: Profile;
@@ -44,6 +45,9 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const canStudio = canAccessTeacherStudio(user.email, user.role);
   const ownerEligible = isOwnerEmail(user.email) && Boolean(onOpenStealthModal);
+  const desktopNavGroupId = useId();
+  const langGroupId = useId();
+  const mobileNavGroupId = useId();
 
   const clickTimesRef = useRef<number[]>([]);
   const longPressTimerRef = useRef<number | null>(null);
@@ -76,6 +80,13 @@ export const Header: React.FC<HeaderProps> = ({
     }, 2000);
   };
 
+  const desktopActiveKey =
+    activeView === 'dashboard'
+      ? activeSection === 'packages'
+        ? 'packages'
+        : 'overview'
+      : activeView;
+
   return (
     <>
       <header
@@ -103,73 +114,95 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          {/* Center: Desktop Navigation Pills */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-full bg-[#f5f6f4] p-1 md:flex"
-          >
-            <button
-              type="button"
-              onClick={() => onNavigate('dashboard')}
-              className={`inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
-                activeView === 'dashboard' && activeSection !== 'packages'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
+          {/* Center: Desktop Navigation Pills with Sliding Active Indicator */}
+          <LayoutGroup id={desktopNavGroupId}>
+            <nav
+              aria-label="Primary navigation"
+              className="hidden items-center gap-1 rounded-full bg-[#f5f6f4] p-1 md:flex"
             >
-              {t.nav.dashboard}
-            </button>
-
-            <button
-              type="button"
-              onClick={onScrollToPackages}
-              className={`inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
-                activeView === 'dashboard' && activeSection === 'packages'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
-            >
-              {t.nav.packages}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('leaderboard')}
-              className={`inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
-                activeView === 'leaderboard'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
-            >
-              {t.nav.leaderboard}
-            </button>
-
-            {canStudio && (
               <button
                 type="button"
-                onClick={() => onNavigate('studio')}
-                className={`inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  activeView === 'studio'
-                    ? 'bg-[#0e3b2c] text-[#ffffff]'
+                onClick={() => onNavigate('dashboard')}
+                data-active={desktopActiveKey === 'overview' ? 'true' : 'false'}
+                className={`relative inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  desktopActiveKey === 'overview'
+                    ? 'text-[#ffffff]'
                     : 'text-[#5f6b65] hover:text-[#111815]'
                 }`}
               >
-                {t.nav.studio}
+                {desktopActiveKey === 'overview' && (
+                  <SlidingPill layoutId={`${desktopNavGroupId}-pill`} />
+                )}
+                <span className="relative z-10">{t.nav.dashboard}</span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => onNavigate('settings')}
-              className={`inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
-                activeView === 'settings'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
-            >
-              {t.nav.settings}
-            </button>
-          </nav>
+              <button
+                type="button"
+                onClick={onScrollToPackages}
+                data-active={desktopActiveKey === 'packages' ? 'true' : 'false'}
+                className={`relative inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  desktopActiveKey === 'packages'
+                    ? 'text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {desktopActiveKey === 'packages' && (
+                  <SlidingPill layoutId={`${desktopNavGroupId}-pill`} />
+                )}
+                <span className="relative z-10">{t.nav.packages}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('leaderboard')}
+                data-active={desktopActiveKey === 'leaderboard' ? 'true' : 'false'}
+                className={`relative inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  desktopActiveKey === 'leaderboard'
+                    ? 'text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {desktopActiveKey === 'leaderboard' && (
+                  <SlidingPill layoutId={`${desktopNavGroupId}-pill`} />
+                )}
+                <span className="relative z-10">{t.nav.leaderboard}</span>
+              </button>
+
+              {canStudio && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('studio')}
+                  data-active={desktopActiveKey === 'studio' ? 'true' : 'false'}
+                  className={`relative inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    desktopActiveKey === 'studio'
+                      ? 'text-[#ffffff]'
+                      : 'text-[#5f6b65] hover:text-[#111815]'
+                  }`}
+                >
+                  {desktopActiveKey === 'studio' && (
+                    <SlidingPill layoutId={`${desktopNavGroupId}-pill`} />
+                  )}
+                  <span className="relative z-10">{t.nav.studio}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onNavigate('settings')}
+                data-active={desktopActiveKey === 'settings' ? 'true' : 'false'}
+                className={`relative inline-flex h-9 items-center rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  desktopActiveKey === 'settings'
+                    ? 'text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {desktopActiveKey === 'settings' && (
+                  <SlidingPill layoutId={`${desktopNavGroupId}-pill`} />
+                )}
+                <span className="relative z-10">{t.nav.settings}</span>
+              </button>
+            </nav>
+          </LayoutGroup>
 
           {/* Right: AvoxPoints + Streak + Language + Sign Out */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -204,34 +237,40 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="tabular-nums">{user.dailyStreak}</span>
             </div>
 
-            <div
-              role="group"
-              aria-label={t.settings.language}
-              className="inline-flex h-9 items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5 text-[11px]"
-            >
-              <button
-                type="button"
-                onClick={() => onChangeLanguage('cs')}
-                className={`inline-flex h-8 min-w-[34px] items-center justify-center rounded-full px-2 font-semibold transition-colors whitespace-nowrap ${
-                  language === 'cs'
-                    ? 'bg-[#0e3b2c] text-[#ffffff]'
-                    : 'text-[#5f6b65] hover:text-[#111815]'
-                }`}
+            <LayoutGroup id={langGroupId}>
+              <div
+                role="group"
+                aria-label={t.settings.language}
+                className="inline-flex h-9 items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5 text-[11px]"
               >
-                CZ
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeLanguage('en')}
-                className={`inline-flex h-8 min-w-[34px] items-center justify-center rounded-full px-2 font-semibold transition-colors whitespace-nowrap ${
-                  language === 'en'
-                    ? 'bg-[#0e3b2c] text-[#ffffff]'
-                    : 'text-[#5f6b65] hover:text-[#111815]'
-                }`}
-              >
-                EN
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => onChangeLanguage('cs')}
+                  aria-pressed={language === 'cs'}
+                  className={`relative inline-flex h-8 min-w-[34px] items-center justify-center rounded-full px-2 font-semibold transition-colors whitespace-nowrap ${
+                    language === 'cs'
+                      ? 'text-[#ffffff]'
+                      : 'text-[#5f6b65] hover:text-[#111815]'
+                  }`}
+                >
+                  {language === 'cs' && <SlidingPill layoutId={`${langGroupId}-pill`} />}
+                  <span className="relative z-10">CZ</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeLanguage('en')}
+                  aria-pressed={language === 'en'}
+                  className={`relative inline-flex h-8 min-w-[34px] items-center justify-center rounded-full px-2 font-semibold transition-colors whitespace-nowrap ${
+                    language === 'en'
+                      ? 'text-[#ffffff]'
+                      : 'text-[#5f6b65] hover:text-[#111815]'
+                  }`}
+                >
+                  {language === 'en' && <SlidingPill layoutId={`${langGroupId}-pill`} />}
+                  <span className="relative z-10">EN</span>
+                </button>
+              </div>
+            </LayoutGroup>
 
             <button
               type="button"
@@ -245,83 +284,149 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </header>
 
-      {/* Mobile Compact Bottom Navigation */}
-      <nav
-        aria-label="Mobile navigation"
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[#e2e6e3] bg-[#ffffff]/95 backdrop-blur-md md:hidden"
-      >
-        <div
-          className={`mx-auto grid h-14 max-w-md items-center ${
-            canStudio ? 'grid-cols-4' : 'grid-cols-3'
-          }`}
+      {/* Mobile Compact Bottom Navigation with Sliding Active Bar */}
+      <LayoutGroup id={mobileNavGroupId}>
+        <nav
+          aria-label="Mobile navigation"
+          className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[#e2e6e3] bg-[#ffffff]/95 backdrop-blur-md md:hidden"
         >
-          <button
-            type="button"
-            onClick={() => onNavigate('dashboard')}
-            className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              activeView === 'dashboard' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
+          <div
+            className={`mx-auto grid h-14 max-w-md items-center ${
+              canStudio ? 'grid-cols-4' : 'grid-cols-3'
             }`}
           >
-            <Home
-              className={`h-4 w-4 ${
-                activeView === 'dashboard' ? 'text-[#15803d]' : 'text-[#5f6b65]'
-              }`}
-              aria-hidden="true"
-            />
-            <span>{t.nav.dashboard}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('leaderboard')}
-            className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              activeView === 'leaderboard' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
-            }`}
-          >
-            <Trophy
-              className={`h-4 w-4 ${
-                activeView === 'leaderboard' ? 'text-[#7c3aed]' : 'text-[#5f6b65]'
-              }`}
-              aria-hidden="true"
-            />
-            <span>{t.nav.leaderboard}</span>
-          </button>
-
-          {canStudio && (
             <button
               type="button"
-              onClick={() => onNavigate('studio')}
-              className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-                activeView === 'studio' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
+              onClick={() => onNavigate('dashboard')}
+              className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                activeView === 'dashboard' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
               }`}
             >
-              <GraduationCap
-                className={`h-4 w-4 ${
-                  activeView === 'studio' ? 'text-[#15803d]' : 'text-[#5f6b65]'
+              {activeView === 'dashboard' && (
+                <>
+                  <motion.span
+                    layoutId={`${mobileNavGroupId}-bar`}
+                    aria-hidden="true"
+                    transition={SLIDE_SPRING}
+                    className="pointer-events-none absolute top-0 left-4 right-4 h-[2.5px] rounded-full bg-[#15803d]"
+                  />
+                  <motion.span
+                    layoutId={`${mobileNavGroupId}-pill`}
+                    aria-hidden="true"
+                    transition={SLIDE_SPRING}
+                    className="pointer-events-none absolute inset-x-2 inset-y-1.5 z-0 rounded-2xl bg-[#dcfce7]/55"
+                  />
+                </>
+              )}
+              <Home
+                className={`relative z-10 h-4 w-4 ${
+                  activeView === 'dashboard' ? 'text-[#15803d]' : 'text-[#5f6b65]'
                 }`}
                 aria-hidden="true"
               />
-              <span>{t.nav.studio}</span>
+              <span className="relative z-10">{t.nav.dashboard}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => onNavigate('settings')}
-            className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              activeView === 'settings' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
-            }`}
-          >
-            <Settings
-              className={`h-4 w-4 ${
-                activeView === 'settings' ? 'text-[#7c3aed]' : 'text-[#5f6b65]'
+            <button
+              type="button"
+              onClick={() => onNavigate('leaderboard')}
+              className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                activeView === 'leaderboard' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
               }`}
-              aria-hidden="true"
-            />
-            <span>{t.nav.settings}</span>
-          </button>
-        </div>
-      </nav>
+            >
+              {activeView === 'leaderboard' && (
+                <>
+                  <motion.span
+                    layoutId={`${mobileNavGroupId}-bar`}
+                    aria-hidden="true"
+                    transition={SLIDE_SPRING}
+                    className="pointer-events-none absolute top-0 left-4 right-4 h-[2.5px] rounded-full bg-[#7c3aed]"
+                  />
+                  <motion.span
+                    layoutId={`${mobileNavGroupId}-pill`}
+                    aria-hidden="true"
+                    transition={SLIDE_SPRING}
+                    className="pointer-events-none absolute inset-x-2 inset-y-1.5 z-0 rounded-2xl bg-[#ede9fe]/60"
+                  />
+                </>
+              )}
+              <Trophy
+                className={`relative z-10 h-4 w-4 ${
+                  activeView === 'leaderboard' ? 'text-[#7c3aed]' : 'text-[#5f6b65]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="relative z-10">{t.nav.leaderboard}</span>
+            </button>
+
+            {canStudio && (
+              <button
+                type="button"
+                onClick={() => onNavigate('studio')}
+                className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  activeView === 'studio' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
+                }`}
+              >
+                {activeView === 'studio' && (
+                  <>
+                    <motion.span
+                      layoutId={`${mobileNavGroupId}-bar`}
+                      aria-hidden="true"
+                      transition={SLIDE_SPRING}
+                      className="pointer-events-none absolute top-0 left-4 right-4 h-[2.5px] rounded-full bg-[#15803d]"
+                    />
+                    <motion.span
+                      layoutId={`${mobileNavGroupId}-pill`}
+                      aria-hidden="true"
+                      transition={SLIDE_SPRING}
+                      className="pointer-events-none absolute inset-x-2 inset-y-1.5 z-0 rounded-2xl bg-[#dcfce7]/55"
+                    />
+                  </>
+                )}
+                <GraduationCap
+                  className={`relative z-10 h-4 w-4 ${
+                    activeView === 'studio' ? 'text-[#15803d]' : 'text-[#5f6b65]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="relative z-10">{t.nav.studio}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onNavigate('settings')}
+              className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                activeView === 'settings' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
+              }`}
+            >
+              {activeView === 'settings' && (
+                <>
+                  <motion.span
+                    layoutId={`${mobileNavGroupId}-bar`}
+                    aria-hidden="true"
+                    transition={SLIDE_SPRING}
+                    className="pointer-events-none absolute top-0 left-4 right-4 h-[2.5px] rounded-full bg-[#7c3aed]"
+                  />
+                  <motion.span
+                    layoutId={`${mobileNavGroupId}-pill`}
+                    aria-hidden="true"
+                    transition={SLIDE_SPRING}
+                    className="pointer-events-none absolute inset-x-2 inset-y-1.5 z-0 rounded-2xl bg-[#ede9fe]/60"
+                  />
+                </>
+              )}
+              <Settings
+                className={`relative z-10 h-4 w-4 ${
+                  activeView === 'settings' ? 'text-[#7c3aed]' : 'text-[#5f6b65]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="relative z-10">{t.nav.settings}</span>
+            </button>
+          </div>
+        </nav>
+      </LayoutGroup>
     </>
   );
 };

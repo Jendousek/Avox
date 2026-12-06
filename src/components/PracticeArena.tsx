@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -13,7 +13,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type {
   AppLanguage,
@@ -52,6 +52,12 @@ import {
 import { playTone, resolveTtsPayload, speakWord, stopSpeech } from '../utils/sound';
 import { isOwnerEmail } from '../utils/roles';
 import { AvoxLogo } from './AvoxLogo';
+import {
+  ACCORDION_TRANSITION,
+  CONTENT_SLIDE_TRANSITION,
+  SlidingPill,
+  SlidingSwitchTrack,
+} from './SlidingControls';
 import { VisualAssetCard } from './VisualAssetCard';
 
 interface PracticeArenaProps {
@@ -284,6 +290,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   );
 
   const [difficulty, setDifficulty] = useState<PracticeDifficulty>(initialDifficulty);
+  const diffGroupId = useId();
   const [stepIndex, setStepIndex] = useState(0);
   const [forcedEightType, setForcedEightType] = useState<EightModeType | null>(
     initialEightType ?? null
@@ -1089,89 +1096,102 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         ? 'oops'
         : 'neutral';
 
-  if (sessionFinished) {
-    const accuracy =
-      totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 100;
-    return (
-      <div className="pb-safe-lg perspective-1200 flex min-h-[100dvh] items-center justify-center bg-[#f5f6f4] px-3.5 py-8 text-[#111815] sm:px-4 sm:py-12">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.94, rotateX: 8, y: 14 }}
-          animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
-          transition={{ type: 'spring', stiffness: 280, damping: 24 }}
-          className="w-full max-w-[640px] rounded-[1.75rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-center shadow-sm sm:rounded-[2rem] sm:p-10"
-        >
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dcfce7]">
-            <CheckCircle2 className="h-9 w-9 text-[#15803d]" aria-hidden="true" />
-          </div>
-          <h1 className="mt-5 text-3xl font-bold tracking-tight text-[#111815] sm:text-4xl">
-            {t.practice.sessionComplete}
-          </h1>
-          <p className="mt-2 text-sm font-medium text-[#5f6b65]">
-            {pkg.title} · {savingResult ? t.practice.syncingProgress : t.practice.progressSaved}
-          </p>
-          <p className="mt-1 text-xs text-[#5f6b65]/80">
-            {t.practice.unlimitedRepeatsHint}
-          </p>
-
-          <div className="mt-7 grid grid-cols-2 divide-x divide-y divide-[#e2e6e3] rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] sm:grid-cols-4 sm:divide-y-0">
-            <div className="p-4">
-              <p className="tabular-nums text-2xl font-bold text-[#0e3b2c]">
-                +{sessionPoints}
-              </p>
-              <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
-                {t.practice.lexiPoints}
-              </p>
-            </div>
-            <div className="p-4">
-              <p className="tabular-nums text-2xl font-bold text-[#7c3aed]">
-                +{sessionBonusPoints}
-              </p>
-              <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
-                {t.practice.streakBonusLabel}
-              </p>
-            </div>
-            <div className="p-4">
-              <p className="tabular-nums text-2xl font-bold text-[#111815]">
-                {accuracy}%
-              </p>
-              <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
-                {t.practice.accuracy}
-              </p>
-            </div>
-            <div className="p-4">
-              <p className="tabular-nums text-2xl font-bold text-[#15803d]">
-                {Math.max(answerStreak, maxStreakInSession)}
-              </p>
-              <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
-                {t.practice.peakCombo}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              onClick={handlePracticeAgain}
-              className="btn-pill-forest inline-flex h-12 flex-1 items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.1em]"
-            >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>{t.practice.practiceAgain}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onExit}
-              className="btn-pill-outline inline-flex h-12 flex-1 items-center justify-center text-xs font-semibold uppercase tracking-[0.1em]"
-            >
-              {t.practice.backToDashboard}
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
+  const accuracy =
+    totalAttempts > 0 ? Math.round((correctAttempts / totalAttempts) * 100) : 100;
 
   return (
-    <div className="pb-safe-lg flex min-h-[100dvh] flex-col justify-between bg-[#f5f6f4] px-3 py-4 text-[#111815] sm:px-6 sm:py-8">
+    <AnimatePresence mode="wait" initial={false}>
+      {sessionFinished ? (
+        <motion.div
+          key="practice-summary"
+          initial={{ opacity: 0, x: 18 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -18 }}
+          transition={CONTENT_SLIDE_TRANSITION}
+          className="pb-safe-lg perspective-1200 flex min-h-[100dvh] items-center justify-center bg-[#f5f6f4] px-3.5 py-8 text-[#111815] sm:px-4 sm:py-12"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, rotateX: 8, y: 14 }}
+            animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 24 }}
+            className="w-full max-w-[640px] rounded-[1.75rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-center shadow-sm sm:rounded-[2rem] sm:p-10"
+          >
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#dcfce7]">
+              <CheckCircle2 className="h-9 w-9 text-[#15803d]" aria-hidden="true" />
+            </div>
+            <h1 className="mt-5 text-3xl font-bold tracking-tight text-[#111815] sm:text-4xl">
+              {t.practice.sessionComplete}
+            </h1>
+            <p className="mt-2 text-sm font-medium text-[#5f6b65]">
+              {pkg.title} · {savingResult ? t.practice.syncingProgress : t.practice.progressSaved}
+            </p>
+            <p className="mt-1 text-xs text-[#5f6b65]/80">
+              {t.practice.unlimitedRepeatsHint}
+            </p>
+
+            <div className="mt-7 grid grid-cols-2 divide-x divide-y divide-[#e2e6e3] rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] sm:grid-cols-4 sm:divide-y-0">
+              <div className="p-4">
+                <p className="tabular-nums text-2xl font-bold text-[#0e3b2c]">
+                  +{sessionPoints}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
+                  {t.practice.lexiPoints}
+                </p>
+              </div>
+              <div className="p-4">
+                <p className="tabular-nums text-2xl font-bold text-[#7c3aed]">
+                  +{sessionBonusPoints}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
+                  {t.practice.streakBonusLabel}
+                </p>
+              </div>
+              <div className="p-4">
+                <p className="tabular-nums text-2xl font-bold text-[#111815]">
+                  {accuracy}%
+                </p>
+                <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
+                  {t.practice.accuracy}
+                </p>
+              </div>
+              <div className="p-4">
+                <p className="tabular-nums text-2xl font-bold text-[#15803d]">
+                  {Math.max(answerStreak, maxStreakInSession)}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#5f6b65]">
+                  {t.practice.peakCombo}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={handlePracticeAgain}
+                className="btn-pill-forest inline-flex h-12 flex-1 items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.1em]"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <span>{t.practice.practiceAgain}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onExit}
+                className="btn-pill-outline inline-flex h-12 flex-1 items-center justify-center text-xs font-semibold uppercase tracking-[0.1em]"
+              >
+                {t.practice.backToDashboard}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="practice-active"
+          initial={{ opacity: 0, x: -14 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -18 }}
+          transition={CONTENT_SLIDE_TRANSITION}
+          className="pb-safe-lg flex min-h-[100dvh] flex-col justify-between bg-[#f5f6f4] px-3 py-4 text-[#111815] sm:px-6 sm:py-8"
+        >
       <div className="mx-auto flex w-full max-w-[680px] flex-1 flex-col space-y-4 sm:space-y-5">
         {/* 1. TOP HUD BAR */}
         <header className="flex flex-wrap items-center justify-between gap-2 rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] px-3 py-2.5 shadow-sm sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3">
@@ -1334,18 +1354,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 : 'border-[#e2e6e3] bg-[#ffffff] text-[#5f6b65]'
             }`}
           >
-            <span
-              aria-hidden="true"
-              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                autoPlayAudio ? 'bg-[#15803d]' : 'bg-[#e2e6e3]'
-              }`}
-            >
-              <span
-                className={`absolute h-3 w-3 rounded-full bg-[#ffffff] shadow-sm transition-all ${
-                  autoPlayAudio ? 'left-[14px]' : 'left-[2px]'
-                }`}
-              />
-            </span>
+            <SlidingSwitchTrack checked={autoPlayAudio} />
             <span>{t.practice.autoPlayAudio}</span>
           </button>
         </div>
@@ -1965,60 +1974,87 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <span>{t.practice.firstCompletionLocked}</span>
             </div>
           ) : (
-            <div
-              role="group"
-              aria-label={t.dashboard.difficultyLabel}
-              className="flex w-full max-w-[380px] items-center gap-1.5 rounded-full border border-[#e2e6e3] bg-[#ffffff] p-1 sm:inline-flex sm:w-auto sm:max-w-none"
-            >
-              <button
-                type="button"
-                data-testid="slider-1pt"
-                aria-pressed={difficulty === '1pt'}
-                onClick={() => handleSwitchDifficulty('1pt')}
-                className={`min-h-[44px] flex-1 rounded-full px-3 py-1.5 text-center text-xs font-bold tracking-wide transition-all sm:flex-none sm:px-5 ${
-                  difficulty === '1pt'
-                    ? 'bg-[#15803d] text-[#ffffff]'
-                    : 'text-[#5f6b65] hover:text-[#111815]'
-                }`}
+            <LayoutGroup id={diffGroupId}>
+              <div
+                role="group"
+                aria-label={t.dashboard.difficultyLabel}
+                className="flex w-full max-w-[380px] items-center gap-1.5 rounded-full border border-[#e2e6e3] bg-[#ffffff] p-1 sm:inline-flex sm:w-auto sm:max-w-none"
               >
-                {t.practice.sliderOnePtGames}
-              </button>
-              <button
-                type="button"
-                data-testid="slider-2pt"
-                aria-pressed={difficulty === '2pt'}
-                onClick={() => handleSwitchDifficulty('2pt')}
-                className={`min-h-[44px] flex-1 rounded-full px-3 py-1.5 text-center text-xs font-bold tracking-wide transition-all sm:flex-none sm:px-5 ${
-                  difficulty === '2pt'
-                    ? 'bg-[#7c3aed] text-[#ffffff]'
-                    : 'text-[#5f6b65] hover:text-[#111815]'
-                }`}
-              >
-                {t.practice.sliderTwoPtsTyping}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  data-testid="slider-1pt"
+                  aria-pressed={difficulty === '1pt'}
+                  onClick={() => handleSwitchDifficulty('1pt')}
+                  className={`relative min-h-[44px] flex-1 overflow-hidden rounded-full px-3 py-1.5 text-center text-xs font-bold tracking-wide transition-colors sm:flex-none sm:px-5 ${
+                    difficulty === '1pt'
+                      ? 'text-[#ffffff]'
+                      : 'text-[#5f6b65] hover:text-[#111815]'
+                  }`}
+                >
+                  {difficulty === '1pt' && (
+                    <SlidingPill
+                      layoutId={`${diffGroupId}-pill`}
+                      activeColor="#15803d"
+                      className="rounded-full"
+                    />
+                  )}
+                  <span className="relative z-10">{t.practice.sliderOnePtGames}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="slider-2pt"
+                  aria-pressed={difficulty === '2pt'}
+                  onClick={() => handleSwitchDifficulty('2pt')}
+                  className={`relative min-h-[44px] flex-1 overflow-hidden rounded-full px-3 py-1.5 text-center text-xs font-bold tracking-wide transition-colors sm:flex-none sm:px-5 ${
+                    difficulty === '2pt'
+                      ? 'text-[#ffffff]'
+                      : 'text-[#5f6b65] hover:text-[#111815]'
+                  }`}
+                >
+                  {difficulty === '2pt' && (
+                    <SlidingPill
+                      layoutId={`${diffGroupId}-pill`}
+                      activeColor="#7c3aed"
+                      className="rounded-full"
+                    />
+                  )}
+                  <span className="relative z-10">{t.practice.sliderTwoPtsTyping}</span>
+                </button>
+              </div>
+            </LayoutGroup>
           )}
         </div>
 
-        {saveBlockedWarning && !canSaveAndExit && (
-          <div
-            data-testid="save-exit-locked-warning"
-            role="alert"
-            className="rounded-2xl border border-[#dc2626]/30 bg-[#fef2f2] p-4 text-xs text-[#991b1b] sm:flex sm:items-center sm:justify-between sm:gap-4"
-          >
-            <p className="font-semibold leading-relaxed">
-              {t.practice.saveExitLockedWarning}
-            </p>
-            <button
-              type="button"
-              data-testid="exit-without-saving-btn"
-              onClick={handleExitWithoutSaving}
-              className="mt-3 inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-full border border-[#dc2626]/40 bg-[#ffffff] px-4 py-1.5 text-xs font-bold text-[#dc2626] transition-colors hover:bg-[#dc2626] hover:text-[#ffffff] sm:mt-0"
+        <AnimatePresence initial={false}>
+          {saveBlockedWarning && !canSaveAndExit && (
+            <motion.div
+              key="save-exit-locked-warn"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={ACCORDION_TRANSITION}
+              className="overflow-hidden"
             >
-              {t.practice.exitWithoutSavingBtn}
-            </button>
-          </div>
-        )}
+              <div
+                data-testid="save-exit-locked-warning"
+                role="alert"
+                className="rounded-2xl border border-[#dc2626]/30 bg-[#fef2f2] p-4 text-xs text-[#991b1b] sm:flex sm:items-center sm:justify-between sm:gap-4"
+              >
+                <p className="font-semibold leading-relaxed">
+                  {t.practice.saveExitLockedWarning}
+                </p>
+                <button
+                  type="button"
+                  data-testid="exit-without-saving-btn"
+                  onClick={handleExitWithoutSaving}
+                  className="mt-3 inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-full border border-[#dc2626]/40 bg-[#ffffff] px-4 py-1.5 text-xs font-bold text-[#dc2626] transition-colors hover:bg-[#dc2626] hover:text-[#ffffff] sm:mt-0"
+                >
+                  {t.practice.exitWithoutSavingBtn}
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button
@@ -2053,6 +2089,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
           )}
         </div>
       </footer>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

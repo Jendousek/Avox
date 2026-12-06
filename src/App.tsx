@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig } from 'motion/react';
+import { AnimatePresence, MotionConfig } from 'motion/react';
 import { Header } from './components/Header';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LandingPage } from './components/LandingPage';
@@ -9,6 +9,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { PasswordRecoveryModal } from './components/PasswordRecoveryModal';
 import { PracticeArena } from './components/PracticeArena';
 import { SettingsView } from './components/SettingsView';
+import { ViewTransitionFrame } from './components/SlidingControls';
 import { StealthPointsModal } from './components/StealthPointsModal';
 import { TeacherStudio } from './components/TeacherStudio';
 import { usePresence } from './hooks/usePresence';
@@ -31,6 +32,7 @@ import { formatOwnerJoinAlertText } from './utils/presence';
 import { canAccessTeacherStudio, isOwnerEmail } from './utils/roles';
 import {
   cancelSmoothScroll,
+  getActiveSmoothScrollTarget,
   measureStickyHeaderOffset,
   smoothScrollToId,
   smoothScrollToTop,
@@ -515,6 +517,25 @@ export default function App() {
 
   const resolvedActiveClassName = headerClassName ?? participatingClasses[0]?.name;
 
+  const viewOrder: Record<AppView, number> = {
+    dashboard: 0,
+    leaderboard: 1,
+    studio: 2,
+    settings: 3,
+    practice: 4,
+  };
+  const prevSafeViewRef = useRef<AppView>(safeView);
+  const viewDirection =
+    prevSafeViewRef.current === safeView
+      ? 0
+      : viewOrder[safeView] > viewOrder[prevSafeViewRef.current]
+        ? 1
+        : -1;
+
+  useEffect(() => {
+    prevSafeViewRef.current = safeView;
+  }, [safeView]);
+
   useEffect(() => {
     return () => {
       cancelSmoothScroll();
@@ -528,6 +549,9 @@ export default function App() {
     }
 
     const syncActiveDashboardSection = () => {
+      if (pendingScrollTargetRef.current !== null || getActiveSmoothScrollTarget() !== null) {
+        return;
+      }
       const pkgSection = document.getElementById('package-list-section');
       if (!pkgSection) {
         setDashboardSection('overview');
@@ -545,9 +569,8 @@ export default function App() {
     };
   }, [isAuthenticated, safeView]);
 
-  useEffect(() => {
+  const flushPendingScroll = useCallback(() => {
     if (!isAuthenticated) return;
-
     if (safeView === 'practice') {
       cancelSmoothScroll();
       pendingScrollTargetRef.current = null;
@@ -558,11 +581,8 @@ export default function App() {
     const pending = pendingScrollTargetRef.current;
     if (!pending) return;
 
-    let raf1 = 0;
-    let raf2 = 0;
-
-    raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
         const target = pendingScrollTargetRef.current;
         pendingScrollTargetRef.current = null;
         if (target === 'package-list-section' && safeView === 'dashboard') {
@@ -574,11 +594,15 @@ export default function App() {
         }
       });
     });
+  }, [isAuthenticated, safeView]);
 
-    return () => {
-      window.cancelAnimationFrame(raf1);
-      window.cancelAnimationFrame(raf2);
-    };
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    if (safeView === 'practice') {
+      cancelSmoothScroll();
+      pendingScrollTargetRef.current = null;
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, [isAuthenticated, safeView, scrollCommandNonce]);
 
   const handleNavigateView = useCallback(
@@ -610,6 +634,7 @@ export default function App() {
       return;
     }
     pendingScrollTargetRef.current = 'package-list-section';
+    setDashboardSection('packages');
     setActiveView('dashboard');
     setScrollCommandNonce((n) => n + 1);
   }, [safeView]);
@@ -679,228 +704,260 @@ export default function App() {
         />
       )}
 
-      <main className="relative z-10">
+      <main className="relative z-10 overflow-x-clip">
+        <AnimatePresence mode="wait" initial={false}>
         {safeView === 'dashboard' && (
-          <HomeDashboard
-            user={currentUser}
-            classes={participatingClasses}
-            packages={participatingPackages}
-            vocabItems={snapshot.vocabItems}
-            progress={snapshot.progress}
-            mistakes={snapshot.mistakes}
-            onlineUserIds={onlineUserIds}
-            getLeaderboard={getLeaderboard}
-            onStartPractice={handleStartPractice}
-            onStartMultiPackagePractice={handleStartMultiPackagePractice}
-            onStartPracticeMistakes={handleStartPracticeMistakes}
-            onJoinClass={async (code) => {
-              const next = await dataService.joinClassByCode(currentUser.id, code);
-              setSnapshot(next);
-            }}
-            onNavigateLeaderboard={() => handleNavigateView('leaderboard')}
-            onOpenStealthModal={
-              ownerEligible ? () => setStealthModalOpen(true) : undefined
-            }
-            onActiveClassChange={setHeaderClassName}
-            t={t}
-          />
+          <ViewTransitionFrame
+            key="view-dashboard"
+            direction={viewDirection}
+            onEnterMount={flushPendingScroll}
+          >
+            <HomeDashboard
+              user={currentUser}
+              classes={participatingClasses}
+              packages={participatingPackages}
+              vocabItems={snapshot.vocabItems}
+              progress={snapshot.progress}
+              mistakes={snapshot.mistakes}
+              onlineUserIds={onlineUserIds}
+              getLeaderboard={getLeaderboard}
+              onStartPractice={handleStartPractice}
+              onStartMultiPackagePractice={handleStartMultiPackagePractice}
+              onStartPracticeMistakes={handleStartPracticeMistakes}
+              onJoinClass={async (code) => {
+                const next = await dataService.joinClassByCode(currentUser.id, code);
+                setSnapshot(next);
+              }}
+              onNavigateLeaderboard={() => handleNavigateView('leaderboard')}
+              onOpenStealthModal={
+                ownerEligible ? () => setStealthModalOpen(true) : undefined
+              }
+              onActiveClassChange={setHeaderClassName}
+              t={t}
+            />
+          </ViewTransitionFrame>
         )}
 
         {safeView === 'practice' && activePracticePkg && (
-          <PracticeArena
-            user={currentUser}
-            pkg={activePracticePkg}
-            items={activePracticeItems}
-            packageLangMap={packageLangMap}
-            isMistakeDrill={activePracticePkg.id === MISTAKES_PKG_ID}
-            isFirstCompletion={activePracticeMode === 'first_completion'}
-            initialMasteredCount={(() => {
-              if (activePracticeMode !== 'first_completion' || activeEightType) {
-                return 0;
+          <ViewTransitionFrame
+            key={`view-practice-${activePracticePkg.id}`}
+            direction={viewDirection}
+            onEnterMount={flushPendingScroll}
+          >
+            <PracticeArena
+              user={currentUser}
+              pkg={activePracticePkg}
+              items={activePracticeItems}
+              packageLangMap={packageLangMap}
+              isMistakeDrill={activePracticePkg.id === MISTAKES_PKG_ID}
+              isFirstCompletion={activePracticeMode === 'first_completion'}
+              initialMasteredCount={(() => {
+                if (activePracticeMode !== 'first_completion' || activeEightType) {
+                  return 0;
+                }
+                const prog = snapshot.progress.find(
+                  (pr) =>
+                    pr.userId === currentUser.id && pr.packageId === activePracticePkg.id
+                );
+                if (!prog || prog.completedSessions >= 1) {
+                  return 0;
+                }
+                return prog.masteredItems;
+              })()}
+              initialMode={activePracticeMode}
+              initialEightType={activeEightType}
+              answerStreak={answerStreak}
+              onAnswerStreakChange={handleAnswerStreakChange}
+              soundEnabled={preferences.soundEnabled}
+              onToggleSound={() =>
+                setPreferences((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
               }
-              const prog = snapshot.progress.find(
-                (pr) =>
-                  pr.userId === currentUser.id && pr.packageId === activePracticePkg.id
-              );
-              if (!prog || prog.completedSessions >= 1) {
-                return 0;
+              autoPlayAudio={preferences.autoPlayAudio}
+              onToggleAutoPlayAudio={() =>
+                setPreferences((p) => ({ ...p, autoPlayAudio: !p.autoPlayAudio }))
               }
-              return prog.masteredItems;
-            })()}
-            initialMode={activePracticeMode}
-            initialEightType={activeEightType}
-            answerStreak={answerStreak}
-            onAnswerStreakChange={handleAnswerStreakChange}
-            soundEnabled={preferences.soundEnabled}
-            onToggleSound={() =>
-              setPreferences((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
-            }
-            autoPlayAudio={preferences.autoPlayAudio}
-            onToggleAutoPlayAudio={() =>
-              setPreferences((p) => ({ ...p, autoPlayAudio: !p.autoPlayAudio }))
-            }
-            diacriticsLenient={preferences.diacriticsLenient}
-            uiLanguage={preferences.language}
-            onToggleDiacritics={() =>
-              setPreferences((p) => ({
-                ...p,
-                diacriticsLenient: !p.diacriticsLenient,
-              }))
-            }
-            stealthBoosts={ownerEligible ? stealthBoosts : DEFAULT_BOOSTS}
-            onOpenStealthModal={
-              ownerEligible ? () => setStealthModalOpen(true) : undefined
-            }
-            onRecordCardOutcome={(item, wasCorrect, clearOnCorrect) => {
-              dataService
-                .syncMistakeOutcome(currentUser.id, item, wasCorrect, clearOnCorrect)
-                .then(setSnapshot)
-                .catch(() => {});
-            }}
-            onFlushPartialPoints={async (payload) => {
-              const next = await dataService.awardPracticePoints(
-                currentUser.id,
-                payload.packageId,
-                payload.pointsEarned,
-                payload.fallbackPackageId,
-                payload.masteredCount
-              );
-              setSnapshot(next);
-            }}
-            onCompleteSession={async (payload) => {
-              const next = await dataService.recordPracticeCompletion(
-                currentUser.id,
-                payload.packageId,
-                payload.pointsEarned,
-                payload.accuracy,
-                payload.masteredCount,
-                payload.fallbackPackageId
-              );
-              setSnapshot(next);
-            }}
-            onExit={() => {
-              cancelSmoothScroll();
-              setActivePracticePkg(null);
-              setActiveEightType(undefined);
-              setVirtualDrillItems(null);
-              pendingScrollTargetRef.current = 'top';
-              setDashboardSection('overview');
-              setActiveView('dashboard');
-              setScrollCommandNonce((n) => n + 1);
-            }}
-            t={t}
-          />
+              diacriticsLenient={preferences.diacriticsLenient}
+              uiLanguage={preferences.language}
+              onToggleDiacritics={() =>
+                setPreferences((p) => ({
+                  ...p,
+                  diacriticsLenient: !p.diacriticsLenient,
+                }))
+              }
+              stealthBoosts={ownerEligible ? stealthBoosts : DEFAULT_BOOSTS}
+              onOpenStealthModal={
+                ownerEligible ? () => setStealthModalOpen(true) : undefined
+              }
+              onRecordCardOutcome={(item, wasCorrect, clearOnCorrect) => {
+                dataService
+                  .syncMistakeOutcome(currentUser.id, item, wasCorrect, clearOnCorrect)
+                  .then(setSnapshot)
+                  .catch(() => {});
+              }}
+              onFlushPartialPoints={async (payload) => {
+                const next = await dataService.awardPracticePoints(
+                  currentUser.id,
+                  payload.packageId,
+                  payload.pointsEarned,
+                  payload.fallbackPackageId,
+                  payload.masteredCount
+                );
+                setSnapshot(next);
+              }}
+              onCompleteSession={async (payload) => {
+                const next = await dataService.recordPracticeCompletion(
+                  currentUser.id,
+                  payload.packageId,
+                  payload.pointsEarned,
+                  payload.accuracy,
+                  payload.masteredCount,
+                  payload.fallbackPackageId
+                );
+                setSnapshot(next);
+              }}
+              onExit={() => {
+                cancelSmoothScroll();
+                setActivePracticePkg(null);
+                setActiveEightType(undefined);
+                setVirtualDrillItems(null);
+                pendingScrollTargetRef.current = 'top';
+                setDashboardSection('overview');
+                setActiveView('dashboard');
+                setScrollCommandNonce((n) => n + 1);
+              }}
+              t={t}
+            />
+          </ViewTransitionFrame>
         )}
 
         {safeView === 'leaderboard' && (
-          <LeaderboardView
-            currentUser={currentUser}
-            classes={participatingClasses}
-            onlineUserIds={onlineUserIds}
-            getLeaderboard={getLeaderboard}
-            t={t}
-          />
+          <ViewTransitionFrame
+            key="view-leaderboard"
+            direction={viewDirection}
+            onEnterMount={flushPendingScroll}
+          >
+            <LeaderboardView
+              currentUser={currentUser}
+              classes={participatingClasses}
+              onlineUserIds={onlineUserIds}
+              getLeaderboard={getLeaderboard}
+              t={t}
+            />
+          </ViewTransitionFrame>
         )}
 
         {safeView === 'studio' && canStudio && (
-          <TeacherStudio
-            currentUser={currentUser}
-            classes={snapshot.classes}
-            classMembers={snapshot.classMembers}
-            packages={snapshot.packages}
-            vocabItems={snapshot.vocabItems}
-            progress={snapshot.progress}
-            allProfiles={snapshot.allProfiles}
-            onlineUserIds={onlineUserIds}
-            onCreateClass={async (payload) => {
-              const next = await dataService.createClassroom(currentUser, payload);
-              setSnapshot(next);
-            }}
-            onUpdateClass={async (payload) => {
-              const next = await dataService.updateClassroom(currentUser, payload);
-              setSnapshot(next);
-            }}
-            onRemoveMember={async (payload) => {
-              const next = await dataService.removeClassMember(currentUser, payload);
-              setSnapshot(next);
-            }}
-            onCreatePackage={async (payload) => {
-              const next = await dataService.createPackageWithItems(
-                currentUser,
-                payload
-              );
-              setSnapshot(next);
-            }}
-            onUpdatePackage={async (payload) => {
-              const next = await dataService.updatePackageWithItems(
-                currentUser,
-                payload
-              );
-              setSnapshot(next);
-            }}
-            onDeleteClass={async (classId) => {
-              const next = await dataService.deleteClassroom(currentUser, classId);
-              setSnapshot(next);
-            }}
-            onDeletePackage={async (packageId) => {
-              const next = await dataService.deletePackage(currentUser, packageId);
-              setSnapshot(next);
-            }}
-            t={t}
-          />
+          <ViewTransitionFrame
+            key="view-studio"
+            direction={viewDirection}
+            onEnterMount={flushPendingScroll}
+          >
+            <TeacherStudio
+              currentUser={currentUser}
+              classes={snapshot.classes}
+              classMembers={snapshot.classMembers}
+              packages={snapshot.packages}
+              vocabItems={snapshot.vocabItems}
+              progress={snapshot.progress}
+              allProfiles={snapshot.allProfiles}
+              onlineUserIds={onlineUserIds}
+              onCreateClass={async (payload) => {
+                const next = await dataService.createClassroom(currentUser, payload);
+                setSnapshot(next);
+              }}
+              onUpdateClass={async (payload) => {
+                const next = await dataService.updateClassroom(currentUser, payload);
+                setSnapshot(next);
+              }}
+              onRemoveMember={async (payload) => {
+                const next = await dataService.removeClassMember(currentUser, payload);
+                setSnapshot(next);
+              }}
+              onCreatePackage={async (payload) => {
+                const next = await dataService.createPackageWithItems(
+                  currentUser,
+                  payload
+                );
+                setSnapshot(next);
+              }}
+              onUpdatePackage={async (payload) => {
+                const next = await dataService.updatePackageWithItems(
+                  currentUser,
+                  payload
+                );
+                setSnapshot(next);
+              }}
+              onDeleteClass={async (classId) => {
+                const next = await dataService.deleteClassroom(currentUser, classId);
+                setSnapshot(next);
+              }}
+              onDeletePackage={async (packageId) => {
+                const next = await dataService.deletePackage(currentUser, packageId);
+                setSnapshot(next);
+              }}
+              t={t}
+            />
+          </ViewTransitionFrame>
         )}
 
         {safeView === 'settings' && (
-          <SettingsView
-            currentUser={currentUser}
-            preferences={preferences}
-            onUpdatePreferences={setPreferences}
-            onUpdateDisplayName={async (newName) => {
-              const next = await dataService.updateDisplayName(currentUser.id, newName);
-              setSnapshot(next);
-            }}
-            onUpdatePassword={async (newPassword) => {
-              await dataService.updatePassword(currentUser.id, newPassword);
-            }}
-            onUpdateEmail={async (newEmail) => {
-              const res = await dataService.updateEmail(currentUser.id, newEmail);
-              setSnapshot(res.snapshot);
-              return { confirmationRequired: res.confirmationRequired };
-            }}
-            onSignOut={handleSignOut}
-            allProfiles={snapshot.allProfiles}
-            allClasses={snapshot.classes}
-            onSetUserRole={async (userId, role) => {
-              const next = await dataService.setUserRole(currentUser, userId, role);
-              setSnapshot(next);
-            }}
-            onAdjustUserStats={async (payload) => {
-              const next = await dataService.adjustOwnerPoints(currentUser, {
-                targetUserId: payload.targetUserId,
-                pointDelta: payload.pointDelta,
-                newStreak: payload.newStreak,
-                classId: participatingClasses[0]?.id ?? snapshot.classes[0]?.id ?? null,
-              });
-              setSnapshot(next);
-            }}
-            onOwnerDeleteClass={async (classId) => {
-              const next = await dataService.deleteClassroom(currentUser, classId);
-              setSnapshot(next);
-            }}
-            onDeleteUserGlobally={
-              ownerEligible
-                ? async (targetUserId) => {
-                    const next = await dataService.deleteUserGlobally(
-                      currentUser,
-                      targetUserId
-                    );
-                    setSnapshot(next);
-                  }
-                : undefined
-            }
-            t={t}
-          />
+          <ViewTransitionFrame
+            key="view-settings"
+            direction={viewDirection}
+            onEnterMount={flushPendingScroll}
+          >
+            <SettingsView
+              currentUser={currentUser}
+              preferences={preferences}
+              onUpdatePreferences={setPreferences}
+              onUpdateDisplayName={async (newName) => {
+                const next = await dataService.updateDisplayName(currentUser.id, newName);
+                setSnapshot(next);
+              }}
+              onUpdatePassword={async (newPassword) => {
+                await dataService.updatePassword(currentUser.id, newPassword);
+              }}
+              onUpdateEmail={async (newEmail) => {
+                const res = await dataService.updateEmail(currentUser.id, newEmail);
+                setSnapshot(res.snapshot);
+                return { confirmationRequired: res.confirmationRequired };
+              }}
+              onSignOut={handleSignOut}
+              allProfiles={snapshot.allProfiles}
+              allClasses={snapshot.classes}
+              onSetUserRole={async (userId, role) => {
+                const next = await dataService.setUserRole(currentUser, userId, role);
+                setSnapshot(next);
+              }}
+              onAdjustUserStats={async (payload) => {
+                const next = await dataService.adjustOwnerPoints(currentUser, {
+                  targetUserId: payload.targetUserId,
+                  pointDelta: payload.pointDelta,
+                  newStreak: payload.newStreak,
+                  classId: participatingClasses[0]?.id ?? snapshot.classes[0]?.id ?? null,
+                });
+                setSnapshot(next);
+              }}
+              onOwnerDeleteClass={async (classId) => {
+                const next = await dataService.deleteClassroom(currentUser, classId);
+                setSnapshot(next);
+              }}
+              onDeleteUserGlobally={
+                ownerEligible
+                  ? async (targetUserId) => {
+                      const next = await dataService.deleteUserGlobally(
+                        currentUser,
+                        targetUserId
+                      );
+                      setSnapshot(next);
+                    }
+                  : undefined
+              }
+              t={t}
+            />
+          </ViewTransitionFrame>
         )}
+        </AnimatePresence>
       </main>
 
       {ownerEligible && (

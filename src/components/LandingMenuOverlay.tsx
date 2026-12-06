@@ -1,9 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { ArrowRight, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { AppLanguage } from '../types';
 import { smoothScrollToId } from '../utils/smoothScroll';
 import { AvoxLogo } from './AvoxLogo';
+import { SlidingPill } from './SlidingControls';
 
 interface LandingMenuOverlayProps {
   open: boolean;
@@ -24,6 +25,7 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
 }) => {
   const isCs = language === 'cs';
   const pendingScrollTimerRef = useRef<number | null>(null);
+  const menuLangGroupId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -98,30 +100,46 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex items-center rounded-full border border-white/20 bg-white/10 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => onChangeLanguage('cs')}
-                  className={`inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-full px-3 font-semibold transition-colors whitespace-nowrap ${
-                    language === 'cs'
-                      ? 'bg-[#ffffff] text-[#0e3b2c]'
-                      : 'text-white/70 hover:text-[#ffffff]'
-                  }`}
-                >
-                  CZ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeLanguage('en')}
-                  className={`inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-full px-3 font-semibold transition-colors whitespace-nowrap ${
-                    language === 'en'
-                      ? 'bg-[#ffffff] text-[#0e3b2c]'
-                      : 'text-white/70 hover:text-[#ffffff]'
-                  }`}
-                >
-                  EN
-                </button>
-              </div>
+              <LayoutGroup id={menuLangGroupId}>
+                <div className="flex items-center rounded-full border border-white/20 bg-white/10 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => onChangeLanguage('cs')}
+                    aria-pressed={language === 'cs'}
+                    className={`relative inline-flex min-h-[40px] min-w-[44px] items-center justify-center overflow-hidden rounded-full px-3 font-semibold transition-colors whitespace-nowrap ${
+                      language === 'cs'
+                        ? 'text-[#0e3b2c]'
+                        : 'text-white/70 hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {language === 'cs' && (
+                      <SlidingPill
+                        layoutId={`${menuLangGroupId}-pill`}
+                        className="rounded-full bg-[#ffffff]"
+                      />
+                    )}
+                    <span className="relative z-10">CZ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeLanguage('en')}
+                    aria-pressed={language === 'en'}
+                    className={`relative inline-flex min-h-[40px] min-w-[44px] items-center justify-center overflow-hidden rounded-full px-3 font-semibold transition-colors whitespace-nowrap ${
+                      language === 'en'
+                        ? 'text-[#0e3b2c]'
+                        : 'text-white/70 hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {language === 'en' && (
+                      <SlidingPill
+                        layoutId={`${menuLangGroupId}-pill`}
+                        className="rounded-full bg-[#ffffff]"
+                      />
+                    )}
+                    <span className="relative z-10">EN</span>
+                  </button>
+                </div>
+              </LayoutGroup>
 
               <button
                 type="button"

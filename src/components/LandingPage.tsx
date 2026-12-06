@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import {
   ArrowLeft,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   AnimatePresence,
+  LayoutGroup,
   motion,
 } from 'motion/react';
 import type { Translations } from '../i18n/translations';
@@ -20,6 +21,7 @@ import { AuthScreen } from './AuthScreen';
 import { AvoxLogo } from './AvoxLogo';
 import { IntroCurtain } from './IntroCurtain';
 import { LandingMenuOverlay } from './LandingMenuOverlay';
+import { CONTENT_SLIDE_TRANSITION, SLIDE_SPRING, SlidingPill } from './SlidingControls';
 import { Tilt3D } from './Tilt3D';
 
 interface LandingPageProps {
@@ -183,6 +185,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [showcaseSlide, setShowcaseSlide] = useState(0);
   const [activeProgram, setActiveProgram] = useState(0);
   const lenisRef = useRef<Lenis | null>(null);
+  const topLangGroupId = useId();
+  const footerLangGroupId = useId();
+  const heroDotGroupId = useId();
+  const showcaseDotGroupId = useId();
+  const programsGroupId = useId();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -320,30 +327,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
 
             <div className="flex shrink-0 items-center gap-1.5 min-[380px]:gap-2">
-              <div className="hidden items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur-md sm:flex">
-                <button
-                  type="button"
-                  onClick={() => onChangeLanguage('cs')}
-                  className={`inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    language === 'cs'
-                      ? 'bg-[#ffffff] text-[#0e3b2c]'
-                      : 'text-white/75 hover:text-[#ffffff]'
-                  }`}
-                >
-                  CZ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeLanguage('en')}
-                  className={`inline-flex min-h-[38px] min-w-[40px] items-center justify-center rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    language === 'en'
-                      ? 'bg-[#ffffff] text-[#0e3b2c]'
-                      : 'text-white/75 hover:text-[#ffffff]'
-                  }`}
-                >
-                  EN
-                </button>
-              </div>
+              <LayoutGroup id={topLangGroupId}>
+                <div className="hidden items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur-md sm:flex">
+                  <button
+                    type="button"
+                    onClick={() => onChangeLanguage('cs')}
+                    aria-pressed={language === 'cs'}
+                    className={`relative inline-flex min-h-[38px] min-w-[40px] items-center justify-center overflow-hidden rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      language === 'cs'
+                        ? 'text-[#0e3b2c]'
+                        : 'text-white/75 hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {language === 'cs' && (
+                      <SlidingPill
+                        layoutId={`${topLangGroupId}-pill`}
+                        className="rounded-full bg-[#ffffff]"
+                      />
+                    )}
+                    <span className="relative z-10">CZ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeLanguage('en')}
+                    aria-pressed={language === 'en'}
+                    className={`relative inline-flex min-h-[38px] min-w-[40px] items-center justify-center overflow-hidden rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      language === 'en'
+                        ? 'text-[#0e3b2c]'
+                        : 'text-white/75 hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {language === 'en' && (
+                      <SlidingPill
+                        layoutId={`${topLangGroupId}-pill`}
+                        className="rounded-full bg-[#ffffff]"
+                      />
+                    )}
+                    <span className="relative z-10">EN</span>
+                  </button>
+                </div>
+              </LayoutGroup>
 
               <button
                 type="button"
@@ -409,25 +432,37 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#bef264]">
                     {isCs ? currentHeroSlide.tag : currentHeroSlide.tagEn}
                   </span>
-                  <div className="flex items-center">
-                    {HERO_SLIDES.map((s, idx) => (
-                      <button
-                        key={s.tag}
-                        type="button"
-                        onClick={() => setHeroSlide(idx)}
-                        aria-label={isCs ? s.tag : s.tagEn}
-                        className="inline-flex h-11 min-w-[26px] items-center justify-center px-1"
-                      >
-                        <span
-                          className={`h-1.5 rounded-full transition-all ${
-                            idx === heroSlide
-                              ? 'w-5 bg-[#bef264]'
-                              : 'w-1.5 bg-white/30'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
+                  <LayoutGroup id={heroDotGroupId}>
+                    <div className="flex items-center">
+                      {HERO_SLIDES.map((s, idx) => {
+                        const isActive = idx === heroSlide;
+                        return (
+                          <button
+                            key={s.tag}
+                            type="button"
+                            onClick={() => setHeroSlide(idx)}
+                            aria-label={isCs ? s.tag : s.tagEn}
+                            aria-pressed={isActive}
+                            className="inline-flex h-11 min-w-[26px] items-center justify-center px-1"
+                          >
+                            <span
+                              className={`relative block h-1.5 rounded-full transition-[width] duration-200 ${
+                                isActive ? 'w-5 bg-white/20' : 'w-1.5 bg-white/30'
+                              }`}
+                            >
+                              {isActive && (
+                                <motion.span
+                                  layoutId={`${heroDotGroupId}-dot`}
+                                  transition={SLIDE_SPRING}
+                                  className="absolute inset-0 rounded-full bg-[#bef264]"
+                                />
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </LayoutGroup>
                 </div>
 
                 <AnimatePresence mode="wait">
@@ -513,25 +548,37 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <ArrowLeft className="h-4 w-4" />
               </button>
 
-              <div className="flex items-center px-1">
-                {SHOWCASE_SLIDES.map((s, idx) => (
-                  <button
-                    key={s.index}
-                    type="button"
-                    onClick={() => setShowcaseSlide(idx)}
-                    aria-label={s.index}
-                    className="inline-flex h-11 min-w-[28px] items-center justify-center px-1"
-                  >
-                    <span
-                      className={`h-2 rounded-full transition-all ${
-                        idx === showcaseSlide
-                          ? 'w-7 bg-[#15803d]'
-                          : 'w-2 bg-[#e2e6e3]'
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
+              <LayoutGroup id={showcaseDotGroupId}>
+                <div className="flex items-center px-1">
+                  {SHOWCASE_SLIDES.map((s, idx) => {
+                    const isActive = idx === showcaseSlide;
+                    return (
+                      <button
+                        key={s.index}
+                        type="button"
+                        onClick={() => setShowcaseSlide(idx)}
+                        aria-label={s.index}
+                        aria-pressed={isActive}
+                        className="inline-flex h-11 min-w-[28px] items-center justify-center px-1"
+                      >
+                        <span
+                          className={`relative block h-2 rounded-full transition-[width] duration-200 ${
+                            isActive ? 'w-7 bg-[#e2e6e3]' : 'w-2 bg-[#e2e6e3]'
+                          }`}
+                        >
+                          {isActive && (
+                            <motion.span
+                              layoutId={`${showcaseDotGroupId}-dot`}
+                              transition={SLIDE_SPRING}
+                              className="absolute inset-0 rounded-full bg-[#15803d]"
+                            />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </LayoutGroup>
 
               <button
                 type="button"
@@ -560,14 +607,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="relative z-10 -mt-8 grid grid-cols-1 items-center gap-8 sm:-mt-12 lg:grid-cols-12">
               {/* Circular Badge Left */}
               <div className="flex flex-col items-start gap-4 lg:col-span-4">
-                <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-[#0e3b2c] text-center shadow-lg">
-                  <span className="tabular-nums text-3xl font-bold text-[#bef264]">
-                    {currentShowcase.badge}
-                  </span>
-                </div>
-                <p className="max-w-[240px] text-sm font-medium text-[#5f6b65]">
-                  {isCs ? currentShowcase.badgeLabel : currentShowcase.badgeLabelEn}
-                </p>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={currentShowcase.index}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 10 }}
+                    transition={CONTENT_SLIDE_TRANSITION}
+                    className="flex flex-col items-start gap-4"
+                  >
+                    <div className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-[#0e3b2c] text-center shadow-lg">
+                      <span className="tabular-nums text-3xl font-bold text-[#bef264]">
+                        {currentShowcase.badge}
+                      </span>
+                    </div>
+                    <p className="max-w-[240px] text-sm font-medium text-[#5f6b65]">
+                      {isCs ? currentShowcase.badgeLabel : currentShowcase.badgeLabelEn}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
               </div>
 
               {/* Tilted Botanical-Violet Flashcard Center */}
@@ -622,15 +680,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Lavender Chip & Details Right */}
               <div className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-6 lg:col-span-4">
-                <span className="inline-flex rounded-full bg-[#ede9fe] px-3 py-1 text-xs font-bold text-[#4c1d95]">
-                  {currentShowcase.index}
-                </span>
-                <h3 className="mt-4 text-xl font-bold text-[#111815]">
-                  {isCs ? currentShowcase.title : currentShowcase.titleEn}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#5f6b65]">
-                  {isCs ? currentShowcase.desc : currentShowcase.descEn}
-                </p>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={currentShowcase.index}
+                    initial={{ opacity: 0, x: 12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -12 }}
+                    transition={CONTENT_SLIDE_TRANSITION}
+                  >
+                    <span className="inline-flex rounded-full bg-[#ede9fe] px-3 py-1 text-xs font-bold text-[#4c1d95]">
+                      {currentShowcase.index}
+                    </span>
+                    <h3 className="mt-4 text-xl font-bold text-[#111815]">
+                      {isCs ? currentShowcase.title : currentShowcase.titleEn}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[#5f6b65]">
+                      {isCs ? currentShowcase.desc : currentShowcase.descEn}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
           </div>
@@ -651,50 +719,67 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </h2>
             </div>
 
-            <div className="divide-y divide-[#e2e6e3] border-y border-[#e2e6e3] lg:col-span-8">
-              {PROGRAM_ROWS.map((row, idx) => {
-                const isActive = activeProgram === idx;
-                return (
-                  <button
-                    key={row.num}
-                    type="button"
-                    onClick={() => setActiveProgram(idx)}
-                    className="group flex w-full flex-col gap-3 py-6 text-left transition-colors sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="flex items-start gap-5">
-                      <span
-                        className={`tabular-nums pt-0.5 text-sm font-bold transition-colors ${
-                          isActive ? 'text-[#7c3aed]' : 'text-[#5f6b65]/60'
-                        }`}
-                      >
-                        {row.num}
-                      </span>
-                      <div>
-                        <h3 className="text-lg font-bold text-[#111815] transition-colors group-hover:text-[#0e3b2c] sm:text-xl">
-                          {isCs ? row.title : row.titleEn}
-                        </h3>
-                        <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#5f6b65]">
-                          {isCs ? row.detail : row.detailEn}
-                        </p>
+            <LayoutGroup id={programsGroupId}>
+              <div className="divide-y divide-[#e2e6e3] border-y border-[#e2e6e3] lg:col-span-8">
+                {PROGRAM_ROWS.map((row, idx) => {
+                  const isActive = activeProgram === idx;
+                  return (
+                    <button
+                      key={row.num}
+                      type="button"
+                      onClick={() => setActiveProgram(idx)}
+                      aria-pressed={isActive}
+                      className="group relative flex w-full flex-col gap-3 py-6 pl-4 text-left transition-colors sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId={`${programsGroupId}-bar`}
+                          transition={SLIDE_SPRING}
+                          aria-hidden="true"
+                          className="absolute bottom-5 left-0 top-5 w-1 rounded-full bg-[#7c3aed]"
+                        />
+                      )}
+                      <div className="flex items-start gap-5">
+                        <span
+                          className={`tabular-nums pt-0.5 text-sm font-bold transition-colors ${
+                            isActive ? 'text-[#7c3aed]' : 'text-[#5f6b65]/60'
+                          }`}
+                        >
+                          {row.num}
+                        </span>
+                        <div>
+                          <h3 className="text-lg font-bold text-[#111815] transition-colors group-hover:text-[#0e3b2c] sm:text-xl">
+                            {isCs ? row.title : row.titleEn}
+                          </h3>
+                          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[#5f6b65]">
+                            {isCs ? row.detail : row.detailEn}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-2 self-start sm:self-center">
-                      <span
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                          isActive
-                            ? 'bg-[#0e3b2c] text-[#ffffff]'
-                            : 'bg-[#ffffff] text-[#5f6b65] border border-[#e2e6e3]'
-                        }`}
-                      >
-                        {isCs ? row.tag : row.tagEn}
-                      </span>
-                      <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#0e3b2c]" />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                      <div className="flex items-center gap-2 self-start sm:self-center">
+                        <span
+                          className={`relative inline-flex items-center overflow-hidden rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                            isActive
+                              ? 'text-[#ffffff]'
+                              : 'border border-[#e2e6e3] bg-[#ffffff] text-[#5f6b65]'
+                          }`}
+                        >
+                          {isActive && (
+                            <SlidingPill
+                              layoutId={`${programsGroupId}-tag`}
+                              className="rounded-full bg-[#0e3b2c]"
+                            />
+                          )}
+                          <span className="relative z-10">{isCs ? row.tag : row.tagEn}</span>
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#0e3b2c]" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
           </div>
         </section>
 
@@ -973,30 +1058,46 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               >
                 {isCs ? 'Přihlásit se do třídy' : 'Sign in to classroom'}
               </button>
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => onChangeLanguage('cs')}
-                  className={`inline-flex min-h-[44px] min-w-[48px] items-center justify-center rounded-full px-4 text-xs font-semibold transition-colors ${
-                    language === 'cs'
-                      ? 'bg-[#bef264] text-[#0e3b2c]'
-                      : 'border border-white/20 text-white/75 hover:text-[#ffffff]'
-                  }`}
-                >
-                  CZ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeLanguage('en')}
-                  className={`inline-flex min-h-[44px] min-w-[48px] items-center justify-center rounded-full px-4 text-xs font-semibold transition-colors ${
-                    language === 'en'
-                      ? 'bg-[#bef264] text-[#0e3b2c]'
-                      : 'border border-white/20 text-white/75 hover:text-[#ffffff]'
-                  }`}
-                >
-                  EN
-                </button>
-              </div>
+              <LayoutGroup id={footerLangGroupId}>
+                <div className="mt-2 inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/5 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => onChangeLanguage('cs')}
+                    aria-pressed={language === 'cs'}
+                    className={`relative inline-flex min-h-[42px] min-w-[48px] items-center justify-center overflow-hidden rounded-full px-4 text-xs font-semibold transition-colors ${
+                      language === 'cs'
+                        ? 'text-[#0e3b2c]'
+                        : 'text-white/75 hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {language === 'cs' && (
+                      <SlidingPill
+                        layoutId={`${footerLangGroupId}-pill`}
+                        className="rounded-full bg-[#bef264]"
+                      />
+                    )}
+                    <span className="relative z-10">CZ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeLanguage('en')}
+                    aria-pressed={language === 'en'}
+                    className={`relative inline-flex min-h-[42px] min-w-[48px] items-center justify-center overflow-hidden rounded-full px-4 text-xs font-semibold transition-colors ${
+                      language === 'en'
+                        ? 'text-[#0e3b2c]'
+                        : 'text-white/75 hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {language === 'en' && (
+                      <SlidingPill
+                        layoutId={`${footerLangGroupId}-pill`}
+                        className="rounded-full bg-[#bef264]"
+                      />
+                    )}
+                    <span className="relative z-10">EN</span>
+                  </button>
+                </div>
+              </LayoutGroup>
             </div>
           </div>
 

@@ -1,9 +1,14 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { AppLanguage } from '../types';
 import { AvoxLogo } from './AvoxLogo';
+import {
+  ACCORDION_TRANSITION,
+  CONTENT_SLIDE_TRANSITION,
+  SlidingPill,
+} from './SlidingControls';
 
 interface AuthScreenProps {
   theme: 'light' | 'dark';
@@ -40,6 +45,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [resetSuccess, setResetSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const authModeGroupId = useId();
+  const authLangGroupId = useId();
 
   const isCs = language === 'cs';
 
@@ -125,23 +132,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
       )}
 
-      {!forgotMode && (
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold tracking-tight text-[#111815] sm:text-3xl">
-            {isCs ? 'Vstup do třídy' : 'Enter Classroom'}
-          </h2>
-          <p className="mt-1 text-sm text-[#5f6b65]">
-            {mode === 'signin'
-              ? isCs
-                ? 'Přihlas se ke svému účtu a pokračuj v sérii.'
-                : 'Sign in to continue your vocabulary streak.'
-              : isCs
-                ? 'Vytvoř si účet a připoj se do třídy.'
-                : 'Create an account to join your classroom.'}
-          </p>
-        </div>
-      )}
-
       {pendingJoinCode && (
         <div className="mb-5 rounded-2xl border border-[#15803d]/25 bg-[#dcfce7] px-4 py-3 text-xs font-medium text-[#0e3b2c]">
           {t.auth.inviteDetected}{' '}
@@ -152,208 +142,277 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
       )}
 
-      {forgotMode ? (
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              setForgotMode(false);
-              setError(null);
-              setResetSuccess(null);
-            }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5f6b65] transition-colors hover:text-[#0e3b2c]"
+      <AnimatePresence mode="wait" initial={false}>
+        {forgotMode ? (
+          <motion.div
+            key="auth-forgot"
+            initial={{ opacity: 0, x: 14 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -14 }}
+            transition={CONTENT_SLIDE_TRANSITION}
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.auth.backToSignIn}</span>
-          </button>
-
-          <h2 className="mt-5 text-2xl font-bold tracking-tight text-[#111815]">
-            {t.auth.resetTitle}
-          </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-[#5f6b65]">
-            {t.auth.resetSubtitle}
-          </p>
-
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
-            <div>
-              <label
-                htmlFor="reset-email"
-                className="block text-xs font-semibold uppercase tracking-[0.08em] text-[#5f6b65]"
-              >
-                {t.auth.emailAddress}
-              </label>
-              <input
-                id="reset-email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={t.auth.emailPlaceholder}
-                className={inputClass}
-                required
-              />
-            </div>
-
-            {error && (
-              <p
-                role="alert"
-                className="rounded-2xl border border-[#dc2626]/25 bg-[#fee2e2] px-4 py-2.5 text-xs font-medium text-[#dc2626]"
-              >
-                {error}
-              </p>
-            )}
-
-            {resetSuccess && (
-              <p
-                role="status"
-                className="rounded-2xl border border-[#15803d]/25 bg-[#dcfce7] px-4 py-2.5 text-xs font-medium text-[#15803d]"
-              >
-                {resetSuccess}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-pill-forest inline-flex h-12 w-full items-center justify-center gap-2 px-6 text-sm font-semibold disabled:opacity-50"
-            >
-              <span>{loading ? t.auth.sendingReset : t.auth.sendResetLink}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </form>
-        </div>
-      ) : (
-        <>
-          <div className="flex items-center gap-1.5 rounded-full bg-[#f5f6f4] p-1">
             <button
               type="button"
               onClick={() => {
-                setMode('signin');
+                setForgotMode(false);
                 setError(null);
+                setResetSuccess(null);
               }}
-              className={`min-h-[44px] flex-1 rounded-full py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                mode === 'signin'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5f6b65] transition-colors hover:text-[#0e3b2c]"
             >
-              {t.auth.signIn}
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.auth.backToSignIn}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signup');
-                setError(null);
-              }}
-              className={`min-h-[44px] flex-1 rounded-full py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                mode === 'signup'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
-            >
-              {t.auth.createAccount}
-            </button>
-          </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
-            {mode === 'signup' && (
+            <h2 className="mt-5 text-2xl font-bold tracking-tight text-[#111815]">
+              {t.auth.resetTitle}
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#5f6b65]">
+              {t.auth.resetSubtitle}
+            </p>
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
               <div>
                 <label
-                  htmlFor="auth-display-name"
+                  htmlFor="reset-email"
                   className="block text-xs font-semibold uppercase tracking-[0.08em] text-[#5f6b65]"
                 >
-                  {t.auth.displayName}
+                  {t.auth.emailAddress}
                 </label>
                 <input
-                  id="auth-display-name"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder={t.auth.displayNamePlaceholder}
+                  id="reset-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t.auth.emailPlaceholder}
                   className={inputClass}
+                  required
                 />
               </div>
-            )}
 
-            <div>
-              <label
-                htmlFor="auth-email"
-                className="block text-xs font-semibold uppercase tracking-[0.08em] text-[#5f6b65]"
-              >
-                {t.auth.emailAddress}
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={t.auth.emailPlaceholder}
-                className={inputClass}
-                required
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="auth-password"
-                className="block text-xs font-semibold uppercase tracking-[0.08em] text-[#5f6b65]"
-              >
-                {t.auth.password}
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t.auth.passwordPlaceholder}
-                className={inputClass}
-                required
-              />
-              {mode === 'signin' && (
-                <div className="mt-1 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForgotMode(true);
-                      setError(null);
-                      setResetSuccess(null);
-                    }}
-                    className="inline-flex min-h-[44px] items-center px-2 text-xs font-medium text-[#7c3aed] transition-colors hover:text-[#4c1d95]"
-                  >
-                    {t.auth.forgotPassword}
-                  </button>
-                </div>
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-2xl border border-[#dc2626]/25 bg-[#fee2e2] px-4 py-2.5 text-xs font-medium text-[#dc2626]"
+                >
+                  {error}
+                </p>
               )}
+
+              {resetSuccess && (
+                <p
+                  role="status"
+                  className="rounded-2xl border border-[#15803d]/25 bg-[#dcfce7] px-4 py-2.5 text-xs font-medium text-[#15803d]"
+                >
+                  {resetSuccess}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-pill-forest inline-flex h-12 w-full items-center justify-center gap-2 px-6 text-sm font-semibold disabled:opacity-50"
+              >
+                <span>{loading ? t.auth.sendingReset : t.auth.sendResetLink}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </form>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="auth-main"
+            initial={{ opacity: 0, x: -14 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 14 }}
+            transition={CONTENT_SLIDE_TRANSITION}
+          >
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold tracking-tight text-[#111815] sm:text-3xl">
+                {isCs ? 'Vstup do třídy' : 'Enter Classroom'}
+              </h2>
+              <p className="mt-1 text-sm text-[#5f6b65]">
+                {mode === 'signin'
+                  ? isCs
+                    ? 'Přihlas se ke svému účtu a pokračuj v sérii.'
+                    : 'Sign in to continue your vocabulary streak.'
+                  : isCs
+                    ? 'Vytvoř si účet a připoj se do třídy.'
+                    : 'Create an account to join your classroom.'}
+              </p>
             </div>
 
-            {error && (
-              <p
-                role="alert"
-                className="rounded-2xl border border-[#dc2626]/25 bg-[#fee2e2] px-4 py-2.5 text-xs font-medium text-[#dc2626]"
+            <LayoutGroup id={authModeGroupId}>
+              <div
+                role="tablist"
+                aria-label={isCs ? 'Typ přihlášení' : 'Authentication mode'}
+                className="flex items-center gap-1.5 rounded-full bg-[#f5f6f4] p-1"
               >
-                {error}
-              </p>
-            )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'signin'}
+                  onClick={() => {
+                    setMode('signin');
+                    setError(null);
+                  }}
+                  className={`relative min-h-[44px] flex-1 overflow-hidden rounded-full py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    mode === 'signin'
+                      ? 'text-[#ffffff]'
+                      : 'text-[#5f6b65] hover:text-[#111815]'
+                  }`}
+                >
+                  {mode === 'signin' && (
+                    <SlidingPill
+                      layoutId={`${authModeGroupId}-pill`}
+                      className="rounded-full bg-[#0e3b2c]"
+                    />
+                  )}
+                  <span className="relative z-10">{t.auth.signIn}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'signup'}
+                  onClick={() => {
+                    setMode('signup');
+                    setError(null);
+                  }}
+                  className={`relative min-h-[44px] flex-1 overflow-hidden rounded-full py-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    mode === 'signup'
+                      ? 'text-[#ffffff]'
+                      : 'text-[#5f6b65] hover:text-[#111815]'
+                  }`}
+                >
+                  {mode === 'signup' && (
+                    <SlidingPill
+                      layoutId={`${authModeGroupId}-pill`}
+                      className="rounded-full bg-[#0e3b2c]"
+                    />
+                  )}
+                  <span className="relative z-10">{t.auth.createAccount}</span>
+                </button>
+              </div>
+            </LayoutGroup>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-pill-forest mt-2 inline-flex h-12 w-full items-center justify-center gap-2 px-6 text-sm font-semibold disabled:opacity-50"
-            >
-              <span>
-                {loading
-                  ? t.auth.authenticating
-                  : mode === 'signin'
-                    ? t.auth.signIn
-                    : t.auth.createAccount}
-              </span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </form>
-        </>
-      )}
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+              <AnimatePresence initial={false}>
+                {mode === 'signup' && (
+                  <motion.div
+                    key="auth-displayname-row"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={ACCORDION_TRANSITION}
+                    className="overflow-hidden"
+                  >
+                    <label
+                      htmlFor="auth-display-name"
+                      className="block text-xs font-semibold uppercase tracking-[0.08em] text-[#5f6b65]"
+                    >
+                      {t.auth.displayName}
+                    </label>
+                    <input
+                      id="auth-display-name"
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder={t.auth.displayNamePlaceholder}
+                      className={inputClass}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div>
+                <label
+                  htmlFor="auth-email"
+                  className="block text-xs font-semibold uppercase tracking-[0.08em] text-[#5f6b65]"
+                >
+                  {t.auth.emailAddress}
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t.auth.emailPlaceholder}
+                  className={inputClass}
+                  required
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="auth-password"
+                  className="block text-xs font-semibold uppercase tracking-[0.08em] text-[#5f6b65]"
+                >
+                  {t.auth.password}
+                </label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t.auth.passwordPlaceholder}
+                  className={inputClass}
+                  required
+                />
+                <AnimatePresence initial={false}>
+                  {mode === 'signin' && (
+                    <motion.div
+                      key="auth-forgot-row"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={ACCORDION_TRANSITION}
+                      className="mt-1 flex justify-end overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotMode(true);
+                          setError(null);
+                          setResetSuccess(null);
+                        }}
+                        className="inline-flex min-h-[44px] items-center px-2 text-xs font-medium text-[#7c3aed] transition-colors hover:text-[#4c1d95]"
+                      >
+                        {t.auth.forgotPassword}
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-2xl border border-[#dc2626]/25 bg-[#fee2e2] px-4 py-2.5 text-xs font-medium text-[#dc2626]"
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-pill-forest mt-2 inline-flex h-12 w-full items-center justify-center gap-2 px-6 text-sm font-semibold disabled:opacity-50"
+              >
+                <span>
+                  {loading
+                    ? t.auth.authenticating
+                    : mode === 'signin'
+                      ? t.auth.signIn
+                      : t.auth.createAccount}
+                </span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {!isRemoteSupabase && !forgotMode && (
         <div className="mt-6 border-t border-[#e2e6e3] pt-5">
@@ -395,34 +454,50 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </span>
         </div>
 
-        <div
-          className="flex items-center gap-1 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5"
-          role="group"
-          aria-label={t.settings.language}
-        >
-          <button
-            type="button"
-            onClick={() => onChangeLanguage('cs')}
-            className={`min-h-[40px] min-w-[44px] rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-              language === 'cs'
-                ? 'bg-[#0e3b2c] text-[#ffffff]'
-                : 'text-[#5f6b65] hover:text-[#111815]'
-            }`}
+        <LayoutGroup id={authLangGroupId}>
+          <div
+            className="flex items-center gap-1 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5"
+            role="group"
+            aria-label={t.settings.language}
           >
-            CZ
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeLanguage('en')}
-            className={`min-h-[40px] min-w-[44px] rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-              language === 'en'
-                ? 'bg-[#0e3b2c] text-[#ffffff]'
-                : 'text-[#5f6b65] hover:text-[#111815]'
-            }`}
-          >
-            EN
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => onChangeLanguage('cs')}
+              aria-pressed={language === 'cs'}
+              className={`relative min-h-[40px] min-w-[44px] overflow-hidden rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                language === 'cs'
+                  ? 'text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
+              }`}
+            >
+              {language === 'cs' && (
+                <SlidingPill
+                  layoutId={`${authLangGroupId}-pill`}
+                  className="rounded-full bg-[#0e3b2c]"
+                />
+              )}
+              <span className="relative z-10">CZ</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeLanguage('en')}
+              aria-pressed={language === 'en'}
+              className={`relative min-h-[40px] min-w-[44px] overflow-hidden rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                language === 'en'
+                  ? 'text-[#ffffff]'
+                  : 'text-[#5f6b65] hover:text-[#111815]'
+              }`}
+            >
+              {language === 'en' && (
+                <SlidingPill
+                  layoutId={`${authLangGroupId}-pill`}
+                  className="rounded-full bg-[#0e3b2c]"
+                />
+              )}
+              <span className="relative z-10">EN</span>
+            </button>
+          </div>
+        </LayoutGroup>
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-10 sm:px-6">

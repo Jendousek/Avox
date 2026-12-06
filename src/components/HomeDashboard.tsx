@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -18,7 +18,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type {
   Classroom,
@@ -47,6 +47,11 @@ import {
   stopSpeech,
 } from '../utils/sound';
 import { smoothScrollToTop } from '../utils/smoothScroll';
+import {
+  ACCORDION_TRANSITION,
+  CONTENT_SLIDE_TRANSITION,
+  SlidingPill,
+} from './SlidingControls';
 import { HexagonMasteryRow, SingleHexagon } from './HexagonBadge';
 import { Tilt3D } from './Tilt3D';
 import { UserAvatarWithStatus } from './UserAvatarWithStatus';
@@ -97,6 +102,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 }) => {
   const ownerEligible = isOwnerEmail(user.email);
   const todayIso = new Date().toISOString().slice(0, 10);
+  const classNavGroupId = useId();
+  const pkgTabGroupId = useId();
+  const limitGroupId = useId();
 
   const [activeClassId, setActiveClassId] = useState<string>(classes[0]?.id ?? 'all');
   const [packageTab, setPackageTab] = useState<'todo' | 'practice'>('todo');
@@ -434,79 +442,103 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         >
           {/* Class Switcher + Join Classroom */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {classes.map((cls) => {
-                const selected = activeClassId === cls.id;
-                return (
+            <LayoutGroup id={classNavGroupId}>
+              <div className="flex flex-wrap items-center gap-2">
+                {classes.map((cls) => {
+                  const selected = activeClassId === cls.id;
+                  return (
+                    <button
+                      key={cls.id}
+                      type="button"
+                      onClick={() => selectClass(cls.id)}
+                      aria-pressed={selected}
+                      className={`relative min-h-[40px] rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        selected
+                          ? 'text-[#0e3b2c]'
+                          : 'border border-white/20 bg-white/10 text-white/80 hover:bg-white/20 hover:text-[#ffffff]'
+                      }`}
+                    >
+                      {selected && (
+                        <SlidingPill
+                          layoutId={`${classNavGroupId}-pill`}
+                          className="rounded-full bg-[#ffffff]"
+                        />
+                      )}
+                      <span className="relative z-10">{cls.name}</span>
+                    </button>
+                  );
+                })}
+                {classes.length > 1 && (
                   <button
-                    key={cls.id}
                     type="button"
-                    onClick={() => selectClass(cls.id)}
-                    className={`min-h-[40px] rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      selected
-                        ? 'bg-[#ffffff] text-[#0e3b2c]'
+                    onClick={() => selectClass('all')}
+                    aria-pressed={activeClassId === 'all'}
+                    className={`relative min-h-[40px] rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      activeClassId === 'all'
+                        ? 'text-[#0e3b2c]'
                         : 'border border-white/20 bg-white/10 text-white/80 hover:bg-white/20 hover:text-[#ffffff]'
                     }`}
                   >
-                    {cls.name}
+                    {activeClassId === 'all' && (
+                      <SlidingPill
+                        layoutId={`${classNavGroupId}-pill`}
+                        className="rounded-full bg-[#ffffff]"
+                      />
+                    )}
+                    <span className="relative z-10">{t.dashboard.allClassrooms}</span>
                   </button>
-                );
-              })}
-              {classes.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => selectClass('all')}
-                  className={`min-h-[40px] rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                    activeClassId === 'all'
-                      ? 'bg-[#ffffff] text-[#0e3b2c]'
-                      : 'border border-white/20 bg-white/10 text-white/80 hover:bg-white/20 hover:text-[#ffffff]'
-                  }`}
-                >
-                  {t.dashboard.allClassrooms}
-                </button>
-              )}
-            </div>
+                )}
+              </div>
+            </LayoutGroup>
 
             <button
               type="button"
               onClick={() => setJoinOpen((prev) => !prev)}
+              aria-expanded={joinOpen}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 text-xs font-semibold text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] whitespace-nowrap sm:min-h-[40px]"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <Plus className={`h-3.5 w-3.5 transition-transform duration-200 ${joinOpen ? 'rotate-45' : ''}`} aria-hidden="true" />
               <span>{t.dashboard.joinClass}</span>
             </button>
           </div>
 
           {/* Join Class Code Collapsible Bar */}
-          {joinOpen && (
-            <form
-              onSubmit={handleJoinSubmit}
-              className="mt-4 flex flex-col gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center"
-            >
-              <label
-                htmlFor="join-class-code"
-                className="text-xs font-semibold uppercase tracking-wider text-white/85"
+          <AnimatePresence initial={false}>
+            {joinOpen && (
+              <motion.form
+                key="join-class-drawer"
+                initial={{ opacity: 0, height: 0, y: -6 }}
+                animate={{ opacity: 1, height: 'auto', y: 0 }}
+                exit={{ opacity: 0, height: 0, y: -6 }}
+                transition={ACCORDION_TRANSITION}
+                onSubmit={handleJoinSubmit}
+                className="mt-4 flex flex-col gap-3 overflow-hidden rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md sm:flex-row sm:flex-wrap sm:items-center"
               >
-                {t.classroomUi.joinClassTitle}:
-              </label>
-              <input
-                id="join-class-code"
-                type="text"
-                maxLength={6}
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder={t.dashboard.joinPlaceholder}
-                className="tabular-nums w-full rounded-full border border-white/25 bg-[#ffffff] px-4 py-2.5 text-base font-bold tracking-widest text-[#111815] placeholder:text-[#5f6b65]/60 outline-none focus:border-[#bef264] sm:w-44 md:text-xs"
-              />
-              <button
-                type="submit"
-                disabled={joining}
-                className="btn-pill-lime min-h-[44px] px-5 text-xs font-semibold disabled:opacity-50"
-              >
-                {joining ? t.dashboard.joining : t.dashboard.joinClass}
-              </button>
-            </form>
-          )}
+                <label
+                  htmlFor="join-class-code"
+                  className="text-xs font-semibold uppercase tracking-wider text-white/85"
+                >
+                  {t.classroomUi.joinClassTitle}:
+                </label>
+                <input
+                  id="join-class-code"
+                  type="text"
+                  maxLength={6}
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder={t.dashboard.joinPlaceholder}
+                  className="tabular-nums w-full rounded-full border border-white/25 bg-[#ffffff] px-4 py-2.5 text-base font-bold tracking-widest text-[#111815] placeholder:text-[#5f6b65]/60 outline-none focus:border-[#bef264] sm:w-44 md:text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={joining}
+                  className="btn-pill-lime min-h-[44px] px-5 text-xs font-semibold disabled:opacity-50"
+                >
+                  {joining ? t.dashboard.joining : t.dashboard.joinClass}
+                </button>
+              </motion.form>
+            )}
+          </AnimatePresence>
 
           {(joinError || joinSuccess) && (
             <div
@@ -841,57 +873,92 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </div>
 
           {/* Segmented Pill Filter Tabs */}
-          <div className="flex w-full flex-col gap-1.5 rounded-[1.5rem] bg-[#f5f6f4] p-1.5 sm:inline-flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:rounded-full">
-            <button
-              type="button"
-              data-testid="tab-todo"
-              onClick={() => setPackageTab('todo')}
-              className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-colors sm:min-h-[40px] sm:text-sm ${
-                packageTab === 'todo'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
+          <LayoutGroup id={pkgTabGroupId}>
+            <div
+              role="tablist"
+              className="flex w-full flex-col gap-1.5 rounded-[1.5rem] bg-[#f5f6f4] p-1.5 sm:inline-flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:rounded-full"
             >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${
-                  packageTab === 'todo' ? 'bg-[#bef264]' : 'bg-[#15803d]/40'
+              <button
+                type="button"
+                role="tab"
+                aria-selected={packageTab === 'todo'}
+                data-testid="tab-todo"
+                onClick={() => setPackageTab('todo')}
+                className={`relative inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-colors sm:min-h-[40px] sm:text-sm ${
+                  packageTab === 'todo'
+                    ? 'text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
                 }`}
-              />
-              <span>{t.classroomUi.tabToCompleteFull(toCompletePackages.length)}</span>
-            </button>
+              >
+                {packageTab === 'todo' && (
+                  <SlidingPill
+                    layoutId={`${pkgTabGroupId}-pill`}
+                    activeColor="#0e3b2c"
+                    className="rounded-full"
+                  />
+                )}
+                <span
+                  aria-hidden="true"
+                  className={`relative z-10 h-2 w-2 rounded-full transition-colors ${
+                    packageTab === 'todo' ? 'bg-[#bef264]' : 'bg-[#15803d]/40'
+                  }`}
+                />
+                <span className="relative z-10">
+                  {t.classroomUi.tabToCompleteFull(toCompletePackages.length)}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              data-testid="tab-practice"
-              onClick={() => setPackageTab('practice')}
-              className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-colors sm:min-h-[40px] sm:text-sm ${
-                packageTab === 'practice'
-                  ? 'bg-[#4c1d95] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
-            >
-              <Gamepad2 className="h-4 w-4" aria-hidden="true" />
-              <span>{t.classroomUi.tabForPracticeFull(practicePackages.length)}</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={packageTab === 'practice'}
+                data-testid="tab-practice"
+                onClick={() => setPackageTab('practice')}
+                className={`relative inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition-colors sm:min-h-[40px] sm:text-sm ${
+                  packageTab === 'practice'
+                    ? 'text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {packageTab === 'practice' && (
+                  <SlidingPill
+                    layoutId={`${pkgTabGroupId}-pill`}
+                    activeColor="#4c1d95"
+                    className="rounded-full"
+                  />
+                )}
+                <Gamepad2 className="relative z-10 h-4 w-4" aria-hidden="true" />
+                <span className="relative z-10">
+                  {t.classroomUi.tabForPracticeFull(practicePackages.length)}
+                </span>
+              </button>
+            </div>
+          </LayoutGroup>
 
           {/* Package Cards Grid */}
-          {filteredPackages.length === 0 ? (
-            <div className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] p-12 text-center">
-              <BookOpen className="mx-auto h-8 w-8 text-[#5f6b65]" />
-              <p className="mt-3 text-xl font-bold text-[#111815]">
-                {packageTab === 'todo'
-                  ? t.classroomUi.emptyToCompleteTitle
-                  : t.classroomUi.emptyCompletedTitle}
-              </p>
-              <p className="mt-1.5 text-sm text-[#5f6b65]">
-                {t.dashboard.emptySubtitle}
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredPackages.map(({ pkg, items, prog, stepTarget, masteryState }) => {
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`${activeClassId}-${packageTab}`}
+              initial={{ opacity: 0, x: packageTab === 'todo' ? -14 : 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: packageTab === 'todo' ? 14 : -14 }}
+              transition={CONTENT_SLIDE_TRANSITION}
+            >
+              {filteredPackages.length === 0 ? (
+                <div className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] p-12 text-center">
+                  <BookOpen className="mx-auto h-8 w-8 text-[#5f6b65]" />
+                  <p className="mt-3 text-xl font-bold text-[#111815]">
+                    {packageTab === 'todo'
+                      ? t.classroomUi.emptyToCompleteTitle
+                      : t.classroomUi.emptyCompletedTitle}
+                  </p>
+                  <p className="mt-1.5 text-sm text-[#5f6b65]">
+                    {t.dashboard.emptySubtitle}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredPackages.map(({ pkg, items, prog, stepTarget, masteryState }) => {
                 const isCompleted = masteryState === 'completed';
                 const isMultiChecked = selectedMultiIds.has(pkg.id);
                 const effectiveMastered = isCompleted
@@ -1082,8 +1149,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   </Tilt3D>
                 );
               })}
-            </div>
-          )}
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
 
           {/* Legend + Display Limit + Multi-Package Action */}
           <div className="flex flex-col gap-4 border-t border-[#e2e6e3] pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -1104,63 +1173,95 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#5f6b65]">
               <span className="font-medium">{t.classroomUi.showLabel}</span>
-              {([5, 10, 'all'] as const).map((lim) => (
-                <button
-                  key={String(lim)}
-                  type="button"
-                  onClick={() => setDisplayLimit(lim)}
-                  className={`tabular-nums inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 py-1 text-xs font-semibold transition-colors sm:min-h-[36px] sm:min-w-[36px] ${
-                    displayLimit === lim
-                      ? 'bg-[#0e3b2c] text-[#ffffff]'
-                      : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:text-[#111815]'
-                  }`}
+              <LayoutGroup id={limitGroupId}>
+                <div
+                  role="group"
+                  aria-label={t.classroomUi.showLabel}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5"
                 >
-                  {lim === 'all' ? t.classroomUi.showAll : lim}
-                </button>
-              ))}
+                  {([5, 10, 'all'] as const).map((lim) => {
+                    const selected = displayLimit === lim;
+                    return (
+                      <button
+                        key={String(lim)}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setDisplayLimit(lim)}
+                        className={`relative tabular-nums inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full px-3 py-1 text-xs font-semibold transition-colors sm:min-h-[34px] sm:min-w-[34px] ${
+                          selected
+                            ? 'text-[#ffffff]'
+                            : 'text-[#5f6b65] hover:text-[#111815]'
+                        }`}
+                      >
+                        {selected && <SlidingPill layoutId={`${limitGroupId}-pill`} />}
+                        <span className="relative z-10">
+                          {lim === 'all' ? t.classroomUi.showAll : lim}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </LayoutGroup>
             </div>
           </div>
 
           <div className="pt-1">
-            {!multiSelectActive ? (
-              <button
-                type="button"
-                disabled={classPackages.length === 0}
-                onClick={() => {
-                  setMultiSelectActive(true);
-                  setSelectedMultiIds(new Set(classPackages.slice(0, 2).map((p) => p.id)));
-                }}
-                className="btn-pill-outline flex h-12 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-40"
-              >
-                <Layers className="h-4 w-4 text-[#15803d]" />
-                <span>{t.classroomUi.practiceMultipleBtn}</span>
-              </button>
-            ) : (
-              <div className="flex flex-col gap-2.5 sm:flex-row">
-                <button
-                  type="button"
-                  disabled={selectedMultiIds.size === 0}
-                  onClick={() => {
-                    const chosen = classPackages.filter((p) => selectedMultiIds.has(p.id));
-                    if (chosen.length > 0) {
-                      setMultiSelectActive(false);
-                      onStartMultiPackagePractice(chosen, 'multiple_choice');
-                    }
-                  }}
-                  className="btn-pill-forest flex h-12 flex-1 items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-40"
+            <AnimatePresence mode="wait" initial={false}>
+              {!multiSelectActive ? (
+                <motion.div
+                  key="multi-off"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={CONTENT_SLIDE_TRANSITION}
                 >
-                  <Gamepad2 className="h-4 w-4" />
-                  <span>{t.classroomUi.practiceSelectedBtn(selectedMultiIds.size)}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMultiSelectActive(false)}
-                  className="btn-pill-outline h-12 px-6 text-xs font-semibold"
+                  <button
+                    type="button"
+                    disabled={classPackages.length === 0}
+                    onClick={() => {
+                      setMultiSelectActive(true);
+                      setSelectedMultiIds(new Set(classPackages.slice(0, 2).map((p) => p.id)));
+                    }}
+                    className="btn-pill-outline flex h-12 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-40"
+                  >
+                    <Layers className="h-4 w-4 text-[#15803d]" />
+                    <span>{t.classroomUi.practiceMultipleBtn}</span>
+                  </button>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="multi-on"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={CONTENT_SLIDE_TRANSITION}
+                  className="flex flex-col gap-2.5 sm:flex-row"
                 >
-                  {t.classroomUi.cancelMultiSelect}
-                </button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    disabled={selectedMultiIds.size === 0}
+                    onClick={() => {
+                      const chosen = classPackages.filter((p) => selectedMultiIds.has(p.id));
+                      if (chosen.length > 0) {
+                        setMultiSelectActive(false);
+                        onStartMultiPackagePractice(chosen, 'multiple_choice');
+                      }
+                    }}
+                    className="btn-pill-forest flex h-12 flex-1 items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-40"
+                  >
+                    <Gamepad2 className="h-4 w-4" />
+                    <span>{t.classroomUi.practiceSelectedBtn(selectedMultiIds.size)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMultiSelectActive(false)}
+                    className="btn-pill-outline h-12 px-6 text-xs font-semibold"
+                  >
+                    {t.classroomUi.cancelMultiSelect}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </section>
 
@@ -1194,151 +1295,162 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             )}
           </div>
 
-          {/* 3-Column Podium */}
-          {podiumTop3.length > 0 && (
-            <div className="grid grid-cols-3 items-end gap-2 pt-3 sm:gap-5 sm:pt-4">
-              {/* 2nd Place */}
-              {(() => {
-                const second = podiumTop3[1];
-                return (
-                  <div className="flex flex-col items-center text-center">
-                    {second ? (
-                      <>
-                        <UserAvatarWithStatus
-                          name={second.displayName}
-                          isOnline={onlineUserIds.has(second.userId)}
-                          onlineLabel={t.common.online}
-                          offlineLabel={t.common.offline}
-                          highlight={second.userId === user.id}
-                        />
-                        <p className="mt-2 max-w-full truncate text-xs font-bold text-[#111815] sm:text-sm">
-                          {second.displayName}
-                        </p>
-                        <p className="tabular-nums text-[11px] font-semibold text-[#5f6b65]">
-                          {second.classPoints.toLocaleString('cs-CZ')}
-                        </p>
-                        <div className="mt-3 flex h-24 w-full flex-col items-center justify-center rounded-t-2xl border border-b-0 border-[#7c3aed]/35 bg-[#ffffff]">
-                          <span className="text-2xl font-bold text-[#7c3aed]">2</span>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#5f6b65]">
-                            #02
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="h-24 w-full rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]/60" />
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* 1st Place (Forest Green #0e3b2c + Lime #bef264) */}
-              {(() => {
-                const first = podiumTop3[0];
-                return (
-                  <div className="flex flex-col items-center text-center">
-                    {first && (
-                      <>
-                        <UserAvatarWithStatus
-                          name={first.displayName}
-                          isOnline={onlineUserIds.has(first.userId)}
-                          onlineLabel={t.common.online}
-                          offlineLabel={t.common.offline}
-                          highlight={first.userId === user.id}
-                        />
-                        <p className="mt-2 max-w-full truncate text-xs font-bold text-[#0e3b2c] sm:text-sm">
-                          {first.displayName}
-                        </p>
-                        <p className="tabular-nums text-xs font-bold text-[#15803d]">
-                          {first.classPoints.toLocaleString('cs-CZ')}
-                        </p>
-                        <div className="mt-3 flex h-32 w-full flex-col items-center justify-center rounded-t-2xl bg-[#0e3b2c] text-[#ffffff]">
-                          <span className="text-3xl font-bold text-[#bef264]">1</span>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">
-                            #01
-                          </span>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* 3rd Place */}
-              {(() => {
-                const third = podiumTop3[2];
-                return (
-                  <div className="flex flex-col items-center text-center">
-                    {third ? (
-                      <>
-                        <UserAvatarWithStatus
-                          name={third.displayName}
-                          isOnline={onlineUserIds.has(third.userId)}
-                          onlineLabel={t.common.online}
-                          offlineLabel={t.common.offline}
-                          highlight={third.userId === user.id}
-                        />
-                        <p className="mt-2 max-w-full truncate text-xs font-bold text-[#111815] sm:text-sm">
-                          {third.displayName}
-                        </p>
-                        <p className="tabular-nums text-[11px] font-semibold text-[#5f6b65]">
-                          {third.classPoints.toLocaleString('cs-CZ')}
-                        </p>
-                        <div className="mt-3 flex h-20 w-full flex-col items-center justify-center rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]">
-                          <span className="text-xl font-bold text-[#5f6b65]">3</span>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#5f6b65]">
-                            #03
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="h-20 w-full rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]/60" />
-                    )}
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-
-          {/* Hairline Class Members Preview */}
-          {leaderboardEntries.length > 0 && (
-            <ul className="divide-y divide-[#e2e6e3] overflow-hidden rounded-2xl border border-[#e2e6e3] bg-[#ffffff]">
-              {leaderboardEntries.slice(0, 5).map((entry) => {
-                const isSelf = entry.userId === user.id;
-                return (
-                  <li
-                    key={entry.userId}
-                    className={`flex items-center justify-between gap-3 px-4 py-3 text-sm ${
-                      isSelf ? 'bg-[#dcfce7]/40' : ''
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="tabular-nums w-7 text-xs font-bold text-[#5f6b65]">
-                        #{entry.rank}
-                      </span>
-                      <UserAvatarWithStatus
-                        name={entry.displayName}
-                        isOnline={onlineUserIds.has(entry.userId)}
-                        onlineLabel={t.common.online}
-                        offlineLabel={t.common.offline}
-                        highlight={isSelf}
-                      />
-                      <span className="truncate font-semibold text-[#111815]">
-                        {entry.displayName}
-                        {isSelf && (
-                          <span className="ml-1.5 text-xs font-semibold text-[#15803d]">
-                            ({t.common.you})
-                          </span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={resolvedClass?.id ?? 'no-class-podium'}
+              initial={{ opacity: 0, x: 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -12 }}
+              transition={CONTENT_SLIDE_TRANSITION}
+              className="space-y-6 sm:space-y-7"
+            >
+              {/* 3-Column Podium */}
+              {podiumTop3.length > 0 && (
+                <div className="grid grid-cols-3 items-end gap-2 pt-3 sm:gap-5 sm:pt-4">
+                  {/* 2nd Place */}
+                  {(() => {
+                    const second = podiumTop3[1];
+                    return (
+                      <div className="flex flex-col items-center text-center">
+                        {second ? (
+                          <>
+                            <UserAvatarWithStatus
+                              name={second.displayName}
+                              isOnline={onlineUserIds.has(second.userId)}
+                              onlineLabel={t.common.online}
+                              offlineLabel={t.common.offline}
+                              highlight={second.userId === user.id}
+                            />
+                            <p className="mt-2 max-w-full truncate text-xs font-bold text-[#111815] sm:text-sm">
+                              {second.displayName}
+                            </p>
+                            <p className="tabular-nums text-[11px] font-semibold text-[#5f6b65]">
+                              {second.classPoints.toLocaleString('cs-CZ')}
+                            </p>
+                            <div className="mt-3 flex h-24 w-full flex-col items-center justify-center rounded-t-2xl border border-b-0 border-[#7c3aed]/35 bg-[#ffffff]">
+                              <span className="text-2xl font-bold text-[#7c3aed]">2</span>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5f6b65]">
+                                #02
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="h-24 w-full rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]/60" />
                         )}
-                      </span>
-                    </div>
-                    <span className="tabular-nums text-xs font-bold text-[#0e3b2c]">
-                      {entry.classPoints.toLocaleString('cs-CZ')} {t.common.pts}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* 1st Place (Forest Green #0e3b2c + Lime #bef264) */}
+                  {(() => {
+                    const first = podiumTop3[0];
+                    return (
+                      <div className="flex flex-col items-center text-center">
+                        {first && (
+                          <>
+                            <UserAvatarWithStatus
+                              name={first.displayName}
+                              isOnline={onlineUserIds.has(first.userId)}
+                              onlineLabel={t.common.online}
+                              offlineLabel={t.common.offline}
+                              highlight={first.userId === user.id}
+                            />
+                            <p className="mt-2 max-w-full truncate text-xs font-bold text-[#0e3b2c] sm:text-sm">
+                              {first.displayName}
+                            </p>
+                            <p className="tabular-nums text-xs font-bold text-[#15803d]">
+                              {first.classPoints.toLocaleString('cs-CZ')}
+                            </p>
+                            <div className="mt-3 flex h-32 w-full flex-col items-center justify-center rounded-t-2xl bg-[#0e3b2c] text-[#ffffff]">
+                              <span className="text-3xl font-bold text-[#bef264]">1</span>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+                                #01
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* 3rd Place */}
+                  {(() => {
+                    const third = podiumTop3[2];
+                    return (
+                      <div className="flex flex-col items-center text-center">
+                        {third ? (
+                          <>
+                            <UserAvatarWithStatus
+                              name={third.displayName}
+                              isOnline={onlineUserIds.has(third.userId)}
+                              onlineLabel={t.common.online}
+                              offlineLabel={t.common.offline}
+                              highlight={third.userId === user.id}
+                            />
+                            <p className="mt-2 max-w-full truncate text-xs font-bold text-[#111815] sm:text-sm">
+                              {third.displayName}
+                            </p>
+                            <p className="tabular-nums text-[11px] font-semibold text-[#5f6b65]">
+                              {third.classPoints.toLocaleString('cs-CZ')}
+                            </p>
+                            <div className="mt-3 flex h-20 w-full flex-col items-center justify-center rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]">
+                              <span className="text-xl font-bold text-[#5f6b65]">3</span>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5f6b65]">
+                                #03
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="h-20 w-full rounded-t-2xl border border-b-0 border-[#e2e6e3] bg-[#ffffff]/60" />
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* Hairline Class Members Preview */}
+              {leaderboardEntries.length > 0 && (
+                <ul className="divide-y divide-[#e2e6e3] overflow-hidden rounded-2xl border border-[#e2e6e3] bg-[#ffffff]">
+                  {leaderboardEntries.slice(0, 5).map((entry) => {
+                    const isSelf = entry.userId === user.id;
+                    return (
+                      <li
+                        key={entry.userId}
+                        className={`flex items-center justify-between gap-3 px-4 py-3 text-sm ${
+                          isSelf ? 'bg-[#dcfce7]/40' : ''
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="tabular-nums w-7 text-xs font-bold text-[#5f6b65]">
+                            #{entry.rank}
+                          </span>
+                          <UserAvatarWithStatus
+                            name={entry.displayName}
+                            isOnline={onlineUserIds.has(entry.userId)}
+                            onlineLabel={t.common.online}
+                            offlineLabel={t.common.offline}
+                            highlight={isSelf}
+                          />
+                          <span className="truncate font-semibold text-[#111815]">
+                            {entry.displayName}
+                            {isSelf && (
+                              <span className="ml-1.5 text-xs font-semibold text-[#15803d]">
+                                ({t.common.you})
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                        <span className="tabular-nums text-xs font-bold text-[#0e3b2c]">
+                          {entry.classPoints.toLocaleString('cs-CZ')} {t.common.pts}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </motion.div>
+          </AnimatePresence>
 
           <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
             <button
@@ -1690,35 +1802,38 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   return (
                     <div className="mt-5 space-y-4">
                       <div className="perspective-900">
-                        <motion.div
-                          key={storyIndex}
-                          initial={{ opacity: 0, rotateY: -20, scale: 0.97 }}
-                          animate={{ opacity: 1, rotateY: 0, scale: 1 }}
-                          transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-                          className="rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 sm:p-5"
-                        >
-                          <p className="text-xs font-bold uppercase tracking-wider text-[#7c3aed]">
-                            {card.item.term} · {card.item.translation}
-                          </p>
-                          <p className="mt-3 text-lg font-semibold leading-snug text-[#111815] sm:text-xl">
-                            „{card.item.exampleSentence}“
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              speakWord(
-                                card.item.term,
-                                card.pkg?.targetLang ?? 'es-ES'
-                              )
-                            }
-                            className="btn-pill-outline mt-4 inline-flex min-h-[44px] items-center gap-2 px-4 text-xs font-semibold"
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.div
+                            key={storyIndex}
+                            initial={{ opacity: 0, rotateY: -18, scale: 0.97 }}
+                            animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                            exit={{ opacity: 0, rotateY: 18, scale: 0.97 }}
+                            transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+                            className="rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 sm:p-5"
                           >
-                            <Volume2 className="h-3.5 w-3.5 text-[#15803d]" />
-                            <span>
-                              {t.practice.pronounce} ({card.item.term})
-                            </span>
-                          </button>
-                        </motion.div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-[#7c3aed]">
+                              {card.item.term} · {card.item.translation}
+                            </p>
+                            <p className="mt-3 text-lg font-semibold leading-snug text-[#111815] sm:text-xl">
+                              „{card.item.exampleSentence}“
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                speakWord(
+                                  card.item.term,
+                                  card.pkg?.targetLang ?? 'es-ES'
+                                )
+                              }
+                              className="btn-pill-outline mt-4 inline-flex min-h-[44px] items-center gap-2 px-4 text-xs font-semibold"
+                            >
+                              <Volume2 className="h-3.5 w-3.5 text-[#15803d]" />
+                              <span>
+                                {t.practice.pronounce} ({card.item.term})
+                              </span>
+                            </button>
+                          </motion.div>
+                        </AnimatePresence>
                       </div>
                       <button
                         type="button"

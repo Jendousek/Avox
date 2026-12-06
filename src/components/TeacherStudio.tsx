@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -15,7 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import {
   TARGET_LANGUAGES,
@@ -34,6 +34,11 @@ import {
 import { isOwnerEmail } from '../utils/roles';
 import { smoothScrollToElement } from '../utils/smoothScroll';
 import { speakWord } from '../utils/sound';
+import {
+  ACCORDION_TRANSITION,
+  CONTENT_SLIDE_TRANSITION,
+  SlidingPill,
+} from './SlidingControls';
 import { UserAvatarWithStatus } from './UserAvatarWithStatus';
 
 interface DraftVocabRow {
@@ -242,6 +247,8 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   const [dueDate, setDueDate] = useState('');
 
   const [inputTab, setInputTab] = useState<'bulk' | 'table' | 'photo'>('bulk');
+  const [tabDirection, setTabDirection] = useState<number>(1);
+  const inputTabGroupId = useId();
   const [bulkText, setBulkText] = useState(
     'the library - la biblioteca - Voy a la biblioteca hoy.\nto travel - viajar - Me gusta viajar en tren.\nthe key - la llave'
   );
@@ -335,6 +342,12 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
     '';
 
   const handleSwitchInputTab = (nextTab: 'bulk' | 'table' | 'photo') => {
+    const order: Record<'bulk' | 'table' | 'photo', number> = {
+      bulk: 0,
+      table: 1,
+      photo: 2,
+    };
+    setTabDirection(order[nextTab] >= order[inputTab] ? 1 : -1);
     setNoImagesWarningOpen(false);
     if (nextTab === 'table' && inputTab === 'bulk') {
       const parsed = parseBulkVocabulary(bulkText).map((r) => ({
@@ -636,12 +649,18 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
 
   const handleGoBackToUploadImages = () => {
     setNoImagesWarningOpen(false);
-    if (inputTab !== 'table') {
+    const switchingTab = inputTab !== 'table';
+    if (switchingTab) {
       handleSwitchInputTab('table');
     }
-    window.requestAnimationFrame(() => {
-      smoothScrollToElement(tableContainerRef.current, { extraGapPx: 24 });
-    });
+    window.setTimeout(
+      () => {
+        smoothScrollToElement(tableContainerRef.current ?? lessonEditorSectionRef.current, {
+          extraGapPx: 24,
+        });
+      },
+      switchingTab ? 230 : 30
+    );
   };
 
   const inspectedMembers = classMembers.filter(
@@ -963,52 +982,75 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
             {/* 3 Input Modes */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  className="flex w-full flex-wrap gap-1 rounded-[1.25rem] bg-[#f5f6f4] p-1 sm:inline-flex sm:w-auto sm:rounded-full"
-                  role="tablist"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={inputTab === 'bulk'}
-                    onClick={() => handleSwitchInputTab('bulk')}
-                    className={`min-h-[44px] flex-1 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
-                      inputTab === 'bulk'
-                        ? 'bg-[#0e3b2c] text-[#ffffff]'
-                        : 'text-[#5f6b65] hover:text-[#111815]'
-                    }`}
+                <LayoutGroup id={inputTabGroupId}>
+                  <div
+                    className="flex w-full flex-wrap gap-1 rounded-[1.25rem] bg-[#f5f6f4] p-1 sm:inline-flex sm:w-auto sm:rounded-full"
+                    role="tablist"
                   >
-                    {t.studio.tabBulk}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={inputTab === 'table'}
-                    onClick={() => handleSwitchInputTab('table')}
-                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
-                      inputTab === 'table'
-                        ? 'bg-[#0e3b2c] text-[#ffffff]'
-                        : 'text-[#5f6b65] hover:text-[#111815]'
-                    }`}
-                  >
-                    <Table className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t.studio.tabTable}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={inputTab === 'photo'}
-                    onClick={() => handleSwitchInputTab('photo')}
-                    className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
-                      inputTab === 'photo'
-                        ? 'bg-[#4c1d95] text-[#ffffff]'
-                        : 'text-[#5f6b65] hover:text-[#111815]'
-                    }`}
-                  >
-                    <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t.studio.tabPhoto}</span>
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={inputTab === 'bulk'}
+                      onClick={() => handleSwitchInputTab('bulk')}
+                      className={`relative min-h-[44px] flex-1 overflow-hidden rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
+                        inputTab === 'bulk'
+                          ? 'text-[#ffffff]'
+                          : 'text-[#5f6b65] hover:text-[#111815]'
+                      }`}
+                    >
+                      {inputTab === 'bulk' && (
+                        <SlidingPill
+                          layoutId={`${inputTabGroupId}-pill`}
+                          activeColor="#0e3b2c"
+                          className="rounded-full"
+                        />
+                      )}
+                      <span className="relative z-10">{t.studio.tabBulk}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={inputTab === 'table'}
+                      onClick={() => handleSwitchInputTab('table')}
+                      className={`relative inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
+                        inputTab === 'table'
+                          ? 'text-[#ffffff]'
+                          : 'text-[#5f6b65] hover:text-[#111815]'
+                      }`}
+                    >
+                      {inputTab === 'table' && (
+                        <SlidingPill
+                          layoutId={`${inputTabGroupId}-pill`}
+                          activeColor="#0e3b2c"
+                          className="rounded-full"
+                        />
+                      )}
+                      <Table className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="relative z-10">{t.studio.tabTable}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={inputTab === 'photo'}
+                      onClick={() => handleSwitchInputTab('photo')}
+                      className={`relative inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-[36px] sm:flex-none ${
+                        inputTab === 'photo'
+                          ? 'text-[#ffffff]'
+                          : 'text-[#5f6b65] hover:text-[#111815]'
+                      }`}
+                    >
+                      {inputTab === 'photo' && (
+                        <SlidingPill
+                          layoutId={`${inputTabGroupId}-pill`}
+                          activeColor="#4c1d95"
+                          className="rounded-full"
+                        />
+                      )}
+                      <Camera className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="relative z-10">{t.studio.tabPhoto}</span>
+                    </button>
+                  </div>
+                </LayoutGroup>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="tabular-nums rounded-full bg-[#dcfce7] px-3 py-1 text-xs font-bold text-[#0e3b2c]">
@@ -1022,24 +1064,39 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                 </div>
               </div>
 
-              {inputTab === 'bulk' && (
-                <div>
-                  <label htmlFor="pkg-bulk-input" className="sr-only">
-                    {t.studio.vocabPairs}
-                  </label>
-                  <textarea
-                    id="pkg-bulk-input"
-                    rows={6}
-                    value={bulkText}
-                    onChange={(e) => setBulkText(e.target.value)}
-                    placeholder={'term - translation - optional example\nterm\ttranslation'}
-                    className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 text-base leading-relaxed text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-xs"
-                  />
-                </div>
-              )}
+              <AnimatePresence mode="wait" initial={false}>
+                {inputTab === 'bulk' && (
+                  <motion.div
+                    key="tab-bulk"
+                    initial={{ opacity: 0, x: tabDirection >= 0 ? 14 : -14 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: tabDirection >= 0 ? -14 : 14 }}
+                    transition={CONTENT_SLIDE_TRANSITION}
+                  >
+                    <label htmlFor="pkg-bulk-input" className="sr-only">
+                      {t.studio.vocabPairs}
+                    </label>
+                    <textarea
+                      id="pkg-bulk-input"
+                      rows={6}
+                      value={bulkText}
+                      onChange={(e) => setBulkText(e.target.value)}
+                      placeholder={'term - translation - optional example\nterm\ttranslation'}
+                      className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-4 text-base leading-relaxed text-[#111815] placeholder:text-[#5f6b65]/60 outline-none transition-colors focus:border-[#7c3aed] focus:bg-[#ffffff] md:text-xs"
+                    />
+                  </motion.div>
+                )}
 
-              {inputTab === 'table' && (
-                <div ref={tableContainerRef} className="space-y-2.5">
+                {inputTab === 'table' && (
+                  <motion.div
+                    key="tab-table"
+                    initial={{ opacity: 0, x: tabDirection >= 0 ? 14 : -14 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: tabDirection >= 0 ? -14 : 14 }}
+                    transition={CONTENT_SLIDE_TRANSITION}
+                    ref={tableContainerRef}
+                    className="space-y-2.5"
+                  >
                   <p className="text-[11px] font-medium text-[#5f6b65]">
                     {t.studio.imageUploadHint}
                   </p>
@@ -1170,11 +1227,18 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t.studio.addRow}</span>
                   </button>
-                </div>
+                </motion.div>
               )}
 
               {inputTab === 'photo' && (
-                <div className="space-y-4 rounded-2xl border border-dashed border-[#7c3aed]/40 bg-[#f5f6f4] p-4">
+                <motion.div
+                  key="tab-photo"
+                  initial={{ opacity: 0, x: tabDirection >= 0 ? 14 : -14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: tabDirection >= 0 ? -14 : 14 }}
+                  transition={CONTENT_SLIDE_TRANSITION}
+                  className="space-y-4 rounded-2xl border border-dashed border-[#7c3aed]/40 bg-[#f5f6f4] p-4"
+                >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <p className="text-xs font-bold text-[#111815]">
@@ -1250,18 +1314,29 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         )}
                       </button>
 
-                      {showOcrRaw && (
-                        <textarea
-                          rows={4}
-                          value={ocrRawText}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setOcrRawText(val);
-                            setOcrPreviewRows(parseOcrVocabulary(val));
-                          }}
-                          className="mt-2 w-full rounded-2xl border border-[#e2e6e3] bg-[#ffffff] p-2.5 text-xs text-[#111815] outline-none"
-                        />
-                      )}
+                      <AnimatePresence initial={false}>
+                        {showOcrRaw && (
+                          <motion.div
+                            key="ocr-raw-drawer"
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={ACCORDION_TRANSITION}
+                            className="overflow-hidden"
+                          >
+                            <textarea
+                              rows={4}
+                              value={ocrRawText}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setOcrRawText(val);
+                                setOcrPreviewRows(parseOcrVocabulary(val));
+                              }}
+                              className="mt-2 w-full rounded-2xl border border-[#e2e6e3] bg-[#ffffff] p-2.5 text-xs text-[#111815] outline-none"
+                            />
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   )}
 
@@ -1357,8 +1432,9 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       </button>
                     </div>
                   )}
-                </div>
+                </motion.div>
               )}
+              </AnimatePresence>
             </div>
 
             {pkgError && (
@@ -1372,66 +1448,81 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
               </p>
             )}
 
-            {noImagesWarningOpen ? (
-              <div
-                ref={noImagesWarningRef}
-                data-testid="no-images-warning"
-                role="alertdialog"
-                aria-labelledby="no-images-warning-title"
-                className="overflow-hidden rounded-2xl border-2 border-[#dc2626] bg-[#fef2f2] shadow-md"
-              >
-                <div className="flex items-center gap-2.5 bg-[#dc2626] px-4 py-3 text-[#ffffff]">
-                  <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
-                  <h3 id="no-images-warning-title" className="text-sm font-bold leading-snug">
-                    {t.studio.noImagesWarningTitle}
-                  </h3>
-                </div>
-                <div className="space-y-4 p-4">
-                  <p className="text-xs font-semibold leading-relaxed text-[#7f1d1d] sm:text-sm">
-                    {t.studio.noImagesWarningBody}
-                  </p>
-                  <div className="flex flex-col gap-2.5 sm:flex-row">
-                    <button
-                      type="button"
-                      data-testid="no-images-go-back-btn"
-                      onClick={handleGoBackToUploadImages}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border-2 border-[#dc2626] bg-[#ffffff] px-4 py-2 text-xs font-bold text-[#b91c1c] transition-colors hover:bg-[#fee2e2]"
-                    >
-                      <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{t.studio.noImagesGoUploadBtn}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="no-images-confirm-submit-btn"
-                      disabled={creatingPkg}
-                      onClick={executeSavePackage}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#dc2626] px-4 py-2 text-xs font-bold text-[#ffffff] transition-colors hover:bg-[#b91c1c] disabled:opacity-50"
-                    >
-                      <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>
-                        {creatingPkg ? t.studio.publishing : t.studio.noImagesConfirmBtn}
-                      </span>
-                    </button>
+            <AnimatePresence mode="wait" initial={false}>
+              {noImagesWarningOpen ? (
+                <motion.div
+                  key="pkg-no-images-warn"
+                  ref={noImagesWarningRef}
+                  data-testid="no-images-warning"
+                  role="alertdialog"
+                  aria-labelledby="no-images-warning-title"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={CONTENT_SLIDE_TRANSITION}
+                  className="overflow-hidden rounded-2xl border-2 border-[#dc2626] bg-[#fef2f2] shadow-md"
+                >
+                  <div className="flex items-center gap-2.5 bg-[#dc2626] px-4 py-3 text-[#ffffff]">
+                    <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <h3 id="no-images-warning-title" className="text-sm font-bold leading-snug">
+                      {t.studio.noImagesWarningTitle}
+                    </h3>
                   </div>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="submit"
-                disabled={creatingPkg}
-                data-testid="studio-submit-lesson-btn"
-                className="btn-pill-forest inline-flex h-12 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {creatingPkg
-                    ? t.studio.publishing
-                    : editingPackageId
-                      ? t.studio.saveLessonChanges
-                      : t.studio.publishLesson}
-                </span>
-              </button>
-            )}
+                  <div className="space-y-4 p-4">
+                    <p className="text-xs font-semibold leading-relaxed text-[#7f1d1d] sm:text-sm">
+                      {t.studio.noImagesWarningBody}
+                    </p>
+                    <div className="flex flex-col gap-2.5 sm:flex-row">
+                      <button
+                        type="button"
+                        data-testid="no-images-go-back-btn"
+                        onClick={handleGoBackToUploadImages}
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border-2 border-[#dc2626] bg-[#ffffff] px-4 py-2 text-xs font-bold text-[#b91c1c] transition-colors hover:bg-[#fee2e2]"
+                      >
+                        <ImagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{t.studio.noImagesGoUploadBtn}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="no-images-confirm-submit-btn"
+                        disabled={creatingPkg}
+                        onClick={executeSavePackage}
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#dc2626] px-4 py-2 text-xs font-bold text-[#ffffff] transition-colors hover:bg-[#b91c1c] disabled:opacity-50"
+                      >
+                        <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>
+                          {creatingPkg ? t.studio.publishing : t.studio.noImagesConfirmBtn}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="pkg-submit-btn"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={CONTENT_SLIDE_TRANSITION}
+                >
+                  <button
+                    type="submit"
+                    disabled={creatingPkg}
+                    data-testid="studio-submit-lesson-btn"
+                    className="btn-pill-forest inline-flex h-12 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] disabled:opacity-50"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {creatingPkg
+                        ? t.studio.publishing
+                        : editingPackageId
+                          ? t.studio.saveLessonChanges
+                          : t.studio.publishLesson}
+                    </span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </form>
         </section>
       </div>
@@ -1501,43 +1592,54 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                       </div>
                     </div>
 
-                    {isExpanded && pkgItems.length > 0 && (
-                      <ul className="mt-3 divide-y divide-[#e2e6e3] rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2">
-                        {pkgItems.map((item) => (
-                          <li
-                            key={item.id}
-                            className="flex items-center justify-between gap-2 py-2 text-xs"
-                          >
-                            <div className="flex min-w-0 items-center gap-2">
-                              {isSafeImageUrl(item.imageUrl) && (
-                                <img
-                                  src={item.imageUrl!}
-                                  alt={item.term}
-                                  className="h-7 w-7 shrink-0 rounded-lg border border-[#e2e6e3] object-cover"
-                                />
-                              )}
-                              <div className="min-w-0">
-                                <span className="font-semibold text-[#111815]">
-                                  {item.term}
-                                </span>
-                                <span className="mx-1.5 text-[#5f6b65]/50">—</span>
-                                <span className="font-medium text-[#5f6b65]">
-                                  {item.translation}
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => speakWord(item.term, pkg.targetLang)}
-                              aria-label={`${t.practice.pronounce} ${item.term}`}
-                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c] transition-colors hover:bg-[#0e3b2c] hover:text-[#ffffff] sm:h-8 sm:w-8"
-                            >
-                              <Volume2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {isExpanded && pkgItems.length > 0 && (
+                        <motion.div
+                          key={`lesson-words-${pkg.id}`}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={ACCORDION_TRANSITION}
+                          className="overflow-hidden"
+                        >
+                          <ul className="mt-3 divide-y divide-[#e2e6e3] rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-3.5 py-2">
+                            {pkgItems.map((item) => (
+                              <li
+                                key={item.id}
+                                className="flex items-center justify-between gap-2 py-2 text-xs"
+                              >
+                                <div className="flex min-w-0 items-center gap-2">
+                                  {isSafeImageUrl(item.imageUrl) && (
+                                    <img
+                                      src={item.imageUrl!}
+                                      alt={item.term}
+                                      className="h-7 w-7 shrink-0 rounded-lg border border-[#e2e6e3] object-cover"
+                                    />
+                                  )}
+                                  <div className="min-w-0">
+                                    <span className="font-semibold text-[#111815]">
+                                      {item.term}
+                                    </span>
+                                    <span className="mx-1.5 text-[#5f6b65]/50">—</span>
+                                    <span className="font-medium text-[#5f6b65]">
+                                      {item.translation}
+                                    </span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => speakWord(item.term, pkg.targetLang)}
+                                  aria-label={`${t.practice.pronounce} ${item.term}`}
+                                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c] transition-colors hover:bg-[#0e3b2c] hover:text-[#ffffff] sm:h-8 sm:w-8"
+                                >
+                                  <Volume2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </li>
                 );
               })}
@@ -1619,35 +1721,52 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         {cm.classPoints} {t.common.pts}
                       </span>
                       {cm.userId !== currentUser.id && (
-                        pendingRemoveMemberId === cm.id ? (
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={removingMemberId === cm.id}
-                              onClick={() => handleRemoveMember(cm)}
-                              className="inline-flex min-h-[36px] items-center rounded-full bg-[#dc2626] px-2.5 text-[11px] font-bold text-[#ffffff] transition-opacity disabled:opacity-50"
+                        <AnimatePresence mode="wait" initial={false}>
+                          {pendingRemoveMemberId === cm.id ? (
+                            <motion.div
+                              key="confirm-rm"
+                              initial={{ opacity: 0, x: 8 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              exit={{ opacity: 0, x: -8 }}
+                              transition={CONTENT_SLIDE_TRANSITION}
+                              className="flex items-center gap-1"
                             >
-                              {t.studio.confirmRemoveAction}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPendingRemoveMemberId(null)}
-                              aria-label={t.common.close}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] text-[#5f6b65] hover:text-[#111815]"
+                              <button
+                                type="button"
+                                disabled={removingMemberId === cm.id}
+                                onClick={() => handleRemoveMember(cm)}
+                                className="inline-flex min-h-[36px] items-center rounded-full bg-[#dc2626] px-2.5 text-[11px] font-bold text-[#ffffff] transition-opacity disabled:opacity-50"
+                              >
+                                {t.studio.confirmRemoveAction}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingRemoveMemberId(null)}
+                                aria-label={t.common.close}
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e6e3] text-[#5f6b65] hover:text-[#111815]"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </motion.div>
+                          ) : (
+                            <motion.div
+                              key="idle-rm"
+                              initial={{ opacity: 0, x: -8 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              exit={{ opacity: 0, x: 8 }}
+                              transition={CONTENT_SLIDE_TRANSITION}
                             >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setPendingRemoveMemberId(cm.id)}
-                            aria-label={`${t.studio.removeMember} ${prof.displayName}`}
-                            className="inline-flex min-h-[36px] items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 text-[11px] font-semibold text-[#5f6b65] transition-colors hover:border-[#dc2626] hover:bg-[#fee2e2] hover:text-[#dc2626]"
-                          >
-                            {t.studio.removeMember}
-                          </button>
-                        )
+                              <button
+                                type="button"
+                                onClick={() => setPendingRemoveMemberId(cm.id)}
+                                aria-label={`${t.studio.removeMember} ${prof.displayName}`}
+                                className="inline-flex min-h-[36px] items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-2.5 text-[11px] font-semibold text-[#5f6b65] transition-colors hover:border-[#dc2626] hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                              >
+                                {t.studio.removeMember}
+                              </button>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       )}
                     </div>
                   </li>

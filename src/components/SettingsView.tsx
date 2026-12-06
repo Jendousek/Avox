@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import {
   AlertTriangle,
   KeyRound,
@@ -9,6 +9,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { Classroom, Profile, UserPreferences } from '../types';
 import {
@@ -17,6 +18,12 @@ import {
   isOwnerEmail,
 } from '../utils/roles';
 import { PWAInstallButton } from './PWAInstallButton';
+import {
+  ACCORDION_TRANSITION,
+  CONTENT_SLIDE_TRANSITION,
+  SlidingPill,
+  SlidingSwitchTrack,
+} from './SlidingControls';
 
 interface SettingsViewProps {
   currentUser: Profile;
@@ -57,6 +64,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const isOwner = canAccessOwnerCenter(currentUser.email);
   const canGlobalDelete = canDeleteUsersGlobally(currentUser.email);
+  const langGroupId = useId();
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
@@ -412,34 +420,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {t.settings.languageDesc}
             </p>
           </div>
-          <div
-            className="flex shrink-0 items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-1"
-            role="group"
-            aria-label={t.settings.language}
-          >
-            <button
-              type="button"
-              onClick={() => onUpdatePreferences({ ...preferences, language: 'cs' })}
-              className={`min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
-                preferences.language === 'cs'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
+          <LayoutGroup id={langGroupId}>
+            <div
+              className="flex shrink-0 items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-1"
+              role="group"
+              aria-label={t.settings.language}
             >
-              Čeština (CZ)
-            </button>
-            <button
-              type="button"
-              onClick={() => onUpdatePreferences({ ...preferences, language: 'en' })}
-              className={`min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
-                preferences.language === 'en'
-                  ? 'bg-[#0e3b2c] text-[#ffffff]'
-                  : 'text-[#5f6b65] hover:text-[#111815]'
-              }`}
-            >
-              English (EN)
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => onUpdatePreferences({ ...preferences, language: 'cs' })}
+                aria-pressed={preferences.language === 'cs'}
+                className={`relative min-h-[44px] overflow-hidden rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
+                  preferences.language === 'cs'
+                    ? 'text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {preferences.language === 'cs' && (
+                  <SlidingPill
+                    layoutId={`${langGroupId}-pill`}
+                    className="rounded-full bg-[#0e3b2c]"
+                  />
+                )}
+                <span className="relative z-10">Čeština (CZ)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdatePreferences({ ...preferences, language: 'en' })}
+                aria-pressed={preferences.language === 'en'}
+                className={`relative min-h-[44px] overflow-hidden rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
+                  preferences.language === 'en'
+                    ? 'text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {preferences.language === 'en' && (
+                  <SlidingPill
+                    layoutId={`${langGroupId}-pill`}
+                    className="rounded-full bg-[#0e3b2c]"
+                  />
+                )}
+                <span className="relative z-10">English (EN)</span>
+              </button>
+            </div>
+          </LayoutGroup>
         </div>
 
         {/* Audio Feedback */}
@@ -454,18 +478,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={preferences.soundEnabled}
             onClick={() =>
               onUpdatePreferences({
                 ...preferences,
                 soundEnabled: !preferences.soundEnabled,
               })
             }
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2.5 rounded-full px-4 text-xs font-semibold whitespace-nowrap transition-colors ${
               preferences.soundEnabled
                 ? 'bg-[#dcfce7] text-[#0e3b2c]'
                 : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65]'
             }`}
           >
+            <SlidingSwitchTrack checked={preferences.soundEnabled} />
             <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{preferences.soundEnabled ? t.settings.enabled : t.settings.muted}</span>
           </button>
@@ -483,15 +510,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           <button
             type="button"
+            role="switch"
+            aria-checked={preferences.diacriticsLenient}
             onClick={() =>
               onUpdatePreferences({
                 ...preferences,
                 diacriticsLenient: !preferences.diacriticsLenient,
               })
             }
-            className="btn-pill-violet inline-flex min-h-[44px] shrink-0 items-center px-4 text-xs whitespace-nowrap"
+            className="btn-pill-violet inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-xs whitespace-nowrap"
           >
-            {preferences.diacriticsLenient ? t.practice.lenient : t.practice.strict}
+            <SlidingSwitchTrack
+              checked={preferences.diacriticsLenient}
+              trackOnClassName="bg-[#bef264]"
+              trackOffClassName="bg-white/25"
+              knobClassName="bg-[#0e3b2c]"
+            />
+            <span>{preferences.diacriticsLenient ? t.practice.lenient : t.practice.strict}</span>
           </button>
         </div>
 
@@ -620,76 +655,105 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         {canGlobalDelete &&
                           onDeleteUserGlobally &&
                           !targetIsOwner &&
-                          u.id !== currentUser.id &&
-                          (pendingDeleteUserId === u.id ? (
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={deletingUserId === u.id}
-                                data-testid={`confirm-delete-user-${u.id}`}
-                                onClick={() => handleConfirmDeleteUserGlobally(u)}
-                                className="inline-flex min-h-[44px] items-center rounded-full bg-[#dc2626] px-3.5 py-1.5 text-xs font-bold text-[#ffffff] transition-opacity disabled:opacity-50 sm:min-h-[36px]"
-                              >
-                                {t.settings.confirmDeleteUserAction}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPendingDeleteUserId(null)}
-                                aria-label={t.common.cancel}
-                                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e2e6e3] text-[#5f6b65] hover:text-[#111815] sm:h-9 sm:w-9"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              data-testid={`delete-user-${u.id}`}
-                              aria-label={`${t.settings.deleteUserGlobally} ${u.displayName}`}
-                              onClick={() => setPendingDeleteUserId(u.id)}
-                              className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#dc2626]/30 bg-[#fee2e2]/70 px-3 py-1.5 text-xs font-semibold text-[#dc2626] transition-colors hover:bg-[#dc2626] hover:text-[#ffffff] sm:min-h-[36px]"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>{t.settings.deleteUserGlobally}</span>
-                            </button>
-                          ))}
+                          u.id !== currentUser.id && (
+                            <AnimatePresence mode="wait" initial={false}>
+                              {pendingDeleteUserId === u.id ? (
+                                <motion.div
+                                  key="confirm-del"
+                                  initial={{ opacity: 0, x: 8 }}
+                                  animate={{ opacity: 1, x: 0 }}
+                                  exit={{ opacity: 0, x: -8 }}
+                                  transition={CONTENT_SLIDE_TRANSITION}
+                                  className="flex items-center gap-1.5"
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={deletingUserId === u.id}
+                                    data-testid={`confirm-delete-user-${u.id}`}
+                                    onClick={() => handleConfirmDeleteUserGlobally(u)}
+                                    className="inline-flex min-h-[44px] items-center rounded-full bg-[#dc2626] px-3.5 py-1.5 text-xs font-bold text-[#ffffff] transition-opacity disabled:opacity-50 sm:min-h-[36px]"
+                                  >
+                                    {t.settings.confirmDeleteUserAction}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPendingDeleteUserId(null)}
+                                    aria-label={t.common.cancel}
+                                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#e2e6e3] text-[#5f6b65] hover:text-[#111815] sm:h-9 sm:w-9"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </motion.div>
+                              ) : (
+                                <motion.div
+                                  key="idle-del"
+                                  initial={{ opacity: 0, x: -8 }}
+                                  animate={{ opacity: 1, x: 0 }}
+                                  exit={{ opacity: 0, x: 8 }}
+                                  transition={CONTENT_SLIDE_TRANSITION}
+                                >
+                                  <button
+                                    type="button"
+                                    data-testid={`delete-user-${u.id}`}
+                                    aria-label={`${t.settings.deleteUserGlobally} ${u.displayName}`}
+                                    onClick={() => setPendingDeleteUserId(u.id)}
+                                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-[#dc2626]/30 bg-[#fee2e2]/70 px-3 py-1.5 text-xs font-semibold text-[#dc2626] transition-colors hover:bg-[#dc2626] hover:text-[#ffffff] sm:min-h-[36px]"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>{t.settings.deleteUserGlobally}</span>
+                                  </button>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          )}
                       </div>
                     </div>
 
-                    {isEditing && (
-                      <div className="mt-3 flex flex-wrap items-end gap-3 rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-3.5">
-                        <div>
-                          <label className="block text-[11px] font-semibold text-[#5f6b65]">
-                            {t.settings.pointDelta}
-                          </label>
-                          <input
-                            type="number"
-                            value={pointDelta}
-                            onChange={(e) => setPointDelta(e.target.value)}
-                            className="tabular-nums mt-1 w-28 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] md:py-1.5 md:text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-semibold text-[#5f6b65]">
-                            {t.settings.setStreak}
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={streakInput}
-                            onChange={(e) => setStreakInput(e.target.value)}
-                            className="tabular-nums mt-1 w-24 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] md:py-1.5 md:text-xs"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleApplyOwnerAdjustment(u)}
-                          className="btn-pill-forest min-h-[44px] px-4 py-1.5 text-xs font-semibold sm:min-h-[36px]"
+                    <AnimatePresence initial={false}>
+                      {isEditing && (
+                        <motion.div
+                          key="owner-edit-drawer"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={ACCORDION_TRANSITION}
+                          className="overflow-hidden"
                         >
-                          {t.common.save}
-                        </button>
-                      </div>
-                    )}
+                          <div className="mt-3 flex flex-wrap items-end gap-3 rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] p-3.5">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-[#5f6b65]">
+                                {t.settings.pointDelta}
+                              </label>
+                              <input
+                                type="number"
+                                value={pointDelta}
+                                onChange={(e) => setPointDelta(e.target.value)}
+                                className="tabular-nums mt-1 w-28 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] md:py-1.5 md:text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-[#5f6b65]">
+                                {t.settings.setStreak}
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={streakInput}
+                                onChange={(e) => setStreakInput(e.target.value)}
+                                className="tabular-nums mt-1 w-24 rounded-xl border border-[#e2e6e3] bg-[#ffffff] px-2.5 py-2 text-base text-[#111815] outline-none focus:border-[#7c3aed] md:py-1.5 md:text-xs"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleApplyOwnerAdjustment(u)}
+                              className="btn-pill-forest min-h-[44px] px-4 py-1.5 text-xs font-semibold sm:min-h-[36px]"
+                            >
+                              {t.common.save}
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </li>
                 );
               })}

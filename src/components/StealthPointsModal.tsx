@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { Classroom, OwnerStealthBoosts, Profile } from '../types';
+import { SlidingPill, SlidingSwitchTrack } from './SlidingControls';
 
 interface StealthPointsModalProps {
   open: boolean;
@@ -36,6 +37,7 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
   );
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const multiplierGroupId = useId();
 
   useEffect(() => {
     if (open) {
@@ -233,13 +235,18 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
               onClick={() =>
                 onUpdateBoosts({ ...boosts, autoHint: !boosts.autoHint })
               }
-              className={`tabular-nums inline-flex min-h-[44px] min-w-[64px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`tabular-nums inline-flex min-h-[44px] min-w-[84px] shrink-0 items-center justify-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.autoHint
                   ? 'bg-[#15803d] text-[#ffffff]'
                   : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'
               }`}
             >
-              {boosts.autoHint ? t.common.on : t.common.off}
+              <SlidingSwitchTrack
+                checked={boosts.autoHint}
+                trackOnClassName="bg-[#ffffff]/30"
+                trackOffClassName="bg-[#e2e6e3]"
+              />
+              <span>{boosts.autoHint ? t.common.on : t.common.off}</span>
             </button>
           </div>
 
@@ -261,13 +268,18 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
               onClick={() =>
                 onUpdateBoosts({ ...boosts, streakShield: !boosts.streakShield })
               }
-              className={`tabular-nums inline-flex min-h-[44px] min-w-[64px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`tabular-nums inline-flex min-h-[44px] min-w-[84px] shrink-0 items-center justify-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.streakShield
                   ? 'bg-[#7c3aed] text-[#ffffff]'
                   : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'
               }`}
             >
-              {boosts.streakShield ? t.common.on : t.common.off}
+              <SlidingSwitchTrack
+                checked={boosts.streakShield}
+                trackOnClassName="bg-[#ffffff]/30"
+                trackOffClassName="bg-[#e2e6e3]"
+              />
+              <span>{boosts.streakShield ? t.common.on : t.common.off}</span>
             </button>
           </div>
 
@@ -281,39 +293,46 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                 {t.stealth.pointMultiplierDesc}
               </p>
             </div>
-            <div
-              className="grid grid-cols-4 gap-1.5 rounded-full bg-[#f5f6f4] p-1"
-              role="group"
-              aria-label={t.stealth.pointMultiplier}
-            >
-              {([
-                { value: 1, label: t.common.off },
-                { value: 2, label: '2x' },
-                { value: 3, label: '3x' },
-                { value: 5, label: '5x' },
-              ] as const).map((opt) => {
-                const isSelected = boosts.pointMultiplier === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() =>
-                      onUpdateBoosts({ ...boosts, pointMultiplier: opt.value })
-                    }
-                    className={`tabular-nums min-h-[40px] rounded-full py-1.5 text-xs font-bold transition-colors ${
-                      isSelected
-                        ? opt.value === 1
-                          ? 'bg-[#0e3b2c] text-[#ffffff]'
-                          : 'bg-[#7c3aed] text-[#ffffff]'
-                        : 'text-[#5f6b65] hover:text-[#111815]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <LayoutGroup id={multiplierGroupId}>
+              <div
+                className="grid grid-cols-4 gap-1.5 rounded-full bg-[#f5f6f4] p-1"
+                role="group"
+                aria-label={t.stealth.pointMultiplier}
+              >
+                {([
+                  { value: 1, label: t.common.off },
+                  { value: 2, label: '2x' },
+                  { value: 3, label: '3x' },
+                  { value: 5, label: '5x' },
+                ] as const).map((opt) => {
+                  const isSelected = boosts.pointMultiplier === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        onUpdateBoosts({ ...boosts, pointMultiplier: opt.value })
+                      }
+                      className={`relative tabular-nums min-h-[40px] overflow-hidden rounded-full py-1.5 text-xs font-bold transition-colors ${
+                        isSelected
+                          ? 'text-[#ffffff]'
+                          : 'text-[#5f6b65] hover:text-[#111815]'
+                      }`}
+                    >
+                      {isSelected && (
+                        <SlidingPill
+                          layoutId={`${multiplierGroupId}-pill`}
+                          activeColor={opt.value === 1 ? '#0e3b2c' : '#7c3aed'}
+                          className="rounded-full"
+                        />
+                      )}
+                      <span className="relative z-10">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </LayoutGroup>
           </div>
 
           {/* Toggle 4: Live Online Alerts ON/OFF */}
@@ -342,13 +361,18 @@ export const StealthPointsModal: React.FC<StealthPointsModalProps> = ({
                   Notification.requestPermission().catch(() => {});
                 }
               }}
-              className={`tabular-nums inline-flex min-h-[44px] min-w-[64px] shrink-0 items-center justify-center rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`tabular-nums inline-flex min-h-[44px] min-w-[84px] shrink-0 items-center justify-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 boosts.liveOnlineAlerts
                   ? 'bg-[#15803d] text-[#ffffff]'
                   : 'border border-[#e2e6e3] bg-[#f5f6f4] text-[#5f6b65] hover:border-[#0e3b2c]'
               }`}
             >
-              {boosts.liveOnlineAlerts ? t.common.on : t.common.off}
+              <SlidingSwitchTrack
+                checked={boosts.liveOnlineAlerts}
+                trackOnClassName="bg-[#ffffff]/30"
+                trackOffClassName="bg-[#e2e6e3]"
+              />
+              <span>{boosts.liveOnlineAlerts ? t.common.on : t.common.off}</span>
             </button>
           </div>
           </div>
