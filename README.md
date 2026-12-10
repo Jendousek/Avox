@@ -3,7 +3,7 @@
 Interactive vocabulary learning web application with vocabulary packages, study progress tracking, class management, and a real-time Live Arena hub.
 
 ## Live Demo
-- Web App: https://avox-ivory.vercel.app
+- Web App: https://avoxapp.cz
 
 ## Tech Stack & Backend
 - Frontend: React + TypeScript + Vite
