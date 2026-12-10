@@ -25,7 +25,7 @@ export type EightModeType =
 
 export type PackageMasteryState = 'unstarted' | 'in_progress' | 'completed';
 
-export type AppView = 'dashboard' | 'practice' | 'leaderboard' | 'studio' | 'settings';
+export type AppView = 'dashboard' | 'practice' | 'leaderboard' | 'studio' | 'settings' | 'live';
 
 export interface Profile {
   id: string;
@@ -164,3 +164,126 @@ export interface UserPreferences {
   diacriticsLenient: boolean;
   language: AppLanguage;
 }
+
+export type LiveSessionStatus =
+  | 'LOBBY'
+  | 'QUESTION_INTRO'
+  | 'ANSWERING'
+  | 'ROUND_RESULT'
+  | 'PODIUM'
+  | 'CLOSED';
+
+export type LiveQuestionType =
+  | 'choice_translation'
+  | 'choice_reverse'
+  | 'audio_choice'
+  | 'image_choice'
+  | 'quick_type';
+
+export interface LiveSessionSettings {
+  timerSeconds: number;
+  introSeconds: number;
+  questionCount: number;
+  enabledTypes: LiveQuestionType[];
+  allowLateJoin: boolean;
+  autoPlayAudio: boolean;
+  diacriticsLenient: boolean;
+}
+
+export interface LiveQuestionPublic {
+  index: number;
+  vocabItemId: string;
+  type: LiveQuestionType;
+  promptText: string;
+  promptSubtext: string;
+  ttsText: string;
+  ttsLang: string;
+  imageUrl: string | null;
+  options: string[];
+  optionCount: number;
+}
+
+export interface LiveQuestionPrivate extends LiveQuestionPublic {
+  correctIndex: number | null;
+  correctText: string;
+  term: string;
+  translation: string;
+  exampleSentence: string;
+}
+
+export interface LiveRoundReveal {
+  questionIndex: number;
+  vocabItemId: string;
+  term: string;
+  translation: string;
+  exampleSentence: string;
+  correctIndex: number | null;
+  correctText: string;
+  optionCounts: number[];
+  totalAnswers: number;
+  totalPlayers: number;
+}
+
+export interface LivePlayer {
+  id: string;
+  sessionId: string;
+  userId: string | null;
+  nickname: string;
+  score: number;
+  streak: number;
+  bestStreak: number;
+  correctCount: number;
+  answeredCount: number;
+  totalResponseMs: number;
+  isKicked: boolean;
+  isConnected: boolean;
+  joinedAt: string;
+  lastSeenAt: string;
+}
+
+export interface LiveAnswerRecord {
+  id: string;
+  sessionId: string;
+  playerId: string;
+  questionIndex: number;
+  vocabItemId: string;
+  submittedOptionIndex: number | null;
+  submittedText: string | null;
+  isCorrect: boolean;
+  pointsAwarded: number;
+  responseMs: number;
+  createdAt: string;
+}
+
+export interface LiveSession {
+  id: string;
+  pin: string;
+  hostUserId: string;
+  hostName: string;
+  packageId: string;
+  classId: string | null;
+  title: string;
+  targetLang: string;
+  status: LiveSessionStatus;
+  currentQuestionIndex: number;
+  totalQuestions: number;
+  phaseStartedAt: string;
+  phaseDeadlineAt: string | null;
+  settings: LiveSessionSettings;
+  currentPrompt: LiveQuestionPublic | null;
+  lastReveal: LiveRoundReveal | null;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+}
+
+export interface LiveReviewWord {
+  vocabItemId: string;
+  term: string;
+  translation: string;
+  exampleSentence: string;
+  imageUrl: string | null;
+  missCount: number;
+  attemptCount: number;
+}
+

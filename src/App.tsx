@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LandingPage } from './components/LandingPage';
 import { LeaderboardView } from './components/LeaderboardView';
+import { LiveArenaHub } from './components/LiveArenaHub';
 import { LuxuryBackdrop } from './components/LuxuryBackdrop';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PasswordRecoveryModal } from './components/PasswordRecoveryModal';
@@ -94,6 +95,12 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     return params.get('join')?.trim().toUpperCase() || null;
   });
+  const [pendingLivePin] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('live') ?? '').replace(/\D/g, '').slice(0, 6);
+  });
+  const [livePreselectPackageId, setLivePreselectPackageId] = useState<string | null>(null);
 
   const [recoveryOpen, setRecoveryOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -205,7 +212,12 @@ export default function App() {
         if (snap.currentUser && pendingJoinCode) {
           snap = await applyPendingJoinIfNeeded(snap, pendingJoinCode);
         }
-        if (active) setSnapshot(snap);
+        if (active) {
+          setSnapshot(snap);
+          if (snap.currentUser && pendingLivePin) {
+            setActiveView('live');
+          }
+        }
       } finally {
         if (active) setLoadingSession(false);
       }
@@ -214,7 +226,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [applyPendingJoinIfNeeded, pendingJoinCode]);
+  }, [applyPendingJoinIfNeeded, pendingJoinCode, pendingLivePin]);
 
   useEffect(() => {
     const userId = snapshot?.currentUser?.id;
@@ -520,9 +532,10 @@ export default function App() {
   const viewOrder: Record<AppView, number> = {
     dashboard: 0,
     leaderboard: 1,
-    studio: 2,
-    settings: 3,
-    practice: 4,
+    live: 2,
+    studio: 3,
+    settings: 4,
+    practice: 5,
   };
   const prevSafeViewRef = useRef<AppView>(safeView);
   const viewDirection =
@@ -639,6 +652,48 @@ export default function App() {
     setScrollCommandNonce((n) => n + 1);
   }, [safeView]);
 
+  const handleOpenLiveArena = useCallback(
+    (pkgId?: string) => {
+      cancelSmoothScroll();
+      setLivePreselectPackageId(pkgId ?? null);
+      pendingScrollTargetRef.current = 'top';
+      setActiveView('live');
+      setScrollCommandNonce((n) => n + 1);
+    },
+    []
+  );
+
+  const handleSyncLiveMistakeWords = useCallback(
+    (missedIds: string[]) => {
+      if (!currentUser || !snapshot || missedIds.length === 0) return;
+      const itemMap = new Map(snapshot.vocabItems.map((it) => [it.id, it]));
+      const missedItems = missedIds
+        .map((id) => itemMap.get(id))
+        .filter((it): it is VocabItem => Boolean(it));
+      if (missedItems.length === 0) return;
+
+      void (async () => {
+        let latestSnap: WorkspaceSnapshot | null = null;
+        for (const item of missedItems) {
+          try {
+            latestSnap = await dataService.syncMistakeOutcome(
+              currentUser.id,
+              item,
+              false,
+              false
+            );
+          } catch {
+            // Best-effort mistake sync
+          }
+        }
+        if (latestSnap) {
+          setSnapshot(latestSnap);
+        }
+      })();
+    },
+    [currentUser, snapshot]
+  );
+
   if (loadingSession) {
     return (
       <div className="editorial-stage flex min-h-[100dvh] items-center justify-center bg-[#ffffff] text-[#111815]">
@@ -666,6 +721,8 @@ export default function App() {
           onSignUp={handleSignUp}
           onRequestPasswordReset={(email) => dataService.requestPasswordReset(email)}
           pendingJoinCode={pendingJoinCode}
+          initialLivePin={pendingLivePin}
+          soundEnabled={preferences.soundEnabled}
           isRemoteSupabase={dataService.isRemoteSupabase()}
           t={t}
         />
@@ -729,6 +786,7 @@ export default function App() {
                 setSnapshot(next);
               }}
               onNavigateLeaderboard={() => handleNavigateView('leaderboard')}
+              onOpenLiveArena={(pkgId) => handleOpenLiveArena(pkgId)}
               onOpenStealthModal={
                 ownerEligible ? () => setStealthModalOpen(true) : undefined
               }
@@ -846,6 +904,28 @@ export default function App() {
           </ViewTransitionFrame>
         )}
 
+        {safeView === 'live' && (
+          <ViewTransitionFrame
+            key="view-live"
+            direction={viewDirection}
+            onEnterMount={flushPendingScroll}
+          >
+            <div className="mx-auto max-w-[1440px] px-3.5 py-6 pb-mobile-nav sm:px-8 sm:py-8">
+              <LiveArenaHub
+                currentUser={currentUser}
+                classes={snapshot.classes}
+                packages={snapshot.packages}
+                vocabItems={snapshot.vocabItems}
+                initialPin={pendingLivePin}
+                initialPackageId={livePreselectPackageId}
+                soundEnabled={preferences.soundEnabled}
+                t={t}
+                onSyncMistakeWords={handleSyncLiveMistakeWords}
+              />
+            </div>
+          </ViewTransitionFrame>
+        )}
+
         {safeView === 'studio' && canStudio && (
           <ViewTransitionFrame
             key="view-studio"
@@ -895,6 +975,7 @@ export default function App() {
                 const next = await dataService.deletePackage(currentUser, packageId);
                 setSnapshot(next);
               }}
+              onLaunchLiveForPackage={(pkg) => handleOpenLiveArena(pkg.id)}
               t={t}
             />
           </ViewTransitionFrame>

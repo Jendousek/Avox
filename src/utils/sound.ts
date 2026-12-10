@@ -192,7 +192,7 @@ export function registerAudioInteractionUnlock(): void {
 }
 
 export function playTone(
-  type: 'correct' | 'wrong' | 'flip' | 'complete',
+  type: 'correct' | 'wrong' | 'flip' | 'complete' | 'pop',
   enabled: boolean
 ): void {
   if (!enabled) return;
@@ -234,6 +234,8 @@ export function playTone(
       scheduleNote(185.0, 0.08, 0.18, 0.05, 'sine');
     } else if (type === 'flip') {
       scheduleNote(440.0, 0, 0.07, 0.03, 'sine');
+    } else if (type === 'pop') {
+      scheduleNote(520.0, 0, 0.045, 0.028, 'triangle');
     } else if (type === 'complete') {
       scheduleNote(523.25, 0, 0.18, 0.07, 'triangle');
       scheduleNote(659.25, 0.09, 0.18, 0.07, 'triangle');

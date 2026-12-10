@@ -20,6 +20,8 @@ export interface Translations {
     dashboard: string;
     packages: string;
     leaderboard: string;
+    live: string;
+    liveShort: string;
     studio: string;
     settings: string;
     startPractice: string;
@@ -437,6 +439,99 @@ export interface Translations {
     guideStep2: string;
     offlineMsg: string;
   };
+  liveArena: {
+    title: string;
+    subtitle: string;
+    hostModeTitle: string;
+    hostModeDesc: string;
+    joinModeTitle: string;
+    joinModeDesc: string;
+    pinLabel: string;
+    pinPlaceholder: string;
+    nicknameLabel: string;
+    nicknamePlaceholder: string;
+    joinBtn: string;
+    joiningBtn: string;
+    rejoinBanner: (pin: string) => string;
+    rejoinBtn: string;
+    selectSetLabel: string;
+    noEligibleSets: string;
+    emptySetError: string;
+    timerLabel: string;
+    questionCountLabel: string;
+    allWordsCount: (count: number) => string;
+    modesLabel: string;
+    modeChoiceTranslation: string;
+    modeChoiceReverse: string;
+    modeAudioChoice: string;
+    modeImageChoice: string;
+    modeQuickType: string;
+    lateJoinLabel: string;
+    autoAudioLabel: string;
+    launchRoomBtn: string;
+    launchingRoomBtn: string;
+    launchFromStudio: string;
+    roomPinHeading: string;
+    copyLinkBtn: string;
+    linkCopied: string;
+    scanToJoin: string;
+    playersConnected: (count: number) => string;
+    waitingForPlayers: string;
+    kickPlayer: string;
+    startGameBtn: string;
+    closeRoomBtn: string;
+    roomClosedNotice: string;
+    kickedNotice: string;
+    leaveRoomBtn: string;
+    questionProgress: (current: number, total: number) => string;
+    getReady: string;
+    unlockingSoon: string;
+    answersSubmitted: (answered: number, total: number) => string;
+    playPronunciation: string;
+    muteAudio: string;
+    unmuteAudio: string;
+    endRoundEarly: string;
+    nextQuestionBtn: string;
+    showPodiumBtn: string;
+    correctAnswerLabel: string;
+    topStandingsTitle: string;
+    playerWaitTitle: string;
+    playerWaitHint: string;
+    answerLockedTitle: string;
+    answerLockedHint: string;
+    quickTypePlaceholder: string;
+    submitAnswerBtn: string;
+    correctFeedback: (pts: number) => string;
+    incorrectFeedback: string;
+    timeoutFeedback: string;
+    streakFeedback: (streak: number) => string;
+    rankFeedback: (rank: number, total: number) => string;
+    totalPointsLabel: (pts: number) => string;
+    podiumTitle: string;
+    podiumSubtitle: string;
+    fullStandingsTitle: string;
+    reviewWordsTitle: string;
+    reviewWordsEmpty: string;
+    personalStatsTitle: string;
+    accuracyLabel: string;
+    bestStreakLabel: string;
+    avgSpeedLabel: string;
+    playAgainBtn: string;
+    backToHubBtn: string;
+    shortcutsHint: string;
+    syncMistakesNote: string;
+    errors: {
+      pinInvalid: string;
+      nicknameRequired: string;
+      sessionNotFound: string;
+      sessionClosed: string;
+      lateJoinLocked: string;
+      alreadyKicked: string;
+      duplicateNickname: string;
+      unauthorizedHost: string;
+      roundClosed: string;
+    };
+  };
 }
 
 const cs: Translations = {
@@ -459,6 +554,8 @@ const cs: Translations = {
     dashboard: 'Přehled',
     packages: 'Balíčky',
     leaderboard: 'Žebříček',
+    live: 'Live Aréna',
+    liveShort: 'Live',
     studio: 'Správa třídy',
     settings: 'Nastavení',
     startPractice: 'Procvičovat',
@@ -888,6 +985,100 @@ const cs: Translations = {
     guideStep2: 'Na Androidu nebo počítači otevřete menu prohlížeče a zvolte Nainstalovat Avox.',
     offlineMsg: 'Offline režim — používají se uložená data lekcí',
   },
+  liveArena: {
+    title: 'Live Aréna',
+    subtitle: 'Živá třídní hra v reálném čase: sdílená obrazovka pro učitele a dotykový ovladač pro studenty.',
+    hostModeTitle: 'Spustit živou hru (Učitel / Host)',
+    hostModeDesc: 'Vyberte balíček slovíček, nastavte časovač a promítněte kód PIN nebo QR kód třídě.',
+    joinModeTitle: 'Připojit se přes PIN',
+    joinModeDesc: 'Zadejte 6místný PIN z obrazovky a svou přezdívku — bez nutnosti registrace.',
+    pinLabel: '6místný PIN hry',
+    pinPlaceholder: '123456',
+    nicknameLabel: 'Přezdívka',
+    nicknamePlaceholder: 'Např. Adam',
+    joinBtn: 'Vstoupit do hry',
+    joiningBtn: 'Připojování...',
+    rejoinBanner: (pin) => `Aktivní rozehraná hra s kódem ${pin}`,
+    rejoinBtn: 'Vrátit se do místnosti',
+    selectSetLabel: 'Balíček slovní zásoby',
+    noEligibleSets: 'Nemáte zatím žádný balíček s právy pro spuštění hry. Vytvořte lekci ve Správě třídy.',
+    emptySetError: 'Vybraný balíček neobsahuje žádná slovíčka.',
+    timerLabel: 'Čas na otázku',
+    questionCountLabel: 'Počet otázek',
+    allWordsCount: (count) => `Všechna (${count})`,
+    modesLabel: 'Typy otázek',
+    modeChoiceTranslation: 'Výběr překladu',
+    modeChoiceReverse: 'Zpětný výběr',
+    modeAudioChoice: 'Poslech cizího slova',
+    modeImageChoice: 'Obrázek (pouze s fotkou)',
+    modeQuickType: 'Rychlé psaní',
+    lateJoinLabel: 'Povolit pozdní připojení',
+    autoAudioLabel: 'Automaticky přehrát výslovnost',
+    launchRoomBtn: 'Vytvořit živou místnost',
+    launchingRoomBtn: 'Vytváření místnosti...',
+    launchFromStudio: 'Spustit Live',
+    roomPinHeading: 'PIN místnosti',
+    copyLinkBtn: 'Kopírovat odkaz',
+    linkCopied: 'Odkaz zkopírován',
+    scanToJoin: 'Naskenuj QR nebo zadej PIN',
+    playersConnected: (count) =>
+      count === 1 ? '1 připojený hráč' : count < 5 ? `${count} připojení hráči` : `${count} připojených hráčů`,
+    waitingForPlayers: 'Čekání na připojení hráčů přes PIN nebo QR kód…',
+    kickPlayer: 'Odebrat',
+    startGameBtn: 'Spustit hru',
+    closeRoomBtn: 'Ukončit místnost',
+    roomClosedNotice: 'Hostitel tuto živou místnost ukončil.',
+    kickedNotice: 'Hostitel vás odebral z této místnosti.',
+    leaveRoomBtn: 'Opustit hru',
+    questionProgress: (current, total) => `Otázka ${current} z ${total}`,
+    getReady: 'Připravte se!',
+    unlockingSoon: 'Možnosti se odemknou za okamžik…',
+    answersSubmitted: (answered, total) => `Odpovědělo ${answered} z ${total}`,
+    playPronunciation: 'Přehrát výslovnost',
+    muteAudio: 'Ztlumit zvuk',
+    unmuteAudio: 'Zapnout zvuk',
+    endRoundEarly: 'Ukončit kolo',
+    nextQuestionBtn: 'Další otázka',
+    showPodiumBtn: 'Zobrazit pódium',
+    correctAnswerLabel: 'Správná odpověď',
+    topStandingsTitle: 'Aktuální pořadí (Top 5)',
+    playerWaitTitle: 'Jste ve hře!',
+    playerWaitHint: 'Sledujte sdílenou obrazovku a počkejte, až učitel spustí první otázku.',
+    answerLockedTitle: 'Odpověď odeslána',
+    answerLockedHint: 'Čekáme na ostatní hráče a vyhodnocení kola…',
+    quickTypePlaceholder: 'Napište správný výraz…',
+    submitAnswerBtn: 'Odeslat',
+    correctFeedback: (pts) => `Správně! +${pts} b.`,
+    incorrectFeedback: 'Tentokrát to nevyšlo • 0 b.',
+    timeoutFeedback: 'Čas vypršel • 0 b.',
+    streakFeedback: (streak) => `Série ${streak}×`,
+    rankFeedback: (rank, total) => `Pořadí: ${rank}. z ${total}`,
+    totalPointsLabel: (pts) => `Celkem ${pts} b.`,
+    podiumTitle: 'Konečné pódium',
+    podiumSubtitle: 'Skvělá týmová energie — zde jsou nejrychlejší a nejpřesnější hráči kola.',
+    fullStandingsTitle: 'Kompletní výsledky',
+    reviewWordsTitle: 'Slovíčka k zopakování',
+    reviewWordsEmpty: 'Všechna slovíčka z této hry byla zvládnuta bez chyby!',
+    personalStatsTitle: 'Váš osobní souhrn',
+    accuracyLabel: 'Úspěšnost',
+    bestStreakLabel: 'Nejdelší série',
+    avgSpeedLabel: 'Průměrná reakce',
+    playAgainBtn: 'Hrát znovu',
+    backToHubBtn: 'Zpět do Live Arény',
+    shortcutsHint: 'Klávesy: Mezerník / Šipka vpravo = další krok, M = ztlumit zvuk',
+    syncMistakesNote: 'Chybné výrazy byly uloženy do „Procvičit chyby“ bez zásahu do postupu lekcí.',
+    errors: {
+      pinInvalid: 'Zadejte platný 6místný PIN kód.',
+      nicknameRequired: 'Zadejte svou přezdívku (alespoň 2 znaky).',
+      sessionNotFound: 'Živá místnost s tímto PIN kódem nebyla nalezena.',
+      sessionClosed: 'Tato hra již byla ukončena.',
+      lateJoinLocked: 'Hra již běží a hostitel uzamkl pozdní připojení.',
+      alreadyKicked: 'Do této místnosti se již nemůžete připojit.',
+      duplicateNickname: 'Tato přezdívka je už v místnosti obsazená — zvolte jinou.',
+      unauthorizedHost: 'Pouze učitel, tvůrce balíčku nebo admin může řídit tuto místnost.',
+      roundClosed: 'Kolo již bylo uzavřeno a odpověď nelze přijmout.',
+    },
+  },
 };
 
 const en: Translations = {
@@ -910,6 +1101,8 @@ const en: Translations = {
     dashboard: 'Overview',
     packages: 'Packages',
     leaderboard: 'Leaderboard',
+    live: 'Live Arena',
+    liveShort: 'Live',
     studio: 'Class Studio',
     settings: 'Settings',
     startPractice: 'Start Practice',
@@ -1337,6 +1530,99 @@ const en: Translations = {
     guideStep1: 'On iOS Safari, tap Share, then choose Add to Home Screen.',
     guideStep2: 'On Android Chrome or Desktop Edge/Chrome, open the browser menu and select Install Avox.',
     offlineMsg: 'Offline mode — cached lessons remain available',
+  },
+  liveArena: {
+    title: 'Live Arena',
+    subtitle: 'Real-time classroom quiz: shared screen for the host and tactile controller tiles for students.',
+    hostModeTitle: 'Host Live Session (Teacher / Host)',
+    hostModeDesc: 'Pick a vocabulary set, configure the round timer, and project the 6-digit PIN or QR code.',
+    joinModeTitle: 'Join with PIN',
+    joinModeDesc: 'Enter the 6-digit PIN on screen and your nickname — no account required.',
+    pinLabel: '6-Digit Game PIN',
+    pinPlaceholder: '123456',
+    nicknameLabel: 'Nickname',
+    nicknamePlaceholder: 'e.g. Alex',
+    joinBtn: 'Join Game',
+    joiningBtn: 'Joining...',
+    rejoinBanner: (pin) => `Active match found with PIN ${pin}`,
+    rejoinBtn: 'Rejoin Room',
+    selectSetLabel: 'Vocabulary Set',
+    noEligibleSets: 'No hostable sets available yet. Create a lesson inside Class Studio first.',
+    emptySetError: 'The selected vocabulary set contains zero items.',
+    timerLabel: 'Seconds per question',
+    questionCountLabel: 'Questions',
+    allWordsCount: (count) => `All (${count})`,
+    modesLabel: 'Question types',
+    modeChoiceTranslation: 'Choose translation',
+    modeChoiceReverse: 'Reverse choice',
+    modeAudioChoice: 'Audio prompt',
+    modeImageChoice: 'Image prompt (with photo only)',
+    modeQuickType: 'Quick Type',
+    lateJoinLabel: 'Allow late joins',
+    autoAudioLabel: 'Auto-play pronunciation',
+    launchRoomBtn: 'Create Live Room',
+    launchingRoomBtn: 'Creating room...',
+    launchFromStudio: 'Go Live',
+    roomPinHeading: 'Room PIN',
+    copyLinkBtn: 'Copy join link',
+    linkCopied: 'Link copied',
+    scanToJoin: 'Scan QR or enter PIN',
+    playersConnected: (count) => (count === 1 ? '1 player connected' : `${count} players connected`),
+    waitingForPlayers: 'Waiting for players to join via PIN or QR code…',
+    kickPlayer: 'Kick',
+    startGameBtn: 'Start Game',
+    closeRoomBtn: 'Close Room',
+    roomClosedNotice: 'The host closed this Live Arena room.',
+    kickedNotice: 'You were removed from this room by the host.',
+    leaveRoomBtn: 'Leave Game',
+    questionProgress: (current, total) => `Question ${current} of ${total}`,
+    getReady: 'Get ready!',
+    unlockingSoon: 'Answer options unlock in a moment…',
+    answersSubmitted: (answered, total) => `${answered} / ${total} answered`,
+    playPronunciation: 'Play pronunciation',
+    muteAudio: 'Mute audio',
+    unmuteAudio: 'Unmute audio',
+    endRoundEarly: 'End Round',
+    nextQuestionBtn: 'Next Question',
+    showPodiumBtn: 'Show Podium',
+    correctAnswerLabel: 'Correct Answer',
+    topStandingsTitle: 'Current Standings (Top 5)',
+    playerWaitTitle: "You're in!",
+    playerWaitHint: 'Watch the shared screen and wait for your host to start the match.',
+    answerLockedTitle: 'Answer locked in',
+    answerLockedHint: 'Waiting for other players and the round reveal…',
+    quickTypePlaceholder: 'Type the matching term…',
+    submitAnswerBtn: 'Submit',
+    correctFeedback: (pts) => `Correct! +${pts} pts`,
+    incorrectFeedback: 'Not this time • 0 pts',
+    timeoutFeedback: 'Time expired • 0 pts',
+    streakFeedback: (streak) => `${streak}× streak`,
+    rankFeedback: (rank, total) => `Rank: #${rank} of ${total}`,
+    totalPointsLabel: (pts) => `Total ${pts} pts`,
+    podiumTitle: 'Final Podium',
+    podiumSubtitle: 'Sharp speed and accuracy across the room — here are the top performers.',
+    fullStandingsTitle: 'Full Standings',
+    reviewWordsTitle: 'Words to Review',
+    reviewWordsEmpty: 'Every word in this match was answered accurately!',
+    personalStatsTitle: 'Your Match Summary',
+    accuracyLabel: 'Accuracy',
+    bestStreakLabel: 'Best Streak',
+    avgSpeedLabel: 'Avg Response',
+    playAgainBtn: 'Play Again',
+    backToHubBtn: 'Back to Live Arena',
+    shortcutsHint: 'Keys: Space / Right Arrow = advance, M = mute audio',
+    syncMistakesNote: 'Missed terms were queued into Practice Mistakes without changing lesson checkpoints.',
+    errors: {
+      pinInvalid: 'Enter a valid 6-digit PIN.',
+      nicknameRequired: 'Enter a nickname (at least 2 characters).',
+      sessionNotFound: 'No live room found for that PIN.',
+      sessionClosed: 'This live room has already ended.',
+      lateJoinLocked: 'This match is already underway and late join is disabled.',
+      alreadyKicked: 'You cannot rejoin this room.',
+      duplicateNickname: 'That nickname is already taken in this room — pick another.',
+      unauthorizedHost: 'Only teachers, package creators, or admins can control this room.',
+      roundClosed: 'Round is closed and no longer accepting answers.',
+    },
   },
 };
 

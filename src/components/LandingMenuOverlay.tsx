@@ -10,6 +10,7 @@ interface LandingMenuOverlayProps {
   open: boolean;
   onClose: () => void;
   onOpenAuth: () => void;
+  onOpenLiveGuest?: () => void;
   onNavigateSection?: (href: string) => void;
   language: AppLanguage;
   onChangeLanguage: (lang: AppLanguage) => void;
@@ -19,6 +20,7 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
   open,
   onClose,
   onOpenAuth,
+  onOpenLiveGuest,
   onNavigateSection,
   language,
   onChangeLanguage,
@@ -173,6 +175,25 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
               </motion.a>
             ))}
 
+            {onOpenLiveGuest && (
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, x: -14 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.12, duration: 0.24 }}
+                onClick={() => {
+                  onClose();
+                  onOpenLiveGuest();
+                }}
+                className="group flex items-baseline gap-5 border-b border-white/15 pb-4 text-left text-3xl font-semibold tracking-tight text-[#ffffff] transition-colors hover:border-[#bef264] hover:text-[#bef264] sm:text-5xl"
+              >
+                <span className="tabular-nums text-sm font-medium text-white/50 group-hover:text-[#bef264]">
+                  04
+                </span>
+                <span>{isCs ? 'Live Aréna (PIN)' : 'Live Arena (PIN)'}</span>
+              </motion.button>
+            )}
+
             <motion.button
               type="button"
               initial={{ opacity: 0, x: -14 }}
@@ -185,7 +206,7 @@ export const LandingMenuOverlay: React.FC<LandingMenuOverlayProps> = ({
               className="group flex items-baseline gap-5 border-b border-white/15 pb-4 text-left text-3xl font-semibold tracking-tight text-[#bef264] transition-colors hover:border-[#ffffff] hover:text-[#ffffff] sm:text-5xl"
             >
               <span className="tabular-nums text-sm font-medium text-white/50 group-hover:text-[#ffffff]">
-                04
+                {onOpenLiveGuest ? '05' : '04'}
               </span>
               <span>{isCs ? 'Spustit aplikaci' : 'Launch App'}</span>
             </motion.button>

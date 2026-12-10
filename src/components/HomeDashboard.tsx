@@ -11,6 +11,7 @@ import {
   Layers,
   NotebookPen,
   Plus,
+  Radio,
   RotateCcw,
   Search,
   Sparkles,
@@ -74,6 +75,7 @@ interface HomeDashboardProps {
   onStartPracticeMistakes: (mode: ExerciseMode) => void;
   onJoinClass: (code: string) => Promise<void>;
   onNavigateLeaderboard: () => void;
+  onOpenLiveArena?: (pkgId?: string) => void;
   onOpenStealthModal?: () => void;
   onActiveClassChange?: (className: string | undefined) => void;
   t: Translations;
@@ -96,6 +98,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onStartPracticeMistakes,
   onJoinClass,
   onNavigateLeaderboard,
+  onOpenLiveArena,
   onOpenStealthModal,
   onActiveClassChange,
   t,
@@ -797,6 +800,33 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#7c3aed]" />
               </button>
             </Tilt3D>
+
+            {/* Live Aréna */}
+            {onOpenLiveArena && (
+              <Tilt3D maxTilt={4} liftY={-3} className="h-full" innerClassName="h-full">
+                <button
+                  type="button"
+                  data-testid="dashboard-live-arena-tile"
+                  onClick={() => onOpenLiveArena()}
+                  className="editorial-card editorial-card-border-hover group flex h-full w-full items-center justify-between p-4 text-left"
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0e3b2c] text-[#bef264]">
+                      <Radio className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#111815]">
+                        {t.liveArena.title}
+                      </p>
+                      <p className="truncate text-xs text-[#5f6b65]">
+                        {t.liveArena.pinLabel}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-[#5f6b65] transition-transform group-hover:translate-x-1 group-hover:text-[#15803d]" />
+                </button>
+              </Tilt3D>
+            )}
 
             {/* Chybná slovíčka (optional drill tile when mistakes exist) */}
             {mistakeVocabCount > 0 && (

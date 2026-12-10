@@ -5,6 +5,7 @@ import {
   GraduationCap,
   Home,
   LogOut,
+  Radio,
   Settings,
   Trophy,
 } from 'lucide-react';
@@ -168,6 +169,24 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="relative z-10">{t.nav.leaderboard}</span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => onNavigate('live')}
+                data-testid="nav-live-btn"
+                data-active={desktopActiveKey === 'live' ? 'true' : 'false'}
+                className={`relative inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  desktopActiveKey === 'live'
+                    ? 'text-[#ffffff]'
+                    : 'text-[#5f6b65] hover:text-[#111815]'
+                }`}
+              >
+                {desktopActiveKey === 'live' && (
+                  <SlidingPill layoutId={`${desktopNavGroupId}-pill`} />
+                )}
+                <Radio className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                <span className="relative z-10">{t.nav.live}</span>
+              </button>
+
               {canStudio && (
                 <button
                   type="button"
@@ -292,7 +311,7 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <div
             className={`mx-auto grid h-14 max-w-md items-center ${
-              canStudio ? 'grid-cols-4' : 'grid-cols-3'
+              canStudio ? 'grid-cols-5' : 'grid-cols-4'
             }`}
           >
             <button
@@ -357,6 +376,38 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-hidden="true"
               />
               <span className="relative z-10">{t.nav.leaderboard}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('live')}
+              className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                activeView === 'live' ? 'text-[#0e3b2c]' : 'text-[#5f6b65]'
+              }`}
+            >
+              {activeView === 'live' && (
+                <>
+                  <motion.span
+                    layoutId={`${mobileNavGroupId}-bar`}
+                    aria-hidden="true"
+                    transition={SLIDE_SPRING}
+                    className="pointer-events-none absolute top-0 left-3 right-3 h-[2.5px] rounded-full bg-[#15803d]"
+                  />
+                  <motion.span
+                    layoutId={`${mobileNavGroupId}-pill`}
+                    aria-hidden="true"
+                    transition={SLIDE_SPRING}
+                    className="pointer-events-none absolute inset-x-1.5 inset-y-1.5 z-0 rounded-2xl bg-[#dcfce7]/55"
+                  />
+                </>
+              )}
+              <Radio
+                className={`relative z-10 h-4 w-4 ${
+                  activeView === 'live' ? 'text-[#15803d]' : 'text-[#5f6b65]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="relative z-10">{t.nav.liveShort}</span>
             </button>
 
             {canStudio && (

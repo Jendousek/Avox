@@ -9,6 +9,7 @@ import {
   Link2,
   Pencil,
   Plus,
+  Radio,
   Table,
   Trash2,
   Users,
@@ -190,6 +191,7 @@ interface TeacherStudioProps {
     memberUserId: string;
   }) => Promise<void>;
   onDeletePackage: (packageId: string) => Promise<void>;
+  onLaunchLiveForPackage?: (pkg: VocabPackage) => void;
   t: Translations;
 }
 
@@ -209,6 +211,7 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
   onUpdateClass,
   onRemoveMember,
   onDeletePackage,
+  onLaunchLiveForPackage,
   t,
 }) => {
   const isOwner = isOwnerEmail(currentUser.email);
@@ -1562,6 +1565,17 @@ export const TeacherStudio: React.FC<TeacherStudioProps> = ({
                         </p>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
+                        {onLaunchLiveForPackage && pkgItems.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onLaunchLiveForPackage(pkg)}
+                            data-testid={`studio-launch-live-${pkg.id}`}
+                            className="btn-pill-lime inline-flex min-h-[44px] items-center gap-1.5 px-3 text-xs font-bold whitespace-nowrap sm:min-h-[36px]"
+                          >
+                            <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{t.liveArena.launchFromStudio}</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() =>
