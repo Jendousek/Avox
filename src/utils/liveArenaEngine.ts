@@ -69,6 +69,18 @@ export const LIVE_OPTION_THEMES: readonly LiveOptionTheme[] = [
   },
 ] as const;
 
+export const LIVE_QUESTION_COUNT_PRESETS = [5, 10, 15, 20, 25, 30] as const;
+
+export function resolveEffectiveLiveQuestionCount(
+  questionLimit: number,
+  availableWordCount: number
+): number {
+  const safeAvailable = Math.max(0, Math.floor(availableWordCount));
+  if (safeAvailable === 0) return 0;
+  if (questionLimit <= 0) return safeAvailable;
+  return Math.max(1, Math.min(Math.floor(questionLimit), safeAvailable));
+}
+
 export const DEFAULT_LIVE_SETTINGS: LiveSessionSettings = {
   timerSeconds: 15,
   introSeconds: 3,
@@ -243,7 +255,11 @@ export function buildLiveQuestionDeck(
   const unique = deduplicateVocabItems(items);
   if (unique.length === 0) return [];
 
-  const desiredCount = Math.max(1, Math.min(50, Math.round(settings.questionCount || unique.length)));
+  const maxDeckLimit = Math.max(50, unique.length);
+  const desiredCount = Math.max(
+    1,
+    Math.min(maxDeckLimit, Math.round(settings.questionCount || unique.length))
+  );
   const schedule: VocabItem[] = [];
 
   while (schedule.length < desiredCount) {

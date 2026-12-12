@@ -10,6 +10,8 @@ import {
   DEFAULT_LIVE_SETTINGS,
   evaluateLiveAnswer,
   generateLivePin,
+  LIVE_QUESTION_COUNT_PRESETS,
+  resolveEffectiveLiveQuestionCount,
   resolveLiveArenaCreateErrorMessage,
   resolveLiveArenaJoinErrorMessage,
   shouldAutoPlayPromptAudio,
@@ -429,4 +431,71 @@ test('resolveLiveArenaCreateErrorMessage never displays PIN sessionNotFound mess
     MOCK_ERRORS.sessionNotFound
   );
 });
+
+test('LIVE_QUESTION_COUNT_PRESETS and resolveEffectiveLiveQuestionCount cleanly slice and cap at available deck words', () => {
+  assert.deepEqual([...LIVE_QUESTION_COUNT_PRESETS], [5, 10, 15, 20, 25, 30]);
+
+  const largeDeck: VocabItem[] = Array.from({ length: 60 }, (_, idx) => ({
+    id: `w-${idx + 1}`,
+    packageId: 'pkg-large',
+    term: `term-${idx + 1}`,
+    translation: `preklad-${idx + 1}`,
+    exampleSentence: '',
+    imageUrl: null,
+    position: idx,
+  }));
+
+  for (const preset of [20, 25, 30]) {
+    const countLarge = resolveEffectiveLiveQuestionCount(preset, largeDeck.length);
+    assert.equal(countLarge, preset);
+    const sliced = buildLiveQuestionDeck(
+      largeDeck,
+      'es-ES',
+      {
+        ...DEFAULT_LIVE_SETTINGS,
+        questionCount: countLarge,
+        enabledTypes: ['choice_translation'],
+      },
+      makeSeededRng(preset)
+    );
+    assert.equal(sliced.length, preset);
+    assert.equal(new Set(sliced.map((q) => q.vocabItemId)).size, preset);
+  }
+
+  // Smaller deck (12 words) caps cleanly at 12 when selecting 20, 25, or 30
+  const smallDeck = largeDeck.slice(0, 12);
+  for (const preset of [20, 25, 30]) {
+    const cappedCount = resolveEffectiveLiveQuestionCount(preset, smallDeck.length);
+    assert.equal(cappedCount, 12);
+    const cappedDeck = buildLiveQuestionDeck(
+      smallDeck,
+      'es-ES',
+      {
+        ...DEFAULT_LIVE_SETTINGS,
+        questionCount: cappedCount,
+        enabledTypes: ['choice_translation'],
+      },
+      makeSeededRng(preset)
+    );
+    assert.equal(cappedDeck.length, 12);
+    assert.equal(new Set(cappedDeck.map((q) => q.vocabItemId)).size, 12);
+  }
+
+  // "All" (limit 0) on 60-word deck delivers all 60 unique questions
+  const allCount = resolveEffectiveLiveQuestionCount(0, largeDeck.length);
+  assert.equal(allCount, 60);
+  const fullDeck = buildLiveQuestionDeck(
+    largeDeck,
+    'es-ES',
+    {
+      ...DEFAULT_LIVE_SETTINGS,
+      questionCount: allCount,
+      enabledTypes: ['choice_translation'],
+    },
+    makeSeededRng(60)
+  );
+  assert.equal(fullDeck.length, 60);
+  assert.equal(new Set(fullDeck.map((q) => q.vocabItemId)).size, 60);
+});
+
 

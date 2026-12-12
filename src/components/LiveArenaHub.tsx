@@ -37,6 +37,8 @@ import {
 import {
   canHostLivePackage,
   DEFAULT_LIVE_SETTINGS,
+  LIVE_QUESTION_COUNT_PRESETS,
+  resolveEffectiveLiveQuestionCount,
   resolveLiveArenaCreateErrorMessage,
   resolveLiveArenaJoinErrorMessage,
   sanitizeLiveSettings,
@@ -299,8 +301,10 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
     setCreateError(null);
     setCreatingRoom(true);
     try {
-      const effectiveCount =
-        questionLimit <= 0 ? pkgItems.length : Math.min(questionLimit, pkgItems.length);
+      const effectiveCount = resolveEffectiveLiveQuestionCount(
+        questionLimit,
+        pkgItems.length
+      );
       const settings = sanitizeLiveSettings(
         {
           timerSeconds,
@@ -401,9 +405,10 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
   }
 
   const questionPresets = [
-    { label: '5', value: 5 },
-    { label: '10', value: 10 },
-    { label: '15', value: 15 },
+    ...LIVE_QUESTION_COUNT_PRESETS.map((count) => ({
+      label: String(count),
+      value: count,
+    })),
     {
       label: t.liveArena.allWordsCount(selectedItems.length),
       value: 0,
@@ -667,7 +672,7 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t.liveArena.timerLabel}</span>
                     </span>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <div className="mt-2 flex flex-wrap gap-2">
                       {[10, 15, 20, 30].map((sec) => (
                         <button
                           key={sec}
@@ -689,7 +694,10 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
                     <span className="block text-xs font-bold uppercase tracking-wider text-[#5f6b65]">
                       {t.liveArena.questionCountLabel}
                     </span>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                    <div
+                      data-testid="live-question-count-pills"
+                      className="mt-2 flex flex-wrap gap-2"
+                    >
                       {questionPresets.map((preset) => (
                         <button
                           key={preset.value}

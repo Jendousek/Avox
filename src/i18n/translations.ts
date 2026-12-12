@@ -1035,7 +1035,7 @@ const cs: Translations = {
     emptySetError: 'Vybraný balíček neobsahuje žádná slovíčka.',
     timerLabel: 'Čas na otázku',
     questionCountLabel: 'Počet otázek',
-    allWordsCount: (count) => `Všechna (${count})`,
+    allWordsCount: (count) => `Všechny (${count})`,
     modesLabel: 'Typy otázek',
     modeChoiceTranslation: 'Výběr překladu',
     modeChoiceReverse: 'Zpětný výběr',
