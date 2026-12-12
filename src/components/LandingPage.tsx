@@ -1,43 +1,44 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import Lenis from 'lenis';
 import {
   ArrowLeft,
   ArrowRight,
+  Flame,
   Layers,
   Menu,
   Radio,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import type { Translations } from '../i18n/translations';
 import type { AppLanguage } from '../types';
-import { cancelSmoothScroll, smoothScrollToId, smoothScrollToY } from '../utils/smoothScroll';
+import { smoothScrollToId, smoothScrollToY } from '../utils/smoothScroll';
 import { playTone } from '../utils/sound';
 import {
   computeHorizontalTrackProgress,
   computeScrollYForHorizontalPanel,
   isHighSpeedScrollBurst,
-  resolveActiveLandingStage,
-  type LandingStageId,
 } from '../utils/zigZagScroll';
 import { AuthScreen } from './AuthScreen';
 import { AvoxLogo } from './AvoxLogo';
-import { IntroCurtain } from './IntroCurtain';
 import {
   ArcadeTilesOverlay,
+  CornerPeelCardNote,
   DragonsDenBurst,
   MagneticButton,
   MiniAudioWaveButton,
   MiniFlashcardCheck,
   MiniLiveArenaPreview,
   MiniSpacingVisualizer,
-  ScrollProgressDock,
-  TactileCursorOverlay,
 } from './LandingInteractiveWidgets';
 import { LandingMenuOverlay } from './LandingMenuOverlay';
+import { LanguageFlagsCluster } from './LanguageFlagsCluster';
 import { LiveArenaHub } from './LiveArenaHub';
-import { SLIDE_SPRING, SlidingPill } from './SlidingControls';
+import { Preloader } from './Preloader';
+import { RevealOnScroll } from './RevealOnScroll';
+import { SlidingPill } from './SlidingControls';
+import { TextScramble } from './TextScramble';
 import { Tilt3D } from './Tilt3D';
 
 interface LandingPageProps {
@@ -74,26 +75,35 @@ const HERO_VOCAB_DECK = [
     ttsLang: 'es-ES',
     translationCs: 'káva',
     translationEn: 'coffee',
-    modeCs: 'Režim 2 body · Psaní',
-    modeEn: '2 Pts Mode · Active Typing',
   },
   {
     word: 'la lumière',
     ttsLang: 'fr-FR',
     translationCs: 'světlo',
     translationEn: 'light',
-    modeCs: 'Režim 1 bod · Výběr a výslovnost',
-    modeEn: '1 Pt Mode · Choice & Audio',
   },
   {
     word: 'der Gipfel',
     ttsLang: 'de-DE',
     translationCs: 'vrchol',
     translationEn: 'summit',
-    modeCs: 'Série +20 b. · Checkpoint 100 %',
-    modeEn: 'Streak +20 pts · Checkpoint 100%',
   },
 ];
+
+const SPRING_EASE = [0.16, 1, 0.3, 1] as const;
+const TOTAL_PRACTICE_PANELS = 4;
+
+function shouldShowPreloaderOnMount(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('autostart') === '1' || params.get('join') || params.get('live')) {
+    return false;
+  }
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    return false;
+  }
+  return true;
+}
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   theme,
@@ -111,15 +121,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const isCs = language === 'cs';
 
-  const [showCurtain, setShowCurtain] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1' || params.get('join') || params.get('live')) {
-      return false;
-    }
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-    return true;
-  });
+  const [showPreloader, setShowPreloader] = useState<boolean>(shouldShowPreloaderOnMount);
+  const [heroRevealed, setHeroRevealed] = useState<boolean>(() => !shouldShowPreloaderOnMount());
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(
@@ -129,106 +132,377 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     Boolean(initialLivePin)
   );
 
-  // Subtle tactile UI pop sound (muted by default; user toggleable in header)
-  const [uiSoundEnabled, setUiSoundEnabled] = useState(false);
+  // Interactive audio feedback toggle
+  const [uiSoundEnabled, setUiSoundEnabled] = useState<boolean>(false);
 
-  // Hero card switcher + interactive mode preview inside Track A Panel 3
+  // Part 1 Hero card switcher + CTA hover scramble state
   const [heroDeckIdx, setHeroDeckIdx] = useState(0);
   const [heroCardFlipped, setHeroCardFlipped] = useState(false);
-  const [activeExerciseTab, setActiveExerciseTab] = useState<
-    'typing' | 'pairs' | 'audio' | 'visual'
-  >('typing');
+  const [heroCtaHovered, setHeroCtaHovered] = useState(false);
 
-  // Responsive & Reduced Motion detection for horizontal scroll runways
-  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
-  );
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false
   );
-  const useStickyHorizontal = isDesktop && !prefersReducedMotion;
 
-  // Scroll choreography state (dock + active stage + Easter Egg #4 speed streak)
-  const [activeStage, setActiveStage] = useState<LandingStageId>('hero');
-  const [speedRecordVisible, setSpeedRecordVisible] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
 
-  // Easter Eggs state: #1 5x Logo click, #2 "avox"/Konami physics tiles, #3 Corner peel
+  // Use pinned fullscreen horizontal slide on desktop (>= 768px) when reduced motion is off;
+  // fall back cleanly to native horizontal swipe strip on small touch viewports & reduced motion.
+  const isPinnedMode = isDesktopViewport && !prefersReducedMotion;
+
+  // Easter Eggs state: 5x Logo click, "avox"/Konami physics tiles, speed-scroll badge
   const [dragonsDenOpen, setDragonsDenOpen] = useState(false);
   const [arcadeActive, setArcadeActive] = useState(false);
-  const [peelRevealed, setPeelRevealed] = useState(false);
+  const [speedBadgeVisible, setSpeedBadgeVisible] = useState(false);
   const logoClickTimestampsRef = useRef<number[]>([]);
-
-  // Scroll runway DOM refs (zero React state during 60fps scroll transforms)
-  const heroSectionRef = useRef<HTMLElement>(null);
-  const trackARunwayRef = useRef<HTMLElement>(null);
-  const trackAViewportRef = useRef<HTMLDivElement>(null);
-  const trackAInnerRef = useRef<HTMLDivElement>(null);
-  const trackAProgressRef = useRef<HTMLDivElement>(null);
-
-  const liveSectionRef = useRef<HTMLElement>(null);
-
-  const trackBRunwayRef = useRef<HTMLElement>(null);
-  const trackBViewportRef = useRef<HTMLDivElement>(null);
-  const trackBInnerRef = useRef<HTMLDivElement>(null);
-  const trackBProgressRef = useRef<HTMLDivElement>(null);
-
-  const finaleSectionRef = useRef<HTMLElement>(null);
-  const lenisRef = useRef<Lenis | null>(null);
-  const speedCooldownRef = useRef<number>(0);
-  const speedHideTimerRef = useRef<number | null>(null);
+  const speedBadgeTimerRef = useRef<number | null>(null);
 
   const topLangGroupId = useId();
-  const footerLangGroupId = useId();
-  const modePillGroupId = useId();
 
-  // Viewport + Reduced-motion listeners
+  // Part 2 Pinned Horizontal Runway refs & state
+  const runwayRef = useRef<HTMLElement>(null);
+  const pinnedViewportRef = useRef<HTMLDivElement>(null);
+  const pinnedTrackRef = useRef<HTMLDivElement>(null);
+  const mobileTrackRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+
+  const maxTranslatePxRef = useRef<number>(0);
+  const currentTxRef = useRef<number>(0);
+  const lastTxRef = useRef<number>(0);
+  const lastTxTimeRef = useRef<number>(0);
+  const lastMobileLeftRef = useRef<number>(0);
+  const lastMobileTimeRef = useRef<number>(0);
+
+  const [runwayHeightPx, setRunwayHeightPx] = useState<number>(2100);
+  const [activePanelIdx, setActivePanelIdx] = useState<number>(0);
+  const [trackEdges, setTrackEdges] = useState({
+    canPrev: false,
+    canNext: true,
+    progressPct: 0,
+  });
+
+  const triggerSpeedBadge = useCallback(() => {
+    setSpeedBadgeVisible(true);
+    if (speedBadgeTimerRef.current !== null) {
+      window.clearTimeout(speedBadgeTimerRef.current);
+    }
+    speedBadgeTimerRef.current = window.setTimeout(() => {
+      speedBadgeTimerRef.current = null;
+      setSpeedBadgeVisible(false);
+    }, 2400);
+  }, []);
+
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const desktopMq = window.matchMedia('(min-width: 768px)');
-    const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => {
-      setIsDesktop(desktopMq.matches);
-      setPrefersReducedMotion(motionMq.matches);
-    };
-    sync();
-    desktopMq.addEventListener?.('change', sync);
-    motionMq.addEventListener?.('change', sync);
     return () => {
-      desktopMq.removeEventListener?.('change', sync);
-      motionMq.removeEventListener?.('change', sync);
+      if (speedBadgeTimerRef.current !== null) {
+        window.clearTimeout(speedBadgeTimerRef.current);
+      }
     };
   }, []);
 
-  // Lenis smooth wheel integration (disabled under prefers-reduced-motion)
+  // Viewport & reduced motion listeners
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (prefersReducedMotion) {
-      lenisRef.current = null;
-      return;
-    }
+    const motionMq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const syncViewport = () => {
+      setIsDesktopViewport(window.innerWidth >= 768);
+      if (motionMq) {
+        setPrefersReducedMotion(motionMq.matches);
+        if (motionMq.matches) {
+          setShowPreloader(false);
+          setHeroRevealed(true);
+        }
+      }
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport, { passive: true });
+    motionMq?.addEventListener?.('change', syncViewport);
+    return () => {
+      window.removeEventListener('resize', syncViewport);
+      motionMq?.removeEventListener?.('change', syncViewport);
+    };
+  }, []);
 
-    const lenis = new Lenis({
-      duration: 0.95,
-      smoothWheel: true,
-    });
-    lenisRef.current = lenis;
+  // Part 2 Desktop Pinned Scroll Choreography (zero early movement, clean 0% / 100% release)
+  useEffect(() => {
+    if (!isPinnedMode) return;
+    const runwayEl = runwayRef.current;
+    const trackEl = pinnedTrackRef.current;
+    if (!runwayEl || !trackEl) return;
 
     let rafId = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
-      rafId = window.requestAnimationFrame(raf);
+
+    const measureAndSync = () => {
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const trackViewport = pinnedViewportRef.current || trackEl.parentElement;
+      const viewportWidth = trackViewport?.clientWidth || vw;
+      const maxTx = Math.max(0, trackEl.scrollWidth - viewportWidth);
+      maxTranslatePxRef.current = maxTx;
+
+      // Height ensures smooth, forgiving travel across the 4 full-width slides
+      const scrollTravel = Math.max(Math.round(vh * 1.15), Math.round(maxTx * 0.55));
+      const targetHeight = vh + scrollTravel;
+      setRunwayHeightPx((prev) => (Math.abs(prev - targetHeight) > 2 ? targetHeight : prev));
     };
-    rafId = window.requestAnimationFrame(raf);
+
+    const updateFrame = () => {
+      rafId = 0;
+      const rect = runwayEl.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const maxTx = maxTranslatePxRef.current;
+
+      const metrics = computeHorizontalTrackProgress({
+        sectionTopDoc: window.scrollY + rect.top,
+        sectionHeight: runwayEl.offsetHeight,
+        viewportHeight: vh,
+        scrollY: window.scrollY,
+        maxTranslatePx: maxTx,
+        direction: 'ltr',
+      });
+
+      currentTxRef.current = Math.abs(metrics.translateX);
+      trackEl.style.transform = `translate3d(${metrics.translateX}px, 0, 0)`;
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${Math.max(0.12, metrics.progress)})`;
+      }
+
+      // Detect rapid horizontal progress burst -> brief speed badge
+      const now = performance.now();
+      const deltaPx = Math.abs(metrics.translateX - lastTxRef.current);
+      const deltaMs = now - lastTxTimeRef.current;
+      if (
+        deltaPx >= 65 &&
+        isHighSpeedScrollBurst({ deltaPx, deltaMs, minSpeedPxPerMs: 1.5 })
+      ) {
+        triggerSpeedBadge();
+      }
+      lastTxRef.current = metrics.translateX;
+      lastTxTimeRef.current = now;
+
+      const nextIdx = Math.min(
+        TOTAL_PRACTICE_PANELS - 1,
+        Math.max(0, Math.round(metrics.progress * (TOTAL_PRACTICE_PANELS - 1)))
+      );
+      const nextPct = Math.round(metrics.progress * 100);
+      const nextCanPrev = metrics.progress > 0.02;
+      const nextCanNext = metrics.progress < 0.98;
+
+      setActivePanelIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+      setTrackEdges((prev) =>
+        prev.canPrev === nextCanPrev &&
+        prev.canNext === nextCanNext &&
+        prev.progressPct === nextPct
+          ? prev
+          : { canPrev: nextCanPrev, canNext: nextCanNext, progressPct: nextPct }
+      );
+    };
+
+    const scheduleFrame = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateFrame);
+      }
+    };
+
+    measureAndSync();
+    updateFrame();
+
+    const handleResize = () => {
+      measureAndSync();
+      scheduleFrame();
+    };
+
+    window.addEventListener('scroll', scheduleFrame, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(handleResize);
+      ro.observe(trackEl);
+      ro.observe(runwayEl);
+      if (pinnedViewportRef.current) {
+        ro.observe(pinnedViewportRef.current);
+      }
+    }
 
     return () => {
-      window.cancelAnimationFrame(rafId);
-      lenisRef.current = null;
-      lenis.destroy();
-      cancelSmoothScroll();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleFrame);
+      window.removeEventListener('resize', handleResize);
+      ro?.disconnect();
+      if (trackEl) trackEl.style.transform = '';
     };
-  }, [prefersReducedMotion]);
+  }, [isPinnedMode, triggerSpeedBadge, runwayHeightPx]);
+
+  // Mobile / Reduced-motion horizontal fallback sync & speed badge
+  useEffect(() => {
+    if (isPinnedMode) return;
+    const el = mobileTrackRef.current;
+    if (!el) return;
+
+    const syncMobileTrack = () => {
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      const left = el.scrollLeft;
+      const progress = maxScroll > 2 ? Math.max(0, Math.min(1, left / maxScroll)) : 0;
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${Math.max(0.12, progress)})`;
+      }
+
+      const now = performance.now();
+      const deltaPx = Math.abs(left - lastMobileLeftRef.current);
+      const deltaMs = now - lastMobileTimeRef.current;
+      if (
+        deltaPx >= 75 &&
+        isHighSpeedScrollBurst({ deltaPx, deltaMs, minSpeedPxPerMs: 1.5 })
+      ) {
+        triggerSpeedBadge();
+      }
+      lastMobileLeftRef.current = left;
+      lastMobileTimeRef.current = now;
+
+      const nextIdx = Math.min(
+        TOTAL_PRACTICE_PANELS - 1,
+        Math.max(0, Math.round(progress * (TOTAL_PRACTICE_PANELS - 1)))
+      );
+      setActivePanelIdx(nextIdx);
+      setTrackEdges({
+        canPrev: left > 4,
+        canNext: maxScroll > 4 && left < maxScroll - 4,
+        progressPct: Math.round(progress * 100),
+      });
+    };
+
+    syncMobileTrack();
+    el.addEventListener('scroll', syncMobileTrack, { passive: true });
+    window.addEventListener('resize', syncMobileTrack, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', syncMobileTrack);
+      window.removeEventListener('resize', syncMobileTrack);
+    };
+  }, [isPinnedMode, triggerSpeedBadge]);
+
+  // Compute distinct unclipped panel stop positions (0..maxTx) for the pinned track
+  const getPinnedPanelStops = useCallback((): number[] => {
+    const trackEl = pinnedTrackRef.current;
+    if (!trackEl) return [0];
+    const viewportWidth = pinnedViewportRef.current?.clientWidth || trackEl.parentElement?.clientWidth || window.innerWidth;
+    const maxTx = Math.max(0, trackEl.scrollWidth - viewportWidth);
+    maxTranslatePxRef.current = maxTx;
+    const paddingLeft = parseFloat(window.getComputedStyle(trackEl).paddingLeft) || 0;
+    return Array.from(trackEl.children).map((child) => {
+      const el = child as HTMLElement;
+      return Math.min(maxTx, Math.max(0, Math.round(el.offsetLeft - paddingLeft)));
+    });
+  }, []);
+
+  // Jump cleanly to any horizontal panel index (0..3) without clipping cards
+  const jumpToPanel = useCallback(
+    (panelIndex: number) => {
+      const clampedIdx = Math.max(0, Math.min(TOTAL_PRACTICE_PANELS - 1, panelIndex));
+
+      if (isPinnedMode) {
+        const runwayEl = runwayRef.current;
+        if (!runwayEl) return;
+        const stops = getPinnedPanelStops();
+        const maxTx = maxTranslatePxRef.current;
+        const rect = runwayEl.getBoundingClientRect();
+        const sectionTopDoc = Math.round(window.scrollY + rect.top);
+        const runwayScrollable = Math.max(0, runwayEl.offsetHeight - window.innerHeight);
+
+        if (maxTx > 0 && stops[clampedIdx] !== undefined) {
+          const targetProgress = Math.max(0, Math.min(1, stops[clampedIdx] / maxTx));
+          smoothScrollToY(Math.round(sectionTopDoc + targetProgress * runwayScrollable), {
+            durationMs: 520,
+          });
+          return;
+        }
+
+        const targetY = computeScrollYForHorizontalPanel({
+          sectionTopDoc,
+          sectionHeight: runwayEl.offsetHeight,
+          viewportHeight: window.innerHeight,
+          panelIndex: clampedIdx,
+          totalPanels: TOTAL_PRACTICE_PANELS,
+          direction: 'ltr',
+        });
+        smoothScrollToY(targetY, { durationMs: 520 });
+      } else {
+        const el = mobileTrackRef.current;
+        if (!el) return;
+        const panel = el.children[clampedIdx] as HTMLElement | undefined;
+        if (panel) {
+          const paddingLeft = parseFloat(window.getComputedStyle(el).paddingLeft) || 16;
+          el.scrollTo({
+            left: Math.max(0, panel.offsetLeft - paddingLeft),
+            behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          });
+        }
+      }
+    },
+    [getPinnedPanelStops, isPinnedMode, prefersReducedMotion]
+  );
+
+  // Step backward/forward to the previous or next distinct unclipped stop
+  const stepPinnedOrMobile = useCallback(
+    (delta: -1 | 1) => {
+      if (!isPinnedMode) {
+        jumpToPanel(activePanelIdx + delta);
+        return;
+      }
+      const runwayEl = runwayRef.current;
+      if (!runwayEl) return;
+      const stops = getPinnedPanelStops();
+      const maxTx = maxTranslatePxRef.current;
+      const currentTx = currentTxRef.current;
+      const uniqueStops = stops.filter((val, idx) => idx === 0 || val - stops[idx - 1] > 8);
+
+      let targetTx = currentTx;
+      if (delta > 0) {
+        const nextStop = uniqueStops.find((s) => s > currentTx + 12);
+        targetTx = nextStop ?? maxTx;
+      } else {
+        const prevStops = uniqueStops.filter((s) => s < currentTx - 12);
+        targetTx = prevStops.length > 0 ? prevStops[prevStops.length - 1] : 0;
+      }
+
+      const rect = runwayEl.getBoundingClientRect();
+      const sectionTopDoc = Math.round(window.scrollY + rect.top);
+      const runwayScrollable = Math.max(0, runwayEl.offsetHeight - window.innerHeight);
+      const targetProgress = maxTx > 0 ? Math.max(0, Math.min(1, targetTx / maxTx)) : 0;
+      smoothScrollToY(Math.round(sectionTopDoc + targetProgress * runwayScrollable), {
+        durationMs: 520,
+      });
+    },
+    [activePanelIdx, getPinnedPanelStops, isPinnedMode, jumpToPanel]
+  );
+
+  // Keyboard Left/Right support while pinned track is in view
+  useEffect(() => {
+    if (!isPinnedMode || authModalOpen || liveGuestModalOpen || menuOpen) return;
+    const onArrowNav = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      const runwayEl = runwayRef.current;
+      if (!runwayEl) return;
+      const rect = runwayEl.getBoundingClientRect();
+      const vh = window.innerHeight;
+      if (rect.top <= 40 && rect.bottom >= vh - 40) {
+        e.preventDefault();
+        stepPinnedOrMobile(e.key === 'ArrowRight' ? 1 : -1);
+      }
+    };
+    window.addEventListener('keydown', onArrowNav);
+    return () => window.removeEventListener('keydown', onArrowNav);
+  }, [authModalOpen, isPinnedMode, liveGuestModalOpen, menuOpen, stepPinnedOrMobile]);
 
   // Escape key handling for modals
   useEffect(() => {
@@ -243,7 +517,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [authModalOpen, liveGuestModalOpen]);
 
-  // Easter Egg #2: Konami Code OR typing "avox" anywhere outside text inputs
+  // Easter Egg: Konami Code OR typing "avox" anywhere outside text inputs
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const recentKeys: string[] = [];
@@ -275,244 +549,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [soundEnabled, uiSoundEnabled]);
 
-  // 60fps Zig-Zag Vertical-to-Horizontal Scroll Choreography Engine
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const metrics = {
-      heroTop: 0,
-      heroHeight: 800,
-      trackATop: 800,
-      trackAHeight: 2400,
-      trackAMaxTx: 1400,
-      liveTop: 3200,
-      liveHeight: 800,
-      trackBTop: 4000,
-      trackBHeight: 2400,
-      trackBMaxTx: 1400,
-      finaleTop: 6400,
-      finaleHeight: 800,
-      vh: 800,
-      maxDocScroll: 5000,
-    };
-
-    const getDocTop = (el: HTMLElement | null): number => {
-      if (!el) return 0;
-      return el.getBoundingClientRect().top + window.scrollY;
-    };
-
-    const measure = () => {
-      metrics.vh = window.innerHeight || 800;
-      metrics.maxDocScroll = Math.max(
-        1,
-        document.documentElement.scrollHeight - metrics.vh
-      );
-
-      metrics.heroTop = getDocTop(heroSectionRef.current);
-      metrics.heroHeight = heroSectionRef.current?.offsetHeight ?? metrics.vh;
-
-      metrics.trackATop = getDocTop(trackARunwayRef.current);
-      metrics.trackAHeight = trackARunwayRef.current?.offsetHeight ?? metrics.vh;
-      if (trackAInnerRef.current && trackAViewportRef.current) {
-        metrics.trackAMaxTx = Math.max(
-          0,
-          trackAInnerRef.current.scrollWidth - trackAViewportRef.current.clientWidth
-        );
-      }
-
-      metrics.liveTop = getDocTop(liveSectionRef.current);
-      metrics.liveHeight = liveSectionRef.current?.offsetHeight ?? metrics.vh;
-
-      metrics.trackBTop = getDocTop(trackBRunwayRef.current);
-      metrics.trackBHeight = trackBRunwayRef.current?.offsetHeight ?? metrics.vh;
-      if (trackBInnerRef.current && trackBViewportRef.current) {
-        metrics.trackBMaxTx = Math.max(
-          0,
-          trackBInnerRef.current.scrollWidth - trackBViewportRef.current.clientWidth
-        );
-      }
-
-      metrics.finaleTop = getDocTop(finaleSectionRef.current);
-      metrics.finaleHeight = finaleSectionRef.current?.offsetHeight ?? metrics.vh;
-    };
-
-    let prevY = window.scrollY;
-    let prevT = performance.now();
-    let rafPending = false;
-
-    const applyFrame = () => {
-      rafPending = false;
-      const scrollY = window.scrollY;
-      const now = performance.now();
-
-      if (useStickyHorizontal) {
-        const resA = computeHorizontalTrackProgress({
-          sectionTopDoc: metrics.trackATop,
-          sectionHeight: metrics.trackAHeight,
-          viewportHeight: metrics.vh,
-          scrollY,
-          maxTranslatePx: metrics.trackAMaxTx,
-          direction: 'ltr',
-        });
-
-        if (trackAInnerRef.current) {
-          trackAInnerRef.current.style.transform = `translate3d(${resA.translateX.toFixed(2)}px, 0, 0)`;
-        }
-        if (trackAProgressRef.current) {
-          trackAProgressRef.current.style.transform = `scaleX(${Math.max(0.06, resA.progress)})`;
-        }
-
-        const resB = computeHorizontalTrackProgress({
-          sectionTopDoc: metrics.trackBTop,
-          sectionHeight: metrics.trackBHeight,
-          viewportHeight: metrics.vh,
-          scrollY,
-          maxTranslatePx: metrics.trackBMaxTx,
-          direction: 'rtl',
-        });
-
-        if (trackBInnerRef.current) {
-          trackBInnerRef.current.style.transform = `translate3d(${resB.translateX.toFixed(2)}px, 0, 0)`;
-        }
-        if (trackBProgressRef.current) {
-          trackBProgressRef.current.style.transform = `scaleX(${Math.max(0.06, resB.progress)})`;
-        }
-
-        // Easter Egg #4: Detect rapid scroll burst inside active horizontal tracks
-        const inHorizontal =
-          (resA.progress > 0.04 && resA.progress < 0.96) ||
-          (resB.progress > 0.04 && resB.progress < 0.96);
-        if (
-          inHorizontal &&
-          now > speedCooldownRef.current &&
-          isHighSpeedScrollBurst({
-            deltaPx: scrollY - prevY,
-            deltaMs: now - prevT,
-            minSpeedPxPerMs: 3.4,
-          })
-        ) {
-          speedCooldownRef.current = now + 4500;
-          setSpeedRecordVisible(true);
-          if (speedHideTimerRef.current !== null) {
-            window.clearTimeout(speedHideTimerRef.current);
-          }
-          speedHideTimerRef.current = window.setTimeout(() => {
-            setSpeedRecordVisible(false);
-          }, 1900);
-        }
-      } else {
-        if (trackAInnerRef.current) trackAInnerRef.current.style.transform = '';
-        if (trackBInnerRef.current) trackBInnerRef.current.style.transform = '';
-      }
-
-      prevY = scrollY;
-      prevT = now;
-
-      const nextStage = resolveActiveLandingStage({
-        scrollY,
-        viewportHeight: metrics.vh,
-        anchors: [
-          { id: 'hero', topDoc: metrics.heroTop, height: metrics.heroHeight },
-          { id: 'track-a', topDoc: metrics.trackATop, height: metrics.trackAHeight },
-          { id: 'live', topDoc: metrics.liveTop, height: metrics.liveHeight },
-          { id: 'track-b', topDoc: metrics.trackBTop, height: metrics.trackBHeight },
-          { id: 'finale', topDoc: metrics.finaleTop, height: metrics.finaleHeight },
-        ],
-      });
-
-      setActiveStage((prev) => (prev === nextStage ? prev : nextStage));
-    };
-
-    const scheduleFrame = () => {
-      if (rafPending) return;
-      rafPending = true;
-      window.requestAnimationFrame(applyFrame);
-    };
-
-    const handleResize = () => {
-      measure();
-      scheduleFrame();
-    };
-
-    measure();
-    applyFrame();
-    const lateMeasureTimer = window.setTimeout(handleResize, 250);
-
-    window.addEventListener('scroll', scheduleFrame, { passive: true });
-    window.addEventListener('resize', handleResize, { passive: true });
-
-    return () => {
-      window.clearTimeout(lateMeasureTimer);
-      if (speedHideTimerRef.current !== null) {
-        window.clearTimeout(speedHideTimerRef.current);
-      }
-      window.removeEventListener('scroll', scheduleFrame);
-      window.removeEventListener('resize', handleResize);
-    };
-  }, [useStickyHorizontal, language]);
-
   const scrollToLandingSection = useCallback((hrefOrId: string) => {
     const cleanId = hrefOrId.startsWith('#') ? hrefOrId.slice(1) : hrefOrId;
-    const target = document.getElementById(cleanId);
-    if (!target) return;
-
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(target, { offset: 0, duration: 0.95 });
+    if (cleanId === 'practice-arena') {
+      smoothScrollToId(cleanId, { ignoreStickyHeader: true, extraGapPx: 0 });
       return;
     }
-
-    smoothScrollToId(cleanId, { extraGapPx: 0, ignoreStickyHeader: true });
+    smoothScrollToId(cleanId, { extraGapPx: 16 });
   }, []);
 
-  const jumpToStage = useCallback(
-    (stage: LandingStageId) => {
-      playTone('pop', uiSoundEnabled);
-      const idMap: Record<LandingStageId, string> = {
-        hero: 'hero-title',
-        'track-a': 'programs',
-        live: 'facilities',
-        'track-b': 'testimonials',
-        finale: 'contact',
-      };
-      scrollToLandingSection(idMap[stage]);
-    },
-    [scrollToLandingSection, uiSoundEnabled]
-  );
-
-  // Keep keyboard Tab navigation smoothly aligned with pinned horizontal panels
-  const focusHorizontalPanel = useCallback(
-    (
-      runwayEl: HTMLElement | null,
-      panelIndex: number,
-      totalPanels: number,
-      direction: 'ltr' | 'rtl'
-    ) => {
-      if (!useStickyHorizontal || !runwayEl) return;
-      const topDoc = runwayEl.getBoundingClientRect().top + window.scrollY;
-      const targetY = computeScrollYForHorizontalPanel({
-        sectionTopDoc: topDoc,
-        sectionHeight: runwayEl.offsetHeight,
-        viewportHeight: window.innerHeight,
-        panelIndex,
-        totalPanels,
-        direction,
-      });
-      if (Math.abs(window.scrollY - targetY) > 48) {
-        if (lenisRef.current) {
-          lenisRef.current.scrollTo(targetY, { duration: 0.55 });
-        } else {
-          smoothScrollToY(targetY, { durationMs: 480 });
-        }
-      }
-    },
-    [useStickyHorizontal]
-  );
-
-  // Easter Egg #1: 5 rapid clicks on AVOX logo mark
+  // Easter Egg: 5 rapid clicks on AVOX logo mark
   const handleLogoClick = (e: React.MouseEvent) => {
     e.preventDefault();
     const now = performance.now();
-    const recent = logoClickTimestampsRef.current.filter((t) => now - t < 2400);
+    const recent = logoClickTimestampsRef.current.filter((ts) => now - ts < 2400);
     recent.push(now);
     logoClickTimestampsRef.current = recent;
 
@@ -524,133 +574,213 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
 
     playTone('pop', uiSoundEnabled);
-    scrollToLandingSection('#hero-title');
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
   };
 
   const currentHeroCard = HERO_VOCAB_DECK[heroDeckIdx];
 
-  const trackBPanels = useMemo(() => {
-    const logical = [
+  const practiceStepLabels = useMemo(
+    () => [
+      { id: 'spacing', label: isCs ? 'Rozestupy' : 'Spacing' },
+      { id: 'modes', label: isCs ? 'Režimy & testy' : 'Modes & Recall' },
+      { id: 'live', label: isCs ? 'Live Aréna' : 'Live Arena' },
+      { id: 'mistakes', label: isCs ? 'Chyby & zvuk' : 'Mistakes & Audio' },
+    ],
+    [isCs]
+  );
+
+  const keyFeatures = useMemo(
+    () => [
       {
         num: '01',
-        tag: isCs ? 'PRO STUDENTY PŘED TESTEM' : 'FOR STUDENTS BEFORE EXAMS',
-        title: isCs
-          ? 'Spoj lekce do mixu a získej jistotu bez stresu'
-          : 'Merge units into one review mix and hit peak readiness',
-        body: isCs
-          ? 'Neomezené opakování splněných balíků, režim 2 bodů za psaní překladu a chytrý balík chyb zaručí, že tě před testem nic nepřekvapí.'
-          : 'Replay completed decks without limits, switch to 2-point active typing, and clear your mistake queue before exam day.',
-        quote: isCs
-          ? '„Přepínání mezi pexesem za 1 bod a psaním za 2 body mě konečně přimělo dotáhnout sérii na 30 odpovědí.“'
-          : '“Switching between 1-pt games and 2-pt typing finally pushed me to hit a 30-answer streak.”',
-        author: isCs ? 'Honza · Gymnázium, Španělština' : 'Honza · High School, Spanish',
-        statValue: '480+',
-        statLabel: isCs ? 'bonusových bodů za sérii 40' : 'bonus points at 40 streak',
-        theme: 'forest' as const,
+        title: isCs ? 'Chytrý rozestup' : 'Smart Cooldowns',
+        desc: isCs
+          ? 'Slovíčka se vrací po 2–7 krocích, nikdy bezmyšlenkovitě dvakrát za sebou.'
+          : 'Terms resurface after 2–7 steps, never repetitively back-to-back.',
       },
       {
         num: '02',
-        tag: isCs ? 'PRO UČITELE A TVŮRCE LEKCÍ' : 'FOR TEACHERS & CREATORS',
-        title: isCs
-          ? 'Založ třídu, zadej slovíčka a spusť Live Arénu jedním klikem'
-          : 'Create a class, publish decks, and launch Live Arena in one click',
-        body: isCs
-          ? 'Vytvářej vlastní sady s výslovností i obrázky, sleduj online účast studentů na žebříčku a proměň hodinu v živou soutěž přes PIN nebo QR kód.'
-          : 'Build custom decks with native audio or visual cues, track class leaderboards, and launch live classroom quizzes via PIN or QR.',
-        quote: isCs
-          ? '„Tlačítko poslechu vždy přečte přesně cizí slovo a díky živé aréně se zapojí celá třída najednou.“'
-          : '“Audio always pronounces the target term cleanly, and Live Arena engages the whole class immediately.”',
-        author: isCs ? 'Klára · Lektorka jazyků' : 'Clara · Language Instructor',
-        statValue: '1 klik',
-        statLabel: isCs ? 'ke spuštění živé hry ze Studia' : 'to launch live round from Studio',
-        theme: 'violet' as const,
+        title: isCs ? 'Uložené checkpointy' : 'Saved Checkpoints',
+        desc: isCs
+          ? 'Rozdělaná lekce si pamatuje 50% milník, takže pokračuješ přesně tam, kde jsi přestal.'
+          : 'Unfinished sessions resume cleanly from your 50% progress checkpoint.',
       },
       {
         num: '03',
-        tag: isCs ? 'POSTAVENO PRO RYCHLOST' : 'BUILT FOR SPEED',
-        title: isCs
-          ? 'Nulový balast, přesná výslovnost a plynulá klávesnice'
-          : 'Zero clutter, native speech synthesis, and keyboard-first flow',
-        body: isCs
-          ? 'Od prvního kliknutí cvičíš bez rušivých reklam. Každé cizí slovíčko mluví správným rodilým hlasem a chyby se samy vrátí v pravý čas.'
-          : 'Practice from second one with crisp typography, native BCP-47 speech voices, and automatic spaced error recovery.',
-        quote: isCs
-          ? '„Když nemůžu mít zvuk nahlas, jedním klikem ho ztiším a pokračuji plynule psaním.“'
-          : '“Whenever I need silent practice, I mute audio in one click and keep typing at full speed.”',
-        author: isCs ? 'Mamka · Samouk, Francouzština' : 'Elena · Self-Learner, French',
-        statValue: '60 fps',
-        statLabel: isCs ? 'plynulá odezva bez zasekávání' : 'fluid motion across devices',
-        theme: 'light' as const,
+        title: isCs ? 'Rodilá výslovnost' : 'Native BCP-47 Audio',
+        desc: isCs
+          ? 'Každé slovíčko mluví správným hlasem daného jazyka bez rušivého čtení překladu.'
+          : 'Target terms play in the exact native voice without spoiling translations.',
       },
-    ];
+      {
+        num: '04',
+        title: isCs ? 'Live Aréna & offline PWA' : 'Live Arena & PWA',
+        desc: isCs
+          ? 'Spusť třídní soutěž přes PIN nebo QR kód a procvičuj plynule na mobilu i bez reklam.'
+          : 'Host instant PIN/QR classroom battles or practice ad-free across any screen.',
+      },
+    ],
+    [isCs]
+  );
 
-    // On desktop sticky reverse-horizontal Track B, order DOM [03, 02, 01] so progress 0 lands on 01
-    // and scrolling down glides 02 and 03 in from the left.
-    return useStickyHorizontal ? [...logical].reverse() : logical;
-  }, [isCs, useStickyHorizontal]);
+  const handlePreloaderRevealStart = useCallback(() => {
+    setHeroRevealed(true);
+  }, []);
 
-  const exerciseModes = [
-    {
-      id: 'typing' as const,
-      title: isCs ? 'Psaní překladu' : 'Active Typing',
-      pts: isCs ? '+2 body' : '+2 pts',
-      word: 'la estación',
-      lang: 'es-ES',
-      desc: isCs
-        ? 'Plné aktivní vybavení slovíčka z paměti s chytrou tolerancí diakritiky.'
-        : 'Full active keyboard recall with optional diacritic tolerance.',
-    },
-    {
-      id: 'pairs' as const,
-      title: isCs ? 'Pexeso & Párování' : 'Memory & Pairs',
-      pts: isCs ? '+1 bod' : '+1 pt',
-      word: 'le voyage',
-      lang: 'fr-FR',
-      desc: isCs
-        ? 'Rychlé propojení dvojic a 3D otáčení karet pro vizuální paměť.'
-        : 'Fast pair matching and 3D card flips for visual retention.',
-    },
-    {
-      id: 'audio' as const,
-      title: isCs ? 'Výslovnost (TTS)' : 'Native Audio',
-      pts: isCs ? '+2 body' : '+2 pts',
-      word: 'der Bahnhof',
-      lang: 'de-DE',
-      desc: isCs
-        ? 'Dynamické mapování rodilého přízvuku — vždy čte cizí výraz, nikdy překlad.'
-        : 'Native BCP-47 voice accent — strictly speaks the foreign term.',
-    },
-    {
-      id: 'visual' as const,
-      title: isCs ? 'Obrázky & Doplňování' : 'Visual & Letter Fill',
-      pts: isCs ? '+1 bod' : '+1 pt',
-      word: 'il treno',
-      lang: 'it-IT',
-      desc: isCs
-        ? 'Vizuální asociace u vlastních sad a doplňování chybějících písmen.'
-        : 'Custom visual cues and guided letter completion puzzles.',
-    },
-  ];
+  const handlePreloaderFinish = useCallback(() => {
+    setShowPreloader(false);
+    setHeroRevealed(true);
+  }, []);
 
-  const activeExercise =
-    exerciseModes.find((m) => m.id === activeExerciseTab) ?? exerciseModes[0];
+  // Shared 4 panels inside Part 2 (used in desktop pinned track and mobile swipe fallback)
+  const renderPracticePanels = (panelWidthClass: string) => (
+    <>
+      {/* PANEL 01: Smart Spacing */}
+      <article
+        className={`avox-dark-glass box-border flex ${panelWidthClass} min-w-0 max-w-full flex-none snap-start flex-col justify-between gap-2.5 overflow-hidden rounded-[1.5rem] p-4 py-3 text-[#f5f7f5] md:gap-3 md:p-5 md:py-4`}
+      >
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="editorial-display text-lg font-bold text-[#f5f7f5] sm:text-xl lg:text-2xl">
+            {isCs ? 'Žádné tupé opakování po sobě' : 'Zero mindless back-to-back repeats'}
+          </h3>
+          <p className="text-xs leading-snug text-[#f5f7f5]/75 sm:text-sm">
+            {isCs
+              ? 'Každé slovo dostane bezpečný odstup podle obtížnosti, aby mozek vybavoval aktivně.'
+              : 'Every word waits behind a safe cooldown gap so recall actually sticks.'}
+          </p>
+        </div>
 
-  const handleCurtainFinish = useCallback(() => {
-    setShowCurtain(false);
+        <div className="min-w-0 max-w-full">
+          <MiniSpacingVisualizer language={language} uiSoundEnabled={uiSoundEnabled} />
+        </div>
+      </article>
+
+      {/* PANEL 02: Modes, Checkpoints & Active Typing */}
+      <article
+        className={`avox-dark-glass box-border flex ${panelWidthClass} min-w-0 max-w-full flex-none snap-start flex-col justify-between gap-2.5 overflow-hidden rounded-[1.5rem] p-4 py-3 text-[#f5f7f5] md:gap-3 md:p-5 md:py-4`}
+      >
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="editorial-display text-lg font-bold text-[#f5f7f5] sm:text-xl lg:text-2xl">
+            {isCs ? '1 bod za hru, 2 body za psaní' : '1 pt for games, 2 pts for typing'}
+          </h3>
+          <p className="text-xs leading-snug text-[#f5f7f5]/75 sm:text-sm">
+            {isCs
+              ? 'Střídej pexeso, spojování dvojic a aktivní psaní. Na 50 % se uloží bezpečný checkpoint.'
+              : 'Mix rapid games with typed recall. Every session locks in a 50% progress checkpoint.'}
+          </p>
+        </div>
+
+        <div className="min-w-0 max-w-full">
+          <MiniFlashcardCheck language={language} uiSoundEnabled={uiSoundEnabled} />
+        </div>
+      </article>
+
+      {/* PANEL 03: Live Classroom Arena */}
+      <article
+        className={`avox-dark-glass box-border flex ${panelWidthClass} min-w-0 max-w-full flex-none snap-start flex-col justify-between overflow-hidden rounded-[1.5rem] p-0 text-[#f5f7f5]`}
+      >
+        <MiniLiveArenaPreview
+          language={language}
+          uiSoundEnabled={uiSoundEnabled}
+          onLaunchLiveModal={() => setLiveGuestModalOpen(true)}
+        />
+      </article>
+
+      {/* PANEL 04: Mistake Queue, Audio & Hidden Corner Peel */}
+      <article
+        className={`avox-dark-glass box-border relative flex ${panelWidthClass} min-w-0 max-w-full flex-none snap-start flex-col justify-between gap-2.5 overflow-hidden rounded-[1.5rem] p-4 py-3 pb-9 text-[#f5f7f5] md:gap-3 md:p-5 md:py-4 md:pb-10`}
+      >
+        <div className="min-w-0 space-y-1.5">
+          <h3 className="editorial-display text-lg font-bold text-[#f5f7f5] sm:text-xl lg:text-2xl">
+            {isCs
+              ? 'Chyby se samy vrátí, až na ně přijde chvíle'
+              : 'Missed words queue themselves cleanly'}
+          </h3>
+          <p className="text-xs leading-relaxed text-[#f5f7f5]/75 sm:text-sm">
+            {isCs
+              ? 'Zaváhání se automaticky uloží do balíku chyb a přehraje s rodilou výslovností. Když chceš klid, zvuk jedním klikem ztišíš.'
+              : 'Any miss goes straight to your review queue with native audio—mute or unmute tactile feedback in one tap.'}
+          </p>
+        </div>
+
+        <div className="min-w-0 space-y-2.5">
+          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+            <div className="min-w-0 rounded-xl border border-white/12 bg-white/[0.06] p-3">
+              <p className="font-mono-meta text-[11px] uppercase tracking-[0.08em] text-[#7ce8a8]">
+                {isCs ? 'Mix lekcí' : 'Deck Mix'}
+              </p>
+              <p className="mt-1 text-sm font-bold text-[#f5f7f5]">
+                {isCs ? 'Spoj více sad před testem' : 'Merge units before exams'}
+              </p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-white/12 bg-white/[0.06] p-3">
+              <p className="font-mono-meta text-[11px] uppercase tracking-[0.08em] text-[#7ce8a8]">
+                {isCs ? 'Rodilý hlas' : 'BCP-47 Audio'}
+              </p>
+              <p className="mt-1 text-sm font-bold text-[#f5f7f5]">
+                {isCs ? 'Čte vždy cizí výraz' : 'Speaks target term only'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-4 py-2.5">
+            <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-[#f5f7f5]">
+              <Layers className="h-4 w-4 shrink-0 text-[#7ce8a8]" aria-hidden="true" />
+              <span>{isCs ? 'Připraveno pro třídu i samostudium' : 'Ready for class or solo study'}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full bg-[#b8e946] px-4 text-xs font-semibold text-[#0d2b22] transition-colors hover:bg-[#c4f052] whitespace-nowrap"
+            >
+              <span>{isCs ? 'Vyzkoušet' : 'Try now'}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Hidden Corner-Peel Note */}
+        <CornerPeelCardNote language={language} uiSoundEnabled={uiSoundEnabled} />
+      </article>
+    </>
+  );
+
+  const [closingVisible, setClosingVisible] = useState(false);
+  const closingCtaRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const el = closingCtaRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setClosingVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setClosingVisible(true);
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   return (
-    <div
-      className={`editorial-stage pb-safe-lg min-h-[100dvh] overflow-x-clip p-2 sm:p-3 selection:bg-[#bef264] selection:text-[#0e3b2c] ${
-        arcadeActive ? 'ring-4 ring-inset ring-[#bef264]/70' : ''
-      }`}
-    >
-      <IntroCurtain
-        visible={showCurtain}
-        onFinish={handleCurtainFinish}
+    <div className="editorial-stage min-h-[100dvh] bg-[#ffffff] p-3 text-[#f5f7f5] selection:bg-[#b8e946] selection:text-[#0d2b22] md:p-5">
+      <Preloader
+        visible={showPreloader}
+        targetSelector='[data-testid="landing-logo-mark"]'
+        onRevealStart={handlePreloaderRevealStart}
+        onFinish={handlePreloaderFinish}
       />
-
-      <TactileCursorOverlay />
 
       <DragonsDenBurst
         visible={dragonsDenOpen}
@@ -674,977 +804,685 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         onChangeLanguage={onChangeLanguage}
       />
 
-      <ScrollProgressDock
-        activeStage={activeStage}
-        speedRecordVisible={speedRecordVisible}
-        language={language}
-        onJumpStage={jumpToStage}
-      />
-
-      <main className="mx-auto max-w-[1440px] space-y-6 pb-24 sm:space-y-8 sm:pb-28">
-        {/* ===================================================================== */}
-        {/* SECTION 1: VERTICAL HERO                                              */}
-        {/* ===================================================================== */}
-        <section
-          ref={heroSectionRef}
-          id="hero-title"
-          className="editorial-hero-gradient relative flex min-h-[calc(100dvh-1.25rem)] flex-col justify-between overflow-hidden rounded-[1.5rem] px-5 pt-4 pb-20 text-[#ffffff] sm:min-h-[calc(100svh-1.5rem)] sm:rounded-[2rem] sm:px-10 sm:pt-6 sm:pb-24"
+      {/* Rounded Framed Canvas inside the Crisp White Outer Frame */}
+      <div className="overflow-x-clip rounded-[24px] bg-[#0d2b22] shadow-[0_24px_60px_-28px_rgba(13,43,34,0.22)] md:rounded-[28px]">
+        {/* Sticky Minimal Top Navigation Bar */}
+        <header
+          data-sticky-header="true"
+          className="sticky top-0 z-40 border-b border-white/12 bg-[#0d2b22]/85 text-[#f5f7f5] backdrop-blur-md"
         >
-          {/* Clean 3-Zone Top Navigation Bar */}
-          <header className="relative z-20 flex items-center justify-between gap-4 sm:gap-8">
-            {/* Zone 1: Brand Wordmark (5x click Easter Egg) */}
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-8 sm:py-3.5">
+          {/* Zone 1: Geometric AV+O Monogram (Preloader morph target & 5x click Easter egg) */}
+          <a
+            href="#hero-title"
+            onClick={handleLogoClick}
+            data-testid="landing-logo-link"
+            className="flex min-h-[44px] shrink-0 items-center gap-2.5 text-[#f5f7f5] whitespace-nowrap"
+          >
+            <span
+              data-testid="landing-logo-mark"
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center transition-opacity duration-200 ${
+                showPreloader && !heroRevealed ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
+              <AvoxLogo variant="light" className="h-9 w-9" />
+            </span>
+            <span className="text-xs font-bold uppercase tracking-[0.22em] sm:text-sm">
+              AVOX
+            </span>
+          </a>
+
+          {/* Zone 2: 3 Clean Editorial Links Matching the 3 Parts */}
+          <nav
+            aria-label={isCs ? 'Hlavní navigace' : 'Primary navigation'}
+            className="hidden items-center gap-8 text-[13px] font-medium text-[#f5f7f5]/75 lg:flex"
+          >
             <a
               href="#hero-title"
-              onClick={handleLogoClick}
-              data-testid="landing-logo-link"
-              className="flex min-h-[44px] shrink-0 items-center gap-2 text-[#ffffff] whitespace-nowrap"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToLandingSection('#hero-title');
+              }}
+              className="nav-underline-link py-1 whitespace-nowrap shrink-0 transition-colors hover:text-[#f5f7f5]"
             >
-              <AvoxLogo
-                variant="light"
-                mood="happy"
-                className="h-8 w-8 shrink-0"
+              <TextScramble
+                text={isCs ? 'Úvod' : 'Intro'}
+                trigger={false}
+                scrambleOnHover
+                hoverDurationMs={240}
               />
-              <span className="text-sm font-bold uppercase tracking-[0.2em]">
-                AVOX
-              </span>
             </a>
-
-            {/* Zone 2: Concise Single-Line Navigation Links */}
-            <nav
-              aria-label={isCs ? 'Hlavní navigace' : 'Primary navigation'}
-              className="hidden items-center gap-7 text-sm font-medium text-white/80 lg:flex"
+            <a
+              href="#practice-arena"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToLandingSection('#practice-arena');
+              }}
+              className="nav-underline-link py-1 whitespace-nowrap shrink-0 transition-colors hover:text-[#f5f7f5]"
             >
-              <a
-                href="#programs"
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToLandingSection('#programs');
-                }}
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-[#ffffff]"
-              >
-                {isCs ? 'Metoda' : 'Method'}
-              </a>
-              <a
-                href="#facilities"
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToLandingSection('#facilities');
-                }}
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-[#ffffff]"
-              >
-                {isCs ? 'Live Aréna' : 'Live Arena'}
-              </a>
-              <a
-                href="#testimonials"
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToLandingSection('#testimonials');
-                }}
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-[#ffffff]"
-              >
-                {isCs ? 'Pro koho' : 'Stories'}
-              </a>
-              <a
-                href="#contact"
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToLandingSection('#contact');
-                }}
-                className="whitespace-nowrap shrink-0 transition-colors hover:text-[#ffffff]"
-              >
-                {isCs ? 'Začít' : 'Start'}
-              </a>
-            </nav>
-
-            {/* Zone 3: Language, UI Sound & Sign-In CTA */}
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !uiSoundEnabled;
-                  setUiSoundEnabled(next);
-                  if (next) playTone('pop', true);
-                }}
-                aria-pressed={uiSoundEnabled}
-                aria-label={
-                  isCs
-                    ? uiSoundEnabled
-                      ? 'Vypnout zvuky tlačítek'
-                      : 'Zapnout zvuky tlačítek'
-                    : uiSoundEnabled
-                    ? 'Mute UI sounds'
-                    : 'Enable UI sounds'
-                }
-                title={isCs ? 'Zvuky rozhraní' : 'UI tactile sounds'}
-                className={`hidden h-10 w-10 items-center justify-center rounded-full border border-white/20 backdrop-blur-md transition-colors sm:inline-flex ${
-                  uiSoundEnabled
-                    ? 'bg-[#bef264] text-[#0e3b2c]'
-                    : 'bg-white/10 text-white/80 hover:bg-white/20 hover:text-white'
-                }`}
-              >
-                {uiSoundEnabled ? (
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <VolumeX className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-
-              <LayoutGroup id={topLangGroupId}>
-                <div className="hidden items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur-md sm:flex">
-                  <button
-                    type="button"
-                    onClick={() => onChangeLanguage('cs')}
-                    aria-pressed={language === 'cs'}
-                    className={`relative inline-flex min-h-[38px] min-w-[40px] items-center justify-center overflow-hidden rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      language === 'cs'
-                        ? 'text-[#0e3b2c]'
-                        : 'text-white/75 hover:text-[#ffffff]'
-                    }`}
-                  >
-                    {language === 'cs' && (
-                      <SlidingPill
-                        layoutId={`${topLangGroupId}-pill`}
-                        className="rounded-full bg-[#ffffff]"
-                      />
-                    )}
-                    <span className="relative z-10">CZ</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeLanguage('en')}
-                    aria-pressed={language === 'en'}
-                    className={`relative inline-flex min-h-[38px] min-w-[40px] items-center justify-center overflow-hidden rounded-full px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      language === 'en'
-                        ? 'text-[#0e3b2c]'
-                        : 'text-white/75 hover:text-[#ffffff]'
-                    }`}
-                  >
-                    {language === 'en' && (
-                      <SlidingPill
-                        layoutId={`${topLangGroupId}-pill`}
-                        className="rounded-full bg-[#ffffff]"
-                      />
-                    )}
-                    <span className="relative z-10">EN</span>
-                  </button>
-                </div>
-              </LayoutGroup>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playTone('pop', uiSoundEnabled);
-                  setAuthModalOpen(true);
-                }}
-                data-testid="landing-login-btn"
-                className="inline-flex h-11 items-center rounded-full border border-white/20 bg-white/15 px-4 text-xs font-semibold text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] active:scale-[0.98] whitespace-nowrap sm:px-5 sm:text-sm"
-              >
-                {isCs ? 'Přihlásit se' : 'Sign In'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMenuOpen(true)}
-                aria-label={isCs ? 'Otevřít menu' : 'Open menu'}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/15 text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] active:scale-[0.98] lg:hidden"
-              >
-                <Menu className="h-4 w-4" />
-              </button>
-            </div>
-          </header>
-
-          {/* Hero Main Grid: Headline & Magnetic CTAs left | Clean 3D Interactive Card right */}
-          <div className="relative z-10 my-auto grid grid-cols-1 items-center gap-5 py-4 lg:grid-cols-12 lg:gap-10 lg:py-6">
-            <div className="space-y-3.5 sm:space-y-5 lg:col-span-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#bef264]">
-                {isCs
-                  ? 'CHYTRÉ PROCVIČOVÁNÍ SLOVNÍ ZÁSOBY'
-                  : 'SMART VOCABULARY TRAINING'}
-              </p>
-              <h1 className="text-[clamp(2rem,7.2vw,5.1rem)] font-bold uppercase leading-[1.08] tracking-[-0.03em] text-[#ffffff]">
-                {isCs ? 'OVLÁDNI JAZYK.' : 'MASTER WORDS.'}
-                <br />
-                <span className="text-[#bef264]">
-                  {isCs ? 'HRAVĚ A PŘESNĚ.' : 'FAST & PLAYFUL.'}
-                </span>
-              </h1>
-              <p className="max-w-xl text-sm leading-relaxed text-white/80 sm:text-lg">
-                {isCs
-                  ? 'Chytré rozestupy slovíček, checkpointy místo náhody, rodilá výslovnost a živá třídní aréna v jednom čistém rytmu.'
-                  : 'Smart word spacing, milestone checkpoints, native pronunciation, and live classroom battles in one focused rhythm.'}
-              </p>
-
-              <div className="flex flex-col gap-2.5 pt-0.5 min-[440px]:flex-row min-[440px]:flex-wrap min-[440px]:items-center">
-                <MagneticButton
-                  type="button"
-                  onClick={() => setAuthModalOpen(true)}
-                  uiSoundEnabled={uiSoundEnabled}
-                  cursorLabel={isCs ? 'Vyzkoušej' : 'Launch'}
-                  data-testid="landing-start-cta"
-                  className="btn-pill-lime inline-flex min-h-[46px] items-center justify-center gap-2.5 px-6 text-sm font-bold whitespace-nowrap sm:min-h-[48px] sm:px-7"
-                >
-                  <span>{isCs ? 'Vyzkoušet Avox' : 'Try Avox'}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </MagneticButton>
-
-                <MagneticButton
-                  type="button"
-                  onClick={() => setLiveGuestModalOpen(true)}
-                  uiSoundEnabled={uiSoundEnabled}
-                  cursorLabel={isCs ? 'Připojit PIN' : 'Join PIN'}
-                  data-testid="landing-live-pin-btn"
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 text-sm font-semibold text-[#ffffff] backdrop-blur-md transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] whitespace-nowrap sm:min-h-[48px]"
-                >
-                  <Radio className="h-4 w-4 text-[#bef264]" aria-hidden="true" />
-                  <span>{isCs ? 'Spustit Live Arénu' : 'Launch Live Arena'}</span>
-                </MagneticButton>
-              </div>
-            </div>
-
-            {/* Minimalist 3D Interactive Flashcard (Only essential card controls) */}
-            <div className="lg:col-span-5">
-              <Tilt3D
-                maxTilt={6}
-                liftY={-4}
-                baseRotateDeg={1}
-                className="mx-auto w-full max-w-[380px]"
-              >
-                <div className="rounded-[1.5rem] border border-white/20 bg-white/10 p-3.5 backdrop-blur-md shadow-2xl shadow-black/25 sm:rounded-[1.75rem] sm:p-5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTone('flip', uiSoundEnabled);
-                      setHeroCardFlipped((f) => !f);
-                    }}
-                    data-cursor-label={isCs ? 'Otoč' : 'Flip'}
-                    className="perspective-900 block h-36 w-full text-left sm:h-48"
-                  >
-                    <motion.div
-                      animate={{ rotateY: heroCardFlipped ? 180 : 0 }}
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0.01 }
-                          : { type: 'spring', stiffness: 250, damping: 22 }
-                      }
-                      className="preserve-3d relative h-full w-full"
-                    >
-                      <div className="flip-face-front absolute inset-0 flex flex-col justify-between rounded-2xl bg-[#ffffff] p-5 text-[#111815] shadow-lg">
-                        <div className="flex items-center justify-between text-xs font-semibold text-[#5f6b65]">
-                          <span>{currentHeroCard.ttsLang}</span>
-                          <span className="tabular-nums">
-                            {heroDeckIdx + 1}/{HERO_VOCAB_DECK.length}
-                          </span>
-                        </div>
-                        <div>
-                          <p className="text-3xl font-bold tracking-tight text-[#0e3b2c]">
-                            {currentHeroCard.word}
-                          </p>
-                          <p className="mt-1.5 text-xs font-medium text-[#5f6b65]">
-                            {isCs
-                              ? 'Klepnutím zobrazíš překlad'
-                              : 'Tap to reveal translation'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flip-face-back absolute inset-0 flex flex-col justify-between rounded-2xl bg-[#4c1d95] p-5 text-[#ffffff] shadow-lg">
-                        <span className="text-xs font-semibold text-[#ede9fe]">
-                          {isCs ? 'Překlad' : 'Translation'}
-                        </span>
-                        <div>
-                          <p className="text-3xl font-bold tracking-tight text-[#bef264]">
-                            {isCs
-                              ? currentHeroCard.translationCs
-                              : currentHeroCard.translationEn}
-                          </p>
-                          <p className="mt-1.5 text-xs text-white/80">
-                            {currentHeroCard.word}
-                          </p>
-                        </div>
-                      </div>
-                    </motion.div>
-                  </button>
-
-                  <div className="mt-4 flex items-center justify-between gap-3">
-                    <MiniAudioWaveButton
-                      word={currentHeroCard.word}
-                      ttsLang={currentHeroCard.ttsLang}
-                      language={language}
-                      uiSoundEnabled={uiSoundEnabled}
-                      variant="dark"
-                    />
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTone('pop', uiSoundEnabled);
-                          setHeroCardFlipped(false);
-                          setHeroDeckIdx(
-                            (prev) =>
-                              (prev - 1 + HERO_VOCAB_DECK.length) %
-                              HERO_VOCAB_DECK.length
-                          );
-                        }}
-                        aria-label={isCs ? 'Předchozí slovíčko' : 'Previous word'}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"
-                      >
-                        <ArrowLeft className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTone('pop', uiSoundEnabled);
-                          setHeroCardFlipped(false);
-                          setHeroDeckIdx(
-                            (prev) => (prev + 1) % HERO_VOCAB_DECK.length
-                          );
-                        }}
-                        aria-label={isCs ? 'Další slovíčko' : 'Next word'}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20"
-                      >
-                        <ArrowRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </Tilt3D>
-            </div>
-          </div>
-
-          {/* Quiet Hero Bottom Strip without corner text spam */}
-          <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-white/15 pt-4 text-xs text-white/80 sm:pt-5">
-            <span>
-              <strong className="tabular-nums text-[#bef264]">8+</strong>{' '}
-              {isCs ? 'herních režimů' : 'interactive modes'}
-            </span>
-            <span aria-hidden="true" className="hidden sm:inline">
-              ·
-            </span>
-            <span>
-              <strong className="tabular-nums text-[#bef264]">25 / 50 / 100 %</strong>{' '}
-              {isCs ? 'checkpointy lekcí' : 'lesson checkpoints'}
-            </span>
-            <span aria-hidden="true" className="hidden sm:inline">
-              ·
-            </span>
-            <span>
-              <strong className="text-[#bef264]">Live Aréna</strong>{' '}
-              {isCs ? 'pro celou třídu' : 'for classrooms'}
-            </span>
-          </div>
-        </section>
-
-        {/* ===================================================================== */}
-        {/* SECTION 2: HORIZONTAL TRACK A (DESKTOP) / CLEAN VERTICAL FLOW (MOBILE)*/}
-        {/* ===================================================================== */}
-        <section
-          ref={trackARunwayRef}
-          id="programs"
-          data-testid="landing-track-a-runway"
-          aria-label={isCs ? 'Metodika učení Avox' : 'Avox Learning Method'}
-          className={useStickyHorizontal ? 'relative h-[305vh]' : 'relative'}
-        >
-          <div
-            ref={trackAViewportRef}
-            className={
-              useStickyHorizontal
-                ? 'sticky top-0 flex h-[100dvh] w-full flex-col justify-between overflow-hidden rounded-[2rem] border border-[#e2e6e3] bg-[#f5f6f4] py-8'
-                : 'rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-8 sm:rounded-[2rem]'
-            }
-          >
-            {/* Clean Section Heading + Thin Progress Line (Desktop only) */}
-            <div className="flex items-end justify-between gap-6 px-1 sm:px-10">
-              <h2 className="max-w-xl text-2xl font-bold tracking-tight text-[#111815] sm:text-4xl">
-                {isCs
-                  ? 'Metoda, která drží paměť v tempu'
-                  : 'A rhythm built for real memory'}
-              </h2>
-
-              {useStickyHorizontal && (
-                <div className="hidden w-40 shrink-0 pb-2 sm:block" aria-hidden="true">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e2e6e3]">
-                    <div
-                      ref={trackAProgressRef}
-                      className="h-full w-full origin-left rounded-full bg-[#0e3b2c] will-change-transform"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Track A: Horizontal on Desktop, Clean Single-Column Vertical on Mobile */}
-            <div
-              ref={trackAInnerRef}
-              data-testid="landing-track-a-inner"
-              className={
-                useStickyHorizontal
-                  ? 'my-auto flex items-stretch gap-6 px-5 will-change-transform sm:px-10'
-                  : 'mt-6 flex flex-col gap-5'
-              }
+              <TextScramble
+                text={isCs ? 'Praxe & Aréna' : 'Practice & Arena'}
+                trigger={false}
+                scrambleOnHover
+                hoverDurationMs={240}
+              />
+            </a>
+            <a
+              href="#languages"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToLandingSection('#languages');
+              }}
+              className="nav-underline-link py-1 whitespace-nowrap shrink-0 transition-colors hover:text-[#f5f7f5]"
             >
-              {/* PANEL 1: Chytré rozestupy slovíček */}
-              <article
-                onFocusCapture={() =>
-                  focusHorizontalPanel(trackARunwayRef.current, 0, 3, 'ltr')
-                }
-                className={`flex flex-col justify-between rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 sm:rounded-[1.75rem] sm:p-8 ${
-                  useStickyHorizontal
-                    ? 'w-[78vw] max-w-[780px] shrink-0'
-                    : 'w-full'
-                }`}
-              >
-                <div className="space-y-2">
-                  <h3 className="text-xl font-bold text-[#111815] sm:text-3xl">
-                    {isCs ? 'Chytré rozestupy slovíček' : 'Smart word spacing'}
-                  </h3>
-                  <p className="max-w-xl text-sm leading-relaxed text-[#5f6b65]">
-                    {isCs
-                      ? 'Žádné opakování stejného slova dvakrát za sebou. Každá položka čeká na bezpečný odstup, zatímco chyby se vrací v pravý moment.'
-                      : 'No back-to-back word repeats. Cooldown windows space words naturally while missed items resurface right on schedule.'}
-                  </p>
-                </div>
+              <TextScramble
+                text={isCs ? 'Jazyky & Funkce' : 'Languages & Features'}
+                trigger={false}
+                scrambleOnHover
+                hoverDurationMs={240}
+              />
+            </a>
+          </nav>
 
-                <div className="mt-5">
-                  <MiniSpacingVisualizer
-                    language={language}
-                    uiSoundEnabled={uiSoundEnabled}
-                  />
-                </div>
-              </article>
-
-              {/* PANEL 2: Checkpointy místo náhody + Live Flashcard + Quiet Corner Peel */}
-              <article
-                onFocusCapture={() =>
-                  focusHorizontalPanel(trackARunwayRef.current, 1, 3, 'ltr')
-                }
-                className={`relative flex flex-col justify-between overflow-hidden rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 sm:rounded-[1.75rem] sm:p-8 ${
-                  useStickyHorizontal
-                    ? 'w-[80vw] max-w-[820px] shrink-0'
-                    : 'w-full'
-                }`}
-              >
-                {/* Easter Egg #3: Subtle folded corner peel (zero visual clutter until clicked) */}
+          {/* Zone 3: Language Toggle (CZ / EN), Login Trigger, Menu */}
+          <div className="flex shrink-0 items-center gap-2">
+            <LayoutGroup id={topLangGroupId}>
+              <div className="hidden items-center rounded-full border border-white/15 bg-white/[0.08] p-0.5 min-[420px]:flex">
                 <button
                   type="button"
-                  data-testid="easter-egg-peel"
-                  onClick={() => {
-                    playTone('flip', uiSoundEnabled);
-                    setPeelRevealed((p) => !p);
-                  }}
-                  aria-label={isCs ? 'Odloupnout roh poznámky' : 'Peel corner note'}
-                  className={`group absolute right-0 top-0 z-10 text-left transition-all ${
-                    peelRevealed
-                      ? 'rounded-bl-2xl border-b border-l border-[#7c3aed] bg-[#4c1d95] px-4 py-2.5 text-xs font-semibold text-[#bef264] shadow-md'
-                      : 'h-9 w-9 rounded-bl-xl bg-[#bef264] hover:h-10 hover:w-10'
+                  onClick={() => onChangeLanguage('cs')}
+                  aria-pressed={language === 'cs'}
+                  className={`relative inline-flex min-h-[36px] min-w-[38px] items-center justify-center overflow-hidden rounded-full px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    language === 'cs'
+                      ? 'text-[#0d2b22]'
+                      : 'text-[#f5f7f5]/75 hover:text-[#f5f7f5]'
                   }`}
                 >
-                  {peelRevealed ? (
-                    <span>Built by Jan Ryba • Designed with Louis Anthony Hubert</span>
-                  ) : null}
+                  {language === 'cs' && (
+                    <SlidingPill
+                      layoutId={`${topLangGroupId}-pill`}
+                      className="rounded-full bg-[#b8e946]"
+                    />
+                  )}
+                  <span className="relative z-10">CZ</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeLanguage('en')}
+                  aria-pressed={language === 'en'}
+                  className={`relative inline-flex min-h-[36px] min-w-[38px] items-center justify-center overflow-hidden rounded-full px-2.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    language === 'en'
+                      ? 'text-[#0d2b22]'
+                      : 'text-[#f5f7f5]/75 hover:text-[#f5f7f5]'
+                  }`}
+                >
+                  {language === 'en' && (
+                    <SlidingPill
+                      layoutId={`${topLangGroupId}-pill`}
+                      className="rounded-full bg-[#b8e946]"
+                    />
+                  )}
+                  <span className="relative z-10">EN</span>
+                </button>
+              </div>
+            </LayoutGroup>
 
-                <div className="space-y-2 pr-8">
-                  <h3 className="text-xl font-bold text-[#111815] sm:text-3xl">
-                    {isCs ? 'Checkpointy místo náhody' : 'Checkpoints, not luck'}
-                  </h3>
-                  <p className="max-w-lg text-sm leading-relaxed text-[#5f6b65]">
+            <button
+              type="button"
+              onClick={() => {
+                playTone('pop', uiSoundEnabled);
+                setAuthModalOpen(true);
+              }}
+              data-testid="landing-login-btn"
+              className="btn-pill-lime group inline-flex h-10 items-center gap-2 px-4 text-xs font-semibold hover:bg-[#c4f052] whitespace-nowrap sm:px-5 sm:text-[13px]"
+            >
+              <span className="btn-text-roll">
+                <span className="btn-text-roll-inner">
+                  {isCs ? 'Přihlásit se' : 'Sign In'}
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              data-testid="landing-menu-btn"
+              aria-label={isCs ? 'Otevřít menu' : 'Open menu'}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-[#f5f7f5] transition-colors hover:border-[#b8e946] hover:bg-[#b8e946] hover:text-[#0d2b22] active:scale-[0.98]"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main 3-Part Architecture */}
+      <main>
+        <div className="avox-upper-emerald">
+          {/* ================================================================= */}
+          {/* PART 1 — INTRO (TITLE, WHAT AVOX IS & INTERACTIVE LIVE CARD)      */}
+          {/* ================================================================= */}
+          <section
+            id="hero-title"
+            className="mx-auto max-w-[1400px] scroll-mt-24 px-4 pt-6 pb-10 sm:px-8 sm:pt-9 sm:pb-16"
+          >
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+              animate={heroRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0.01 }
+                  : { duration: 0.65, ease: SPRING_EASE }
+              }
+              className="avox-landing-hero-glass rounded-[1.5rem] p-6 text-[#f5f7f5] sm:rounded-[1.75rem] sm:p-10 lg:p-12"
+            >
+              <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
+                <div className="space-y-5 lg:col-span-7">
+                  <h1
+                    data-testid="hero-headline"
+                    className="editorial-display text-[clamp(2.25rem,5.3vw,4.5rem)] font-bold text-[#f5f7f5]"
+                  >
+                    <TextScramble
+                      text={isCs ? 'OVLÁDNI JAZYK.' : 'MASTER WORDS.'}
+                      trigger={heroRevealed}
+                      durationMs={780}
+                    />
+                    <br />
+                    <span className="text-[#7ce8a8]">
+                      <TextScramble
+                        text={isCs ? 'HRAVĚ A PŘESNĚ.' : 'FAST & PLAYFUL.'}
+                        trigger={heroRevealed}
+                        durationMs={800}
+                        delayMs={120}
+                      />
+                    </span>
+                  </h1>
+
+                  <p className="max-w-xl text-base leading-relaxed text-[#f5f7f5]/82 sm:text-lg">
                     {isCs
-                      ? 'Jedna správná odpověď lekci neuzavře. Při návratu k nedokončené lekci plynule navážeš od 50% checkpointu.'
-                      : 'One lucky guess never skips a unit. Unfinished lessons resume cleanly from the 50% milestone.'}
+                      ? 'Avox je chytré procvičování slovní zásoby bez zbytečného opakování. Slovíčka dostávají bezpečné rozestupy, lekce si pamatují 50% checkpointy a celá třída může soutěžit živě v Live Aréně.'
+                      : 'Avox delivers smart vocabulary mastery without mindless repetition. Words follow safe cooldown spacing, sessions save 50% checkpoints, and classrooms compete live via PIN.'}
                   </p>
+
+                  <div className="flex flex-col gap-3 pt-1 min-[460px]:flex-row min-[460px]:flex-wrap min-[460px]:items-center">
+                    <MagneticButton
+                      type="button"
+                      onClick={() => setAuthModalOpen(true)}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType !== 'touch') setHeroCtaHovered(true);
+                      }}
+                      onPointerLeave={() => setHeroCtaHovered(false)}
+                      uiSoundEnabled={uiSoundEnabled}
+                      data-testid="landing-start-cta"
+                      className="btn-pill-lime group inline-flex min-h-[48px] items-center justify-center gap-2.5 px-7 text-sm font-semibold shadow-[0_14px_32px_-12px_rgba(184,233,70,0.45)] hover:bg-[#c4f052] whitespace-nowrap"
+                    >
+                      <span className="btn-text-roll">
+                        <span className="btn-text-roll-inner">
+                          <TextScramble
+                            text={isCs ? 'Začít procvičovat' : 'Start practicing'}
+                            trigger={false}
+                            hovered={heroCtaHovered}
+                            hoverDurationMs={250}
+                          />
+                          <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                        </span>
+                      </span>
+                    </MagneticButton>
+
+                    <MagneticButton
+                      type="button"
+                      onClick={() => setLiveGuestModalOpen(true)}
+                      uiSoundEnabled={uiSoundEnabled}
+                      data-testid="landing-live-pin-btn"
+                      className="group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full border border-white/20 bg-white/[0.08] px-6 text-sm font-semibold text-[#f5f7f5] transition-colors hover:border-white/35 hover:bg-white/[0.15] whitespace-nowrap"
+                    >
+                      <Radio className="h-4 w-4 text-[#7ce8a8]" aria-hidden="true" />
+                      <span className="btn-text-roll">
+                        <span className="btn-text-roll-inner">
+                          {isCs ? 'Live Aréna' : 'Live Arena'}
+                        </span>
+                      </span>
+                    </MagneticButton>
+                  </div>
                 </div>
 
-                <div className="mt-5">
-                  <MiniFlashcardCheck
-                    language={language}
-                    uiSoundEnabled={uiSoundEnabled}
-                  />
-                </div>
-              </article>
+                {/* Right Column: Interactive Live Card Preview */}
+                <div className="lg:col-span-5">
+                  <Tilt3D
+                    maxTilt={6}
+                    liftY={-4}
+                    baseRotateDeg={0.6}
+                    className="mx-auto w-full max-w-[420px]"
+                  >
+                    <div className="avox-dark-glass rounded-[1.5rem] p-5 text-[#f5f7f5] sm:rounded-[1.65rem] sm:p-6">
+                      <div className="mb-3.5 flex items-center justify-end text-[11px] font-medium text-[#f5f7f5]/70">
+                        <span className="font-mono-meta tabular-nums">
+                          0{heroDeckIdx + 1} / 0{HERO_VOCAB_DECK.length}
+                        </span>
+                      </div>
 
-              {/* PANEL 3: Herní režimy: Psaní, Pexeso, Výslovnost, Obrázky */}
-              <article
-                onFocusCapture={() =>
-                  focusHorizontalPanel(trackARunwayRef.current, 2, 3, 'ltr')
-                }
-                className={`flex flex-col justify-between rounded-[1.5rem] border border-[#0e3b2c] bg-[#0e3b2c] p-5 text-[#ffffff] sm:rounded-[1.75rem] sm:p-8 ${
-                  useStickyHorizontal
-                    ? 'w-[78vw] max-w-[780px] shrink-0'
-                    : 'w-full'
-                }`}
-              >
-                <div className="space-y-2">
-                  <h3 className="text-xl font-bold text-[#ffffff] sm:text-3xl">
-                    {isCs
-                      ? 'Psaní, Pexeso, Výslovnost i Obrázky'
-                      : 'Typing, Pairs, Audio & Visuals'}
-                  </h3>
-                  <p className="max-w-xl text-sm leading-relaxed text-white/80">
-                    {isCs
-                      ? 'Přepínej mezi hravými režimy za 1 bod a aktivním psaním za dvojnásobek bodů bez přerušení série.'
-                      : 'Switch between playful 1-pt games and 2-pt active typing anytime without losing your streak.'}
-                  </p>
-                </div>
+                      <button
+                        type="button"
+                        data-testid="hero-flip-card-btn"
+                        onClick={() => {
+                          playTone('flip', uiSoundEnabled);
+                          setHeroCardFlipped((f) => !f);
+                        }}
+                        className="perspective-900 block h-44 w-full text-left sm:h-48"
+                      >
+                        <motion.div
+                          animate={{ rotateY: heroCardFlipped ? 180 : 0 }}
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0.01 }
+                              : { type: 'spring', stiffness: 250, damping: 24 }
+                          }
+                          className="preserve-3d relative h-full w-full"
+                        >
+                          <div className="flip-face-front absolute inset-0 flex flex-col justify-between rounded-2xl border border-white/35 bg-[#f2f7f4] p-5 text-[#0f2e24]">
+                            <div className="flex items-center justify-between text-xs text-[#466358]">
+                              <span className="font-mono-meta font-medium">
+                                {currentHeroCard.ttsLang}
+                              </span>
+                              <span className="font-mono-meta text-[11px] uppercase tracking-[0.08em] text-[#1d5645]">
+                                {isCs ? 'Otočit' : 'Flip'}
+                              </span>
+                            </div>
+                            <div>
+                              <p className="editorial-display text-3xl font-bold text-[#0d2b22]">
+                                {currentHeroCard.word}
+                              </p>
+                              <p className="mt-2 text-xs font-medium text-[#466358]">
+                                {isCs
+                                  ? 'Klepnutím zobrazíš překlad'
+                                  : 'Tap to reveal translation'}
+                              </p>
+                            </div>
+                          </div>
 
-                {/* Interactive Mode Selector */}
-                <div className="mt-5 space-y-4">
-                  <LayoutGroup id={modePillGroupId}>
-                    <div className="flex flex-wrap gap-1.5 rounded-2xl border border-white/15 bg-white/5 p-1.5">
-                      {exerciseModes.map((mode) => {
-                        const isActive = mode.id === activeExercise.id;
-                        return (
+                          <div className="flip-face-back absolute inset-0 flex flex-col justify-between rounded-2xl border border-white/35 bg-[#e6f0ec] p-5 text-[#0f2e24]">
+                            <span className="font-mono-meta text-[11px] uppercase tracking-[0.1em] text-[#1d5645]">
+                              {isCs ? 'Překlad' : 'Translation'}
+                            </span>
+                            <div>
+                              <p className="editorial-display text-3xl font-bold text-[#0d2b22]">
+                                {isCs
+                                  ? currentHeroCard.translationCs
+                                  : currentHeroCard.translationEn}
+                              </p>
+                              <p className="mt-2 text-xs text-[#466358]">
+                                {currentHeroCard.word}
+                              </p>
+                            </div>
+                          </div>
+                        </motion.div>
+                      </button>
+
+                      <div className="mt-4 flex items-center justify-between gap-3 pt-1">
+                        <MiniAudioWaveButton
+                          word={currentHeroCard.word}
+                          ttsLang={currentHeroCard.ttsLang}
+                          language={language}
+                          uiSoundEnabled={uiSoundEnabled}
+                          variant="dark"
+                        />
+                        <div className="flex items-center gap-2">
                           <button
-                            key={mode.id}
                             type="button"
                             onClick={() => {
                               playTone('pop', uiSoundEnabled);
-                              setActiveExerciseTab(mode.id);
+                              setHeroCardFlipped(false);
+                              setHeroDeckIdx(
+                                (prev) =>
+                                  (prev - 1 + HERO_VOCAB_DECK.length) %
+                                  HERO_VOCAB_DECK.length
+                              );
                             }}
-                            aria-pressed={isActive}
-                            className={`relative min-h-[42px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                              isActive
-                                ? 'text-[#0e3b2c]'
-                                : 'text-white/80 hover:text-[#ffffff]'
-                            }`}
+                            aria-label={isCs ? 'Předchozí slovíčko' : 'Previous word'}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/18 bg-white/[0.08] text-[#f5f7f5] transition-colors hover:border-[#b8e946] hover:bg-[#b8e946] hover:text-[#0d2b22] active:scale-[0.98]"
                           >
-                            {isActive && (
-                              <SlidingPill
-                                layoutId={`${modePillGroupId}-mode`}
-                                className="rounded-xl bg-[#bef264]"
-                              />
-                            )}
-                            <span className="relative z-10">{mode.title}</span>
+                            <ArrowLeft className="h-4 w-4" />
                           </button>
-                        );
-                      })}
-                    </div>
-                  </LayoutGroup>
-
-                  <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/15 bg-white/10 p-4 sm:flex-row sm:items-center sm:p-5">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#bef264]">
-                        <span>{activeExercise.pts}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-white/85">{activeExercise.word}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playTone('pop', uiSoundEnabled);
+                              setHeroCardFlipped(false);
+                              setHeroDeckIdx(
+                                (prev) => (prev + 1) % HERO_VOCAB_DECK.length
+                              );
+                            }}
+                            aria-label={isCs ? 'Další slovíčko' : 'Next word'}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/18 bg-white/[0.08] text-[#f5f7f5] transition-colors hover:border-[#b8e946] hover:bg-[#b8e946] hover:text-[#0d2b22] active:scale-[0.98]"
+                          >
+                            <ArrowRight className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                      <p className="text-sm leading-relaxed text-white/85">
-                        {activeExercise.desc}
-                      </p>
                     </div>
-                    <MiniAudioWaveButton
-                      word={activeExercise.word}
-                      ttsLang={activeExercise.lang}
-                      language={language}
-                      uiSoundEnabled={uiSoundEnabled}
-                      variant="dark"
-                    />
-                  </div>
+                  </Tilt3D>
                 </div>
-              </article>
-            </div>
-
-            {useStickyHorizontal && <div className="h-2" aria-hidden="true" />}
-          </div>
-        </section>
-
-        {/* ===================================================================== */}
-        {/* SECTION 3: VERTICAL INTERLUDE (LIVE ARÉNA + TŘÍDY & BALÍČKY)          */}
-        {/* ===================================================================== */}
-        <section
-          ref={liveSectionRef}
-          id="facilities"
-          className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] px-5 py-10 sm:rounded-[2rem] sm:px-10 sm:py-20"
-        >
-          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
-            {/* Left: Interactive Live Arena Kahoot-Style Preview */}
-            <div className="space-y-5 lg:col-span-6">
-              <div className="space-y-2.5">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#15803d]">
-                  {isCs ? 'Live Aréna' : 'Live Arena'}
-                </p>
-                <h2 className="text-3xl font-bold leading-tight tracking-tight text-[#111815] sm:text-5xl">
-                  {isCs
-                    ? 'Live Aréna pro celou třídu'
-                    : 'Live Arena for the whole room'}
-                </h2>
-                <p className="max-w-xl text-base leading-relaxed text-[#5f6b65]">
-                  {isCs
-                    ? 'Promítni otázky na tabuli, studenti se připojí za 3 sekundy přes 6místný PIN nebo QR kód bez registrace a soupeří o body za rychlost i sérii.'
-                    : 'Project questions onto the big screen while students join in seconds via 6-digit PIN or QR code — no registration needed.'}
-                </p>
               </div>
+            </motion.div>
+          </section>
 
-              <MiniLiveArenaPreview
-                language={language}
-                uiSoundEnabled={uiSoundEnabled}
-                onLaunchLiveModal={() => setLiveGuestModalOpen(true)}
-              />
-            </div>
-
-            {/* Right: Classroom & Decks Clean Cards (zero corner numbers/badges) */}
-            <div className="space-y-5 lg:col-span-6">
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <Tilt3D maxTilt={5} liftY={-4} className="h-full" innerClassName="h-full">
-                  <div className="flex h-full min-h-[220px] flex-col justify-between rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] p-6 text-[#111815] sm:min-h-[250px] sm:rounded-[1.75rem]">
-                    <Layers className="h-6 w-6 text-[#0e3b2c]" aria-hidden="true" />
-                    <div className="pt-8">
-                      <h3 className="text-xl font-bold text-[#0e3b2c]">
-                        {isCs ? 'Vlastní sady i mixy' : 'Custom sets & multi-mixes'}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-[#5f6b65]">
-                        {isCs
-                          ? 'Spoj více balíčků před písemkou, vyhledávej ve slovníčku a přehrávej rodilou výslovnost.'
-                          : 'Combine multiple units before tests, search terms quickly, and listen to native audio.'}
-                      </p>
-                    </div>
-                  </div>
-                </Tilt3D>
-
-                <Tilt3D maxTilt={5} liftY={-4} className="h-full" innerClassName="h-full">
-                  <div className="flex h-full min-h-[220px] flex-col justify-between rounded-[1.5rem] bg-[#4c1d95] p-6 text-[#ffffff] shadow-lg shadow-[#4c1d95]/15 sm:min-h-[250px] sm:rounded-[1.75rem]">
-                    <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#bef264]">
-                      {isCs ? 'Třídní pódium' : 'Classroom Podium'}
-                    </span>
-                    <div className="pt-8">
-                      <h3 className="text-xl font-bold">
-                        {isCs ? 'Žebříček & online stav' : 'Rankings & presence'}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-white/80">
-                        {isCs
-                          ? 'Sleduj aktivní spolužáky ve třídě, AvoxPoints a osobní rekordy v sériích.'
-                          : 'See classmates practicing live, track AvoxPoints, and defend your top podium spot.'}
-                      </p>
-                    </div>
-                  </div>
-                </Tilt3D>
-              </div>
-
-              {/* Quantitative Strip Adjacent to Claims */}
-              <div className="grid grid-cols-2 gap-4 rounded-[1.5rem] border border-[#e2e6e3] bg-[#f5f6f4] p-6 sm:grid-cols-4 sm:rounded-[1.75rem]">
-                {[
-                  {
-                    value: '8',
-                    label: isCs ? 'Režimů cvičení' : 'Exercise modes',
-                  },
-                  {
-                    value: '2×',
-                    label: isCs ? 'Body za psaní' : 'Typing points',
-                  },
-                  {
-                    value: '∞',
-                    label: isCs ? 'Opakování balíků' : 'Deck replays',
-                  },
-                  {
-                    value: '1000 b.',
-                    label: isCs ? 'Max v kole Arény' : 'Max Live pts',
-                  },
-                ].map((stat) => (
-                  <div key={stat.label}>
-                    <p className="tabular-nums text-2xl font-bold text-[#0e3b2c] sm:text-3xl">
-                      {stat.value}
-                    </p>
-                    <p className="mt-1 text-xs font-medium text-[#5f6b65]">
-                      {stat.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ===================================================================== */}
-        {/* SECTION 4: HORIZONTAL TRACK B (OPPOSITE ON DESKTOP / VERTICAL MOBILE) */}
-        {/* ===================================================================== */}
-        <section
-          ref={trackBRunwayRef}
-          id="testimonials"
-          data-testid="landing-track-b-runway"
-          aria-label={isCs ? 'Pro studenty i učitele' : 'Built for learners and teachers'}
-          className={useStickyHorizontal ? 'relative h-[305vh]' : 'relative'}
-        >
-          <div
-            ref={trackBViewportRef}
-            className={
-              useStickyHorizontal
-                ? 'sticky top-0 flex h-[100dvh] w-full flex-col justify-between overflow-hidden rounded-[2rem] bg-[#0e3b2c] py-8 text-[#ffffff]'
-                : 'rounded-[1.5rem] bg-[#0e3b2c] px-4 py-8 text-[#ffffff] sm:rounded-[2rem]'
-            }
+          {/* ================================================================= */}
+          {/* PART 2 — PRACTICE & LIVE ARENA (FULLSCREEN PINNED SLIDE)          */}
+          {/* ================================================================= */}
+          <section
+            id="practice-arena"
+            ref={runwayRef}
+            aria-label={isCs ? 'Procvičování a Live Aréna' : 'Practice and Live Arena'}
+            style={isPinnedMode ? { height: `${runwayHeightPx}px` } : undefined}
+            className="relative w-full bg-transparent"
           >
-            {/* Clean Section Heading + Thin Progress Line (Desktop only) */}
-            <div className="flex items-end justify-between gap-6 px-1 sm:px-10">
-              <h2 className="max-w-xl text-2xl font-bold tracking-tight text-[#ffffff] sm:text-4xl">
-                {isCs
-                  ? 'Pro studenty, učitele i rychlé opakování'
-                  : 'Crafted for students, teachers & speed'}
-              </h2>
-
-              {useStickyHorizontal && (
-                <div className="hidden w-40 shrink-0 pb-2 sm:block" aria-hidden="true">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                    <div
-                      ref={trackBProgressRef}
-                      className="h-full w-full origin-right rounded-full bg-[#bef264] will-change-transform"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Track B: Reverse Horizontal on Desktop, Clean Vertical Stack on Mobile */}
             <div
-              ref={trackBInnerRef}
-              data-testid="landing-track-b-inner"
+              data-testid="practice-sticky-stage"
               className={
-                useStickyHorizontal
-                  ? 'my-auto flex items-stretch gap-6 px-5 will-change-transform sm:px-10'
-                  : 'mt-6 flex flex-col gap-5'
+                isPinnedMode
+                  ? 'sticky top-0 flex h-[100dvh] max-h-[100dvh] w-full flex-col justify-between overflow-hidden pt-[72px] pb-2 md:pt-[76px] md:pb-3'
+                  : 'flex w-full flex-col justify-between py-5'
               }
             >
-              {trackBPanels.map((panel, idx) => {
-                const isForest = panel.theme === 'forest';
-                const isViolet = panel.theme === 'violet';
-                const cardClasses = isForest
-                  ? 'border-white/20 bg-white/10 text-[#ffffff] backdrop-blur-md'
-                  : isViolet
-                  ? 'border-[#7c3aed] bg-[#4c1d95] text-[#ffffff]'
-                  : 'border-[#e2e6e3] bg-[#ffffff] text-[#111815]';
+              {/* Part 2 Header Controls */}
+              <div className="mx-auto flex w-full max-w-[1400px] flex-none flex-col justify-between gap-2 px-4 pt-0.5 pb-1 md:px-8 lg:flex-row lg:items-end">
+                <div>
+                  <h2 className="editorial-display text-lg font-bold text-[#f5f7f5] sm:text-xl lg:text-2xl">
+                    {isCs
+                      ? 'Rytmus učení i živé souboje v jednom toku'
+                      : 'Guided practice & live classroom battles'}
+                  </h2>
+                </div>
 
-                return (
-                  <article
-                    key={panel.num}
-                    onFocusCapture={() =>
-                      focusHorizontalPanel(
-                        trackBRunwayRef.current,
-                        idx,
-                        trackBPanels.length,
-                        'rtl'
-                      )
-                    }
-                    className={`flex flex-col justify-between rounded-[1.5rem] border p-5 sm:rounded-[1.75rem] sm:p-8 ${cardClasses} ${
-                      useStickyHorizontal
-                        ? 'w-[78vw] max-w-[780px] shrink-0'
-                        : 'w-full'
+                <div className="flex flex-wrap items-center gap-3">
+                  <AnimatePresence>
+                    {speedBadgeVisible && (
+                      <motion.div
+                        key="speed-scroll-badge"
+                        data-testid="speed-scroll-badge"
+                        initial={
+                          prefersReducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: 6, scale: 0.94 }
+                        }
+                        animate={
+                          prefersReducedMotion
+                            ? { opacity: 1 }
+                            : { opacity: 1, y: 0, scale: 1 }
+                        }
+                        exit={
+                          prefersReducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: 4, scale: 0.94 }
+                        }
+                        transition={{ duration: 0.2, ease: SPRING_EASE }}
+                        className="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-[#b8e946]/60 bg-[#0d2b22]/90 px-3.5 py-1.5 text-xs font-semibold text-[#b8e946]"
+                      >
+                        <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{isCs ? 'Rychlý posun!' : 'Speed scroll!'}</span>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <button
+                    type="button"
+                    data-testid="landing-sound-toggle"
+                    onClick={() => {
+                      const next = !uiSoundEnabled;
+                      setUiSoundEnabled(next);
+                      if (next) playTone('pop', true);
+                    }}
+                    aria-pressed={uiSoundEnabled}
+                    className={`inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      uiSoundEnabled
+                        ? 'border-[#b8e946] bg-[#b8e946] text-[#0d2b22]'
+                        : 'border-white/15 bg-white/[0.08] text-[#f5f7f5] hover:border-white/35'
                     }`}
                   >
-                    <div className="space-y-3">
-                      <span
-                        className={`text-xs font-semibold uppercase tracking-[0.14em] ${
-                          isForest || isViolet ? 'text-[#bef264]' : 'text-[#15803d]'
-                        }`}
-                      >
-                        {panel.tag}
-                      </span>
-                      <h3 className="text-xl font-bold leading-snug sm:text-3xl">
-                        {panel.title}
-                      </h3>
-                      <p
-                        className={`max-w-2xl text-sm leading-relaxed sm:text-base ${
-                          isForest || isViolet ? 'text-white/85' : 'text-[#5f6b65]'
-                        }`}
-                      >
-                        {panel.body}
-                      </p>
-                    </div>
+                    {uiSoundEnabled ? (
+                      <Volume2 className="h-3.5 w-3.5 text-[#0d2b22]" aria-hidden="true" />
+                    ) : (
+                      <VolumeX className="h-3.5 w-3.5 text-[#7ce8a8]" aria-hidden="true" />
+                    )}
+                    <span>
+                      {uiSoundEnabled
+                        ? isCs
+                          ? 'Zvuk: Zap'
+                          : 'Sound: On'
+                        : isCs
+                        ? 'Zvuk: Vyp'
+                        : 'Sound: Off'}
+                    </span>
+                  </button>
 
-                    <div
-                      className={`mt-6 border-t pt-5 ${
-                        isForest || isViolet ? 'border-white/15' : 'border-[#e2e6e3]'
-                      }`}
+                  <div className="hidden items-center gap-2.5 sm:flex" aria-hidden="true">
+                    <div className="h-[2px] w-24 overflow-hidden bg-white/15">
+                      <div
+                        ref={progressBarRef}
+                        className="h-full w-full origin-left bg-[#b8e946] will-change-transform"
+                        style={{ transform: 'scaleX(0.12)' }}
+                      />
+                    </div>
+                    <span className="font-mono-meta text-[11px] uppercase tracking-[0.08em] text-[#f5f7f5]/75 tabular-nums">
+                      0{activePanelIdx + 1} / 0{TOTAL_PRACTICE_PANELS}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="pinned-track-prev"
+                      onClick={() => {
+                        playTone('pop', uiSoundEnabled);
+                        stepPinnedOrMobile(-1);
+                      }}
+                      disabled={!trackEdges.canPrev}
+                      aria-label={isCs ? 'Předchozí karta' : 'Previous panel'}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/16 bg-white/[0.08] text-[#f5f7f5] transition-colors hover:border-[#b8e946] hover:bg-[#b8e946] hover:text-[#0d2b22] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-white/16 disabled:hover:bg-white/[0.08] disabled:hover:text-[#f5f7f5]"
                     >
-                      <p className="text-sm font-medium italic leading-relaxed">
-                        {panel.quote}
-                      </p>
-                      <p
-                        className={`mt-2.5 text-xs ${
-                          isForest || isViolet ? 'text-[#bef264]' : 'font-bold text-[#0e3b2c]'
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="pinned-track-next"
+                      onClick={() => {
+                        playTone('pop', uiSoundEnabled);
+                        stepPinnedOrMobile(1);
+                      }}
+                      disabled={!trackEdges.canNext}
+                      aria-label={isCs ? 'Další karta' : 'Next panel'}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/16 bg-white/[0.08] text-[#f5f7f5] transition-colors hover:border-[#b8e946] hover:bg-[#b8e946] hover:text-[#0d2b22] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-white/16 disabled:hover:bg-white/[0.08] disabled:hover:text-[#f5f7f5]"
+                    >
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Horizontal Slide Track: Desktop GPU Pinned Track OR Mobile Non-Trapping Swipe Strip */}
+              {isPinnedMode ? (
+                <div
+                  ref={pinnedViewportRef}
+                  data-testid="pinned-track-viewport"
+                  className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 items-center overflow-hidden py-1 [container-type:inline-size]"
+                >
+                  <div
+                    ref={pinnedTrackRef}
+                    data-testid="pinned-horizontal-track"
+                    className="flex max-h-full w-max flex-nowrap items-stretch gap-4 px-4 md:gap-8 md:px-8 will-change-transform"
+                  >
+                    {renderPracticePanels(
+                      'w-[calc(100cqw-32px)] md:w-[calc(100cqw-64px)]'
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div
+                  ref={mobileTrackRef}
+                  data-testid="mobile-horizontal-track"
+                  style={{ WebkitOverflowScrolling: 'touch' }}
+                  className="no-scrollbar mt-3 flex flex-row flex-nowrap items-stretch gap-4 overflow-x-auto scroll-smooth px-4 scroll-px-4 pb-2 snap-x snap-mandatory"
+                >
+                  {renderPracticePanels('w-full')}
+                </div>
+              )}
+
+              {/* Quick Panel Stepper Footer */}
+              <div className="mx-auto flex w-full max-w-[1400px] flex-none items-center justify-between gap-4 px-4 pt-1.5 pb-1 md:px-8">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  {practiceStepLabels.map((step, idx) => {
+                    const isActive = activePanelIdx === idx;
+                    return (
+                      <button
+                        key={step.id}
+                        type="button"
+                        onClick={() => {
+                          playTone('pop', uiSoundEnabled);
+                          jumpToPanel(idx);
+                        }}
+                        className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                          isActive
+                            ? 'border-[#b8e946] bg-[#b8e946] text-[#0d2b22]'
+                            : 'border-white/15 bg-white/[0.08] text-[#f5f7f5]/75 hover:border-white/35 hover:text-[#f5f7f5]'
                         }`}
                       >
-                        {panel.author}
-                      </p>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                        <span
+                          className={`font-mono-meta text-[10px] ${
+                            isActive ? 'text-[#0d2b22]/75' : 'text-[#7ce8a8]'
+                          }`}
+                        >
+                          0{idx + 1}
+                        </span>
+                        <span>{step.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            {useStickyHorizontal && <div className="h-2" aria-hidden="true" />}
-          </div>
-        </section>
-
-        {/* ===================================================================== */}
-        {/* SECTION 5: VERTICAL FINALE & QUIET FOOTER                             */}
-        {/* ===================================================================== */}
-        <footer
-          ref={finaleSectionRef}
-          id="contact"
-          className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] px-5 py-10 text-[#111815] sm:rounded-[2rem] sm:px-10 sm:py-16"
-        >
-          <div className="flex flex-col gap-8 rounded-[1.5rem] bg-[#0e3b2c] p-6 text-[#ffffff] sm:rounded-[1.75rem] sm:p-10 lg:flex-row lg:items-end lg:justify-between">
-            <div className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#bef264]">
-                {isCs ? 'Začni hned' : 'Ready to Begin'}
-              </p>
-              <h2 className="text-3xl font-bold leading-tight sm:text-5xl">
-                {isCs ? 'Připraveni procvičovat?' : 'Ready to practice?'}
-              </h2>
-              <p className="max-w-lg text-sm text-white/80">
-                {isCs
-                  ? 'Přihlas se do své třídy nebo si během chvíle spusť živou hru pro studenty.'
-                  : 'Sign in to your classroom or launch a live game room in seconds.'}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <MagneticButton
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                uiSoundEnabled={uiSoundEnabled}
-                cursorLabel={isCs ? 'Otevřít' : 'Open'}
-                className="btn-pill-lime inline-flex h-12 items-center gap-2.5 px-7 text-sm font-bold whitespace-nowrap"
-              >
-                <span>{isCs ? 'Otevřít aplikaci' : 'Open App'}</span>
-                <ArrowRight className="h-4 w-4" />
-              </MagneticButton>
-
-              <MagneticButton
-                type="button"
-                onClick={() => setLiveGuestModalOpen(true)}
-                uiSoundEnabled={uiSoundEnabled}
-                cursorLabel="PIN"
-                className="inline-flex h-12 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-sm font-semibold text-[#ffffff] transition-colors hover:bg-[#ffffff] hover:text-[#0e3b2c] whitespace-nowrap"
-              >
-                <Radio className="h-4 w-4 text-[#bef264]" aria-hidden="true" />
-                <span>{isCs ? 'Live Aréna (PIN)' : 'Live Arena (PIN)'}</span>
-              </MagneticButton>
-            </div>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-8 text-sm sm:grid-cols-3">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5">
-                <AvoxLogo variant="dark" className="h-7 w-7" />
-                <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#0e3b2c]">
-                  AVOX
+                <span className="font-mono-meta hidden text-[11px] uppercase tracking-[0.08em] text-[#f5f7f5]/75 tabular-nums md:inline">
+                  {trackEdges.progressPct}%
                 </span>
               </div>
-              <p className="max-w-xs text-[#5f6b65]">
-                {isCs
-                  ? 'Moderní trénink slovní zásoby pro školní třídy, učitele i samostatné studenty.'
-                  : 'Editorial vocabulary training for classrooms, teachers, and independent learners.'}
-              </p>
             </div>
+          </section>
+      </div>
 
-            <div className="space-y-2 text-[#5f6b65]">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#111815]">
-                {isCs ? 'Navigace' : 'Navigation'}
-              </p>
-              <ul className="space-y-1.5">
-                <li>
-                  <a
-                    href="#programs"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToLandingSection('#programs');
-                    }}
-                    className="transition-colors hover:text-[#0e3b2c]"
-                  >
-                    {isCs ? 'Chytré rozestupy & režimy' : 'Smart Spacing & Modes'}
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#facilities"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToLandingSection('#facilities');
-                    }}
-                    className="transition-colors hover:text-[#0e3b2c]"
-                  >
-                    {isCs ? 'Live Aréna & Třídy' : 'Live Arena & Classes'}
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#testimonials"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToLandingSection('#testimonials');
-                    }}
-                    className="transition-colors hover:text-[#0e3b2c]"
-                  >
-                    {isCs ? 'Pro studenty i učitele' : 'Students & Teachers'}
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div className="space-y-2 text-[#5f6b65]">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#111815]">
-                {isCs ? 'Vstup a jazyk' : 'Access & Language'}
-              </p>
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="block text-left font-medium transition-colors hover:text-[#0e3b2c]"
-              >
-                {isCs ? 'Přihlásit se do třídy' : 'Sign in to classroom'}
-              </button>
-              <LayoutGroup id={footerLangGroupId}>
-                <div className="mt-2 inline-flex items-center gap-1 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onChangeLanguage('cs')}
-                    aria-pressed={language === 'cs'}
-                    className={`relative inline-flex min-h-[40px] min-w-[46px] items-center justify-center overflow-hidden rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                      language === 'cs'
-                        ? 'text-[#bef264]'
-                        : 'text-[#5f6b65] hover:text-[#111815]'
-                    }`}
-                  >
-                    {language === 'cs' && (
-                      <SlidingPill
-                        layoutId={`${footerLangGroupId}-pill`}
-                        className="rounded-full bg-[#0e3b2c]"
-                      />
-                    )}
-                    <span className="relative z-10">CZ</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeLanguage('en')}
-                    aria-pressed={language === 'en'}
-                    className={`relative inline-flex min-h-[40px] min-w-[46px] items-center justify-center overflow-hidden rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                      language === 'en'
-                        ? 'text-[#bef264]'
-                        : 'text-[#5f6b65] hover:text-[#111815]'
-                    }`}
-                  >
-                    {language === 'en' && (
-                      <SlidingPill
-                        layoutId={`${footerLangGroupId}-pill`}
-                        className="rounded-full bg-[#0e3b2c]"
-                      />
-                    )}
-                    <span className="relative z-10">EN</span>
-                  </button>
+          {/* ================================================================= */}
+          {/* PART 3 — LANGUAGES & KEY FEATURES                                 */}
+          {/* ================================================================= */}
+          <section
+            id="languages"
+            aria-label={isCs ? 'Jazyky a funkce' : 'Languages and features'}
+            className="avox-lower-botanical w-full scroll-mt-24"
+          >
+            <div className="pb-safe-lg mx-auto max-w-[1400px] px-4 pt-20 pb-12 sm:px-8 sm:pt-28 sm:pb-16">
+              {/* 3A. 3D Floating National Flags Showcase */}
+              <RevealOnScroll index={0}>
+                <div className="avox-light-surface rounded-[1.5rem] p-5 sm:rounded-[1.75rem] sm:p-10">
+                  <LanguageFlagsCluster
+                    language={language}
+                    uiSoundEnabled={uiSoundEnabled}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onOpenLiveGuest={() => setLiveGuestModalOpen(true)}
+                  />
                 </div>
-              </LayoutGroup>
-            </div>
-          </div>
+              </RevealOnScroll>
 
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e6e3] pt-6 text-xs text-[#5f6b65]">
-            <span>
-              © 2026 Avox. {isCs ? 'Všechna práva vyhrazena.' : 'All rights reserved.'}
-            </span>
-            <span>
-              {isCs
-                ? 'Školní třídy · Samouci · Live Aréna'
-                : 'Classrooms · Self-Learners · Live Arena'}
-            </span>
+              {/* 3B. Concise Key Features Grid */}
+              <RevealOnScroll index={1}>
+                <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {keyFeatures.map((feat) => (
+                    <div
+                      key={feat.num}
+                      className="avox-light-surface flex flex-col justify-between rounded-[1.25rem] p-5 transition-colors hover:border-[#10352a]/28"
+                    >
+                      <div className="space-y-2.5">
+                        <span className="font-mono-meta text-xs font-semibold text-[#1d5645]">
+                          {feat.num}
+                        </span>
+                        <h3 className="editorial-display text-lg font-bold text-[#0f2e24]">
+                          {feat.title}
+                        </h3>
+                        <p className="text-sm leading-relaxed text-[#466358]">
+                          {feat.desc}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </RevealOnScroll>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      {/* Closing Full-Width Rounded Emerald CTA Section */}
+      <section
+        ref={closingCtaRef}
+        data-testid="landing-closing-cta"
+        aria-label={isCs ? 'Připraveni procvičovat' : 'Ready to practice'}
+        className="editorial-hero-gradient mt-3 rounded-[24px] px-6 py-14 text-center text-[#f5f7f5] sm:px-10 sm:py-20 md:mt-5 md:rounded-[28px]"
+      >
+        <div className="mx-auto flex max-w-[900px] flex-col items-center">
+          <h2 className="editorial-display text-[clamp(2rem,4.6vw,3.75rem)] font-bold tracking-tight text-[#f5f7f5]">
+            <TextScramble
+              text={isCs ? 'PŘIPRAVENI PROCVIČOVAT?' : 'READY TO PRACTICE?'}
+              trigger={closingVisible}
+              durationMs={760}
+            />
+          </h2>
+
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 min-[460px]:flex-row min-[460px]:flex-wrap">
+            <MagneticButton
+              type="button"
+              onClick={() => {
+                playTone('pop', uiSoundEnabled);
+                setAuthModalOpen(true);
+              }}
+              uiSoundEnabled={uiSoundEnabled}
+              data-testid="landing-closing-signin-btn"
+              className="btn-pill-lime group inline-flex min-h-[48px] items-center justify-center gap-2.5 px-7 text-sm font-semibold shadow-[0_14px_32px_-12px_rgba(184,233,70,0.45)] hover:bg-[#c4f052] whitespace-nowrap"
+            >
+              <span className="btn-text-roll">
+                <span className="btn-text-roll-inner">
+                  <span>{isCs ? 'Přihlásit se' : 'Sign In'}</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                </span>
+              </span>
+            </MagneticButton>
+
+            <MagneticButton
+              type="button"
+              onClick={() => {
+                playTone('pop', uiSoundEnabled);
+                setLiveGuestModalOpen(true);
+              }}
+              uiSoundEnabled={uiSoundEnabled}
+              data-testid="landing-closing-live-btn"
+              className="group inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-full border border-white/20 bg-white/[0.08] px-6 text-sm font-semibold text-[#f5f7f5] transition-colors hover:border-white/35 hover:bg-white/[0.15] whitespace-nowrap"
+            >
+              <Radio className="h-4 w-4 text-[#7ce8a8]" aria-hidden="true" />
+              <span className="btn-text-roll">
+                <span className="btn-text-roll-inner">
+                  {isCs ? 'Live Aréna' : 'Live Arena'}
+                </span>
+              </span>
+            </MagneticButton>
           </div>
+        </div>
+
+        {/* Quiet Single-Line Copyright Footer */}
+        <footer className="font-mono-meta mx-auto mt-14 flex max-w-[1400px] flex-wrap items-center justify-between gap-2 border-t border-white/12 pt-5 text-[11px] uppercase tracking-[0.06em] text-[#f5f7f5]/65">
+          <span>
+            © 2026 Avox. {isCs ? 'Všechna práva vyhrazena.' : 'All rights reserved.'}
+          </span>
+          <span>
+            {isCs
+              ? 'Školní třídy · Samouci · Live Aréna'
+              : 'Classrooms · Self-Learners · Live Arena'}
+          </span>
         </footer>
-      </main>
+      </section>
 
       {/* Auth Modal */}
       <AnimatePresence>
@@ -1654,20 +1492,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.2, ease: SPRING_EASE }}
             role="dialog"
             aria-modal="true"
             aria-label={t.auth.signIn}
             onClick={(e) => {
               if (e.target === e.currentTarget) setAuthModalOpen(false);
             }}
-            className="perspective-1200 fixed inset-0 z-[180] flex items-center justify-center overflow-y-auto bg-[#0e3b2c]/60 p-4 backdrop-blur-sm"
+            className="perspective-1200 fixed inset-0 z-[180] flex items-center justify-center overflow-y-auto bg-[#0d2b22]/65 p-4 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, rotateX: 8, y: 14 }}
-              animate={{ opacity: 1, scale: 1, rotateX: 0, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, rotateX: 6, y: 8 }}
-              transition={{ type: 'spring', stiffness: 310, damping: 26 }}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8 }}
+              transition={{ duration: 0.28, ease: SPRING_EASE }}
               className="w-full max-w-[440px]"
             >
               <AuthScreen
@@ -1697,7 +1535,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.2, ease: SPRING_EASE }}
             role="dialog"
             aria-modal="true"
             aria-label={t.liveArena.title}

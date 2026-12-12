@@ -6,6 +6,7 @@ import {
   Clock,
   Flame,
   LogOut,
+  QrCode,
   Send,
   Sparkles,
   Trophy,
@@ -34,6 +35,8 @@ import {
 } from '../utils/liveArenaEngine';
 import { isSafeImageUrl } from '../utils/learningEngine';
 import { playTone, speakWord, stopSpeech } from '../utils/sound';
+import { LobbyMiniGames } from './LobbyMiniGames';
+import { QrCodeSvg } from './QrCodeSvg';
 
 interface LivePlayerViewProps {
   initialSession: LiveSession;
@@ -70,6 +73,7 @@ export const LivePlayerView: React.FC<LivePlayerViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [remainingMs, setRemainingMs] = useState(0);
+  const [showLobbyQr, setShowLobbyQr] = useState(false);
 
   const syncedMistakesRef = useRef(false);
   const lastFeedbackQuestionRef = useRef<number>(-1);
@@ -395,27 +399,69 @@ export const LivePlayerView: React.FC<LivePlayerViewProps> = ({
 
   // ---------- Phase: LOBBY ----------
   if (session.status === 'LOBBY') {
+    const formattedPin = `${session.pin.slice(0, 3)} ${session.pin.slice(3)}`;
+    const playerJoinUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/?live=${session.pin}`
+        : `/?live=${session.pin}`;
+
     return (
-      <section data-testid="live-player-lobby" className="mx-auto max-w-lg">
+      <section data-testid="live-player-lobby" className="mx-auto max-w-2xl">
         {headerBar}
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="editorial-hero-gradient rounded-[2rem] p-8 text-center text-white shadow-sm"
+          className="editorial-hero-gradient rounded-[2rem] p-6 text-center text-[#f5f7f5] shadow-sm sm:p-8"
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-xs font-bold text-[#bef264]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-xs font-bold text-[#b8e946]">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{session.title}</span>
           </span>
           <h3 className="mt-4 text-3xl font-extrabold text-white">
             {t.liveArena.playerWaitTitle}
           </h3>
-          <p className="mt-2 text-sm text-white/80">{t.liveArena.playerWaitHint}</p>
-          <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold text-white tabular-nums">
-            <span className="presence-live-dot h-2 w-2 rounded-full" aria-hidden="true" />
-            <span>{t.liveArena.playersConnected(standings.length)}</span>
+          <p className="mt-2 text-sm text-[#f5f7f5]/80">{t.liveArena.playerWaitHint}</p>
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold text-white tabular-nums">
+              <span className="presence-live-dot h-2 w-2 rounded-full" aria-hidden="true" />
+              <span>{t.liveArena.playersConnected(standings.length)}</span>
+            </div>
+
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-bold text-[#b8e946] tabular-nums">
+              <span>PIN: {formattedPin}</span>
+            </div>
+
+            <button
+              type="button"
+              data-testid="player-lobby-qr-toggle"
+              onClick={() => setShowLobbyQr((prev) => !prev)}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-bold text-white transition-colors hover:bg-white/20"
+            >
+              <QrCode className="h-3.5 w-3.5 text-[#7ce8a8]" aria-hidden="true" />
+              <span>{showLobbyQr ? t.liveArena.hideQrBtn : t.liveArena.showQrBtn}</span>
+            </button>
           </div>
+
+          {showLobbyQr && (
+            <div className="mt-5 flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/10 p-4">
+              <QrCodeSvg
+                value={playerJoinUrl}
+                label={`QR ${session.pin}`}
+                sizeClassName="h-36 w-36"
+              />
+              <p className="text-xs text-[#f5f7f5]/80">{t.liveArena.scanToJoin}</p>
+            </div>
+          )}
         </motion.div>
+
+        <LobbyMiniGames
+          active={session.status === 'LOBBY'}
+          vocabItems={knownVocabItems}
+          packageId={session.packageId}
+          soundEnabled={soundEnabled}
+          t={t}
+        />
       </section>
     );
   }

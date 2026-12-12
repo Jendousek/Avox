@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Clock,
@@ -37,6 +37,8 @@ import {
 import {
   canHostLivePackage,
   DEFAULT_LIVE_SETTINGS,
+  resolveLiveArenaCreateErrorMessage,
+  resolveLiveArenaJoinErrorMessage,
   sanitizeLiveSettings,
 } from '../utils/liveArenaEngine';
 import { deduplicateVocabItems, isSafeImageUrl } from '../utils/learningEngine';
@@ -119,18 +121,26 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
   const [allowLateJoin, setAllowLateJoin] = useState(true);
   const [autoPlayAudio, setAutoPlayAudio] = useState(true);
   const [creatingRoom, setCreatingRoom] = useState(false);
-  const [hostError, setHostError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const creatingRoomRef = useRef(false);
+  const activeHostRef = useRef(false);
+  const activePlayerRef = useRef(false);
+  activeHostRef.current = Boolean(activeHost);
+  activePlayerRef.current = Boolean(activePlayer);
 
   // Sync external initialPackageId / initialPin changes
   useEffect(() => {
     if (initialPin) {
       setPinInput(initialPin.replace(/\D/g, '').slice(0, 6));
+      setJoinError(null);
     }
   }, [initialPin]);
 
   useEffect(() => {
     if (initialPackageId && hostablePackages.some((p) => p.id === initialPackageId)) {
       setSelectedPackageId(initialPackageId);
+      setCreateError(null);
     } else if (!selectedPackageId && hostablePackages[0]?.id) {
       setSelectedPackageId(hostablePackages[0].id);
     }
@@ -142,16 +152,28 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
     }
   }, [currentUser?.displayName, nicknameInput]);
 
-  // Restore stored host/player seat from sessionStorage on mount
+  // Restore stored host/player seat from sessionStorage on mount (never interrupting active/creating rooms)
   useEffect(() => {
+    if (creatingRoomRef.current || activeHostRef.current || activePlayerRef.current) {
+      return;
+    }
+
     let cancelled = false;
     const checkStored = async () => {
       const hostSeat = readStoredHostSeat();
       if (hostSeat && currentUser && hostSeat.hostUserId === currentUser.id) {
         const snap = await fetchLiveSessionSnapshot(hostSeat.sessionId);
-        if (!cancelled && snap.session && snap.session.status !== 'CLOSED') {
+        if (
+          !cancelled &&
+          !creatingRoomRef.current &&
+          !activeHostRef.current &&
+          snap.session &&
+          snap.session.status !== 'CLOSED'
+        ) {
           const qs = await fetchHostQuestionsForSession(hostSeat.sessionId);
-          if (!cancelled) {
+          if (!cancelled && !creatingRoomRef.current && !activeHostRef.current) {
+            setJoinError(null);
+            setCreateError(null);
             setActiveHost({ session: snap.session, questions: qs });
             return;
           }
@@ -163,11 +185,19 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
       const playerSeat = readStoredPlayerSeat();
       if (playerSeat) {
         const snap = await fetchLiveSessionSnapshot(playerSeat.sessionId);
-        if (!cancelled && snap.session && snap.session.status !== 'CLOSED') {
+        if (
+          !cancelled &&
+          !creatingRoomRef.current &&
+          !activeHostRef.current &&
+          !activePlayerRef.current &&
+          snap.session &&
+          snap.session.status !== 'CLOSED'
+        ) {
           const me = snap.players.find((p) => p.id === playerSeat.playerId);
           if (me && !me.isKicked) {
             // Auto-restore if URL PIN matches active seat or no explicit new PIN provided
             if (!initialPin || initialPin === snap.session.pin) {
+              setJoinError(null);
               setActivePlayer({
                 session: snap.session,
                 player: me,
@@ -214,32 +244,6 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
     [selectedItems]
   );
 
-  const mapErrorMessage = (err: unknown): string => {
-    const code = err instanceof LiveArenaError ? err.code : 'unknown';
-    switch (code) {
-      case 'pin_invalid':
-        return t.liveArena.errors.pinInvalid;
-      case 'nickname_required':
-        return t.liveArena.errors.nicknameRequired;
-      case 'session_not_found':
-        return t.liveArena.errors.sessionNotFound;
-      case 'session_closed':
-        return t.liveArena.errors.sessionClosed;
-      case 'late_join_locked':
-        return t.liveArena.errors.lateJoinLocked;
-      case 'already_kicked':
-        return t.liveArena.errors.alreadyKicked;
-      case 'duplicate_nickname':
-        return t.liveArena.errors.duplicateNickname;
-      case 'unauthorized_host':
-        return t.liveArena.errors.unauthorizedHost;
-      case 'empty_set':
-        return t.liveArena.emptySetError;
-      default:
-        return t.liveArena.errors.sessionNotFound;
-    }
-  };
-
   const handleJoinSubmit = async (ev: React.FormEvent) => {
     ev.preventDefault();
     if (joining) return;
@@ -253,19 +257,30 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
         existingSeat,
         authUserId: currentUser?.id ?? null,
       });
+      setJoinError(null);
       setActivePlayer(result);
       setRejoinCandidate(null);
     } catch (err) {
-      setJoinError(mapErrorMessage(err));
+      const code = err instanceof LiveArenaError ? err.code : 'unknown';
+      setJoinError(
+        resolveLiveArenaJoinErrorMessage(
+          code,
+          t.liveArena.errors,
+          t.liveArena.emptySetError
+        )
+      );
     } finally {
       setJoining(false);
     }
   };
 
   const handleCreateRoom = async (pkgOverride?: VocabPackage) => {
-    if (!currentUser || creatingRoom) return;
+    if (!currentUser || creatingRoomRef.current) return;
     const pkg = pkgOverride ?? selectedPkg;
-    if (!pkg) return;
+    if (!pkg) {
+      setCreateError(t.liveArena.errors.packageNotFound);
+      return;
+    }
 
     const cls = pkg.classId
       ? classes.find((c) => c.id === pkg.classId) ?? null
@@ -276,21 +291,20 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
         .sort((a, b) => a.position - b.position)
     );
     if (pkgItems.length === 0) {
-      setHostError(t.liveArena.emptySetError);
+      setCreateError(t.liveArena.emptySetError);
       return;
     }
 
-    setHostError(null);
+    creatingRoomRef.current = true;
+    setCreateError(null);
     setCreatingRoom(true);
     try {
       const effectiveCount =
-        questionLimit <= 0
-          ? pkgItems.length
-          : Math.min(questionLimit, Math.max(pkgItems.length, questionLimit));
+        questionLimit <= 0 ? pkgItems.length : Math.min(questionLimit, pkgItems.length);
       const settings = sanitizeLiveSettings(
         {
           timerSeconds,
-          questionCount: questionLimit === 0 ? pkgItems.length : effectiveCount,
+          questionCount: effectiveCount,
           enabledTypes,
           allowLateJoin,
           autoPlayAudio,
@@ -305,15 +319,30 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
         items: pkgItems,
         settings,
       });
+      if (!created?.session?.id || !created?.session?.pin) {
+        throw new LiveArenaError('create_failed');
+      }
+      setCreateError(null);
+      setJoinError(null);
+      setRejoinCandidate(null);
       setActiveHost(created);
     } catch (err) {
-      setHostError(mapErrorMessage(err));
+      const code = err instanceof LiveArenaError ? err.code : 'create_failed';
+      setCreateError(
+        resolveLiveArenaCreateErrorMessage(
+          code,
+          t.liveArena.errors,
+          t.liveArena.emptySetError
+        )
+      );
     } finally {
+      creatingRoomRef.current = false;
       setCreatingRoom(false);
     }
   };
 
   const toggleType = (qType: LiveQuestionType) => {
+    setCreateError(null);
     setEnabledTypes((prev) => {
       if (prev.includes(qType)) {
         if (prev.length === 1) return prev;
@@ -334,11 +363,14 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
         t={t}
         onExitHost={() => {
           writeStoredHostSeat(null);
+          setCreateError(null);
           setActiveHost(null);
         }}
         onPlayAgain={(prevSession) => {
           const pkg = packages.find((p) => p.id === prevSession.packageId);
           writeStoredHostSeat(null);
+          setCreateError(null);
+          setJoinError(null);
           setActiveHost(null);
           if (pkg) {
             void handleCreateRoom(pkg);
@@ -518,9 +550,10 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
                   inputMode="numeric"
                   maxLength={6}
                   value={pinInput}
-                  onChange={(e) =>
-                    setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))
-                  }
+                  onChange={(e) => {
+                    setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (joinError) setJoinError(null);
+                  }}
                   placeholder={t.liveArena.pinPlaceholder}
                   className="w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] py-3.5 pl-10 pr-4 text-xl font-extrabold tracking-[0.2em] text-[#111815] tabular-nums placeholder:font-normal placeholder:tracking-normal placeholder:text-[#5f6b65] focus:border-[#0e3b2c] focus:bg-white focus:outline-none"
                 />
@@ -540,7 +573,10 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
                 type="text"
                 maxLength={24}
                 value={nicknameInput}
-                onChange={(e) => setNicknameInput(e.target.value)}
+                onChange={(e) => {
+                  setNicknameInput(e.target.value);
+                  if (joinError) setJoinError(null);
+                }}
                 placeholder={t.liveArena.nicknamePlaceholder}
                 className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3 text-base font-semibold text-[#111815] placeholder:text-[#5f6b65] focus:border-[#0e3b2c] focus:bg-white focus:outline-none"
               />
@@ -605,7 +641,10 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
                     id="live-package-select"
                     data-testid="live-host-package-select"
                     value={selectedPackageId}
-                    onChange={(e) => setSelectedPackageId(e.target.value)}
+                    onChange={(e) => {
+                      setSelectedPackageId(e.target.value);
+                      if (createError) setCreateError(null);
+                    }}
                     className="mt-1.5 w-full rounded-2xl border border-[#e2e6e3] bg-[#f5f6f4] px-4 py-3 text-sm font-bold text-[#111815] focus:border-[#0e3b2c] focus:bg-white focus:outline-none"
                   >
                     {hostablePackages.map((pkg) => {
@@ -722,9 +761,13 @@ export const LiveArenaHub: React.FC<LiveArenaHubProps> = ({
                   </button>
                 </div>
 
-                {hostError && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-                    {hostError}
+                {createError && (
+                  <div
+                    data-testid="live-host-create-error"
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700"
+                  >
+                    {createError}
                   </div>
                 )}
 

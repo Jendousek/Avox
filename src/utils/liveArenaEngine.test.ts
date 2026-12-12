@@ -5,13 +5,17 @@ import {
   buildLiveQuestionDeck,
   buildWordsToReview,
   canHostLivePackage,
+  classifyLiveArenaRpcError,
   computeOptionDistribution,
   DEFAULT_LIVE_SETTINGS,
   evaluateLiveAnswer,
   generateLivePin,
+  resolveLiveArenaCreateErrorMessage,
+  resolveLiveArenaJoinErrorMessage,
   shouldAutoPlayPromptAudio,
   sortLiveStandings,
   toPublicLiveQuestion,
+  type LiveArenaErrorMessages,
 } from './liveArenaEngine.ts';
 
 const SAMPLE_ITEMS: VocabItem[] = [
@@ -332,3 +336,97 @@ test('generateLivePin returns a 6-digit string not colliding with active PINs', 
   assert.match(pin, /^\d{6}$/);
   assert.notEqual(pin, '123456');
 });
+
+const MOCK_ERRORS: LiveArenaErrorMessages = {
+  pinInvalid: 'Zadejte platný 6místný PIN kód.',
+  nicknameRequired: 'Zadejte svou přezdívku.',
+  sessionNotFound: 'Živá místnost s tímto PIN kódem nebyla nalezena.',
+  sessionClosed: 'Tato hra již byla ukončena.',
+  lateJoinLocked: 'Hra již běží.',
+  alreadyKicked: 'Odebrán.',
+  duplicateNickname: 'Přezdívka obsazená.',
+  unauthorizedHost: 'Pouze učitel.',
+  roundClosed: 'Kolo uzavřeno.',
+  createFailed: 'Nepodařilo se vytvořit živou místnost. Zkuste to prosím znovu.',
+  packageNotFound: 'Vybraný balíček slovíček nebyl nalezen.',
+  serviceUnavailable: 'Služba Live Arény není na serveru ještě aktivní.',
+  joinFailed: 'Nepodařilo se připojit k živé místnosti.',
+};
+
+test('classifyLiveArenaRpcError never maps create-room errors to session_not_found or pin_invalid', () => {
+  assert.equal(
+    classifyLiveArenaRpcError(new Error('Vocabulary package not found.'), 'create').code,
+    'package_not_found'
+  );
+  assert.equal(
+    classifyLiveArenaRpcError(
+      { code: 'PGRST202', message: 'Could not find the function public.create_live_session in the schema cache' },
+      'create'
+    ).code,
+    'service_unavailable'
+  );
+  assert.equal(
+    classifyLiveArenaRpcError(new Error('Authentication required to host a Live Arena room.'), 'create').code,
+    'unauthorized_host'
+  );
+  assert.equal(
+    classifyLiveArenaRpcError(new Error('Cannot start Live Arena with an empty vocabulary set.'), 'create').code,
+    'empty_set'
+  );
+  assert.equal(
+    classifyLiveArenaRpcError(new Error('Unexpected database timeout'), 'create').code,
+    'create_failed'
+  );
+  assert.equal(
+    classifyLiveArenaRpcError(new Error('Record not found'), 'create').code,
+    'create_failed'
+  );
+});
+
+test('classifyLiveArenaRpcError maps join-room PIN lookup errors accurately', () => {
+  assert.equal(
+    classifyLiveArenaRpcError(new Error('Live místnost s tímto PIN kódem nebyla nalezena.'), 'join').code,
+    'session_not_found'
+  );
+  assert.equal(
+    classifyLiveArenaRpcError(new Error('Zadejte platný 6místný PIN kód.'), 'join').code,
+    'pin_invalid'
+  );
+  assert.equal(
+    classifyLiveArenaRpcError(new Error('That nickname is already taken.'), 'join').code,
+    'duplicate_nickname'
+  );
+});
+
+test('resolveLiveArenaCreateErrorMessage never displays PIN sessionNotFound message', () => {
+  const codes = [
+    'session_not_found',
+    'pin_invalid',
+    'unknown',
+    'create_failed',
+    'package_not_found',
+    'service_unavailable',
+    'unauthorized_host',
+    'empty_set',
+  ] as const;
+
+  for (const code of codes) {
+    const msg = resolveLiveArenaCreateErrorMessage(code, MOCK_ERRORS, 'Prázdná sada');
+    assert.notEqual(msg, MOCK_ERRORS.sessionNotFound);
+    assert.notEqual(msg, MOCK_ERRORS.pinInvalid);
+  }
+
+  assert.equal(
+    resolveLiveArenaCreateErrorMessage('service_unavailable', MOCK_ERRORS, 'Prázdná sada'),
+    MOCK_ERRORS.serviceUnavailable
+  );
+  assert.equal(
+    resolveLiveArenaCreateErrorMessage('package_not_found', MOCK_ERRORS, 'Prázdná sada'),
+    MOCK_ERRORS.packageNotFound
+  );
+  assert.equal(
+    resolveLiveArenaJoinErrorMessage('session_not_found', MOCK_ERRORS, 'Prázdná sada'),
+    MOCK_ERRORS.sessionNotFound
+  );
+});
+

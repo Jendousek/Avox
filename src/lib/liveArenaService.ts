@@ -15,28 +15,20 @@ import type {
 import {
   buildLiveQuestionDeck,
   canHostLivePackage,
+  classifyLiveArenaRpcError,
   computeOptionDistribution,
   evaluateLiveAnswer,
   generateLivePin,
   sanitizeLiveSettings,
   sortLiveStandings,
   toPublicLiveQuestion,
+  type LiveArenaErrorCode,
+  type LiveArenaOperationContext,
 } from '../utils/liveArenaEngine';
 import { isOwnerEmail } from '../utils/roles';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-export type LiveArenaErrorCode =
-  | 'pin_invalid'
-  | 'nickname_required'
-  | 'session_not_found'
-  | 'session_closed'
-  | 'late_join_locked'
-  | 'already_kicked'
-  | 'duplicate_nickname'
-  | 'unauthorized_host'
-  | 'round_closed'
-  | 'empty_set'
-  | 'unknown';
+export type { LiveArenaErrorCode };
 
 export class LiveArenaError extends Error {
   code: LiveArenaErrorCode;
@@ -148,6 +140,13 @@ async function hashToken(token: string): Promise<string> {
   return `fnv-${(hash >>> 0).toString(16)}`;
 }
 
+let memoryStore: LocalArenaStore = {
+  sessions: {},
+  questionsBySession: {},
+  playersBySession: {},
+  answersBySession: {},
+};
+
 function readLocalStore(): LocalArenaStore {
   const empty: LocalArenaStore = {
     sessions: {},
@@ -155,10 +154,10 @@ function readLocalStore(): LocalArenaStore {
     playersBySession: {},
     answersBySession: {},
   };
-  if (typeof localStorage === 'undefined') return empty;
+  if (typeof localStorage === 'undefined') return memoryStore;
   try {
     const raw = localStorage.getItem(LOCAL_STORE_KEY);
-    if (!raw) return empty;
+    if (!raw) return memoryStore;
     const parsed = JSON.parse(raw) as Partial<LocalArenaStore>;
     const nowMs = Date.now();
     const sessions: Record<string, LiveSession> = {};
@@ -167,64 +166,35 @@ function readLocalStore(): LocalArenaStore {
         sessions[id] = sess;
       }
     }
-    return {
+    const nextStore: LocalArenaStore = {
       sessions,
       questionsBySession: parsed.questionsBySession ?? {},
       playersBySession: parsed.playersBySession ?? {},
       answersBySession: parsed.answersBySession ?? {},
     };
+    memoryStore = nextStore;
+    return nextStore;
   } catch {
-    return empty;
+    return memoryStore ?? empty;
   }
 }
 
 function writeLocalStore(store: LocalArenaStore): void {
+  memoryStore = store;
   if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(store));
   } catch {
-    // Ignore quota errors
+    // Keep memoryStore active even if localStorage quota is restricted
   }
 }
 
-function mapRpcError(err: unknown): LiveArenaError {
-  const msg =
-    err instanceof Error
-      ? err.message
-      : typeof err === 'object' && err && 'message' in err
-        ? String((err as { message: unknown }).message)
-        : String(err);
-  const lower = msg.toLowerCase();
-
-  if (lower.includes('forbidden') || lower.includes('only teachers') || lower.includes('only the room host')) {
-    return new LiveArenaError('unauthorized_host', msg);
-  }
-  if (lower.includes('empty vocabulary')) {
-    return new LiveArenaError('empty_set', msg);
-  }
-  if (lower.includes('valid 6-digit pin')) {
-    return new LiveArenaError('pin_invalid', msg);
-  }
-  if (lower.includes('nickname')) {
-    if (lower.includes('already taken')) return new LiveArenaError('duplicate_nickname', msg);
-    return new LiveArenaError('nickname_required', msg);
-  }
-  if (lower.includes('already closed') || lower.includes('has closed')) {
-    return new LiveArenaError('session_closed', msg);
-  }
-  if (lower.includes('already started') || lower.includes('late join')) {
-    return new LiveArenaError('late_join_locked', msg);
-  }
-  if (lower.includes('removed') || lower.includes('kicked')) {
-    return new LiveArenaError('already_kicked', msg);
-  }
-  if (lower.includes('round') || lower.includes('expired') || lower.includes('already submitted')) {
-    return new LiveArenaError('round_closed', msg);
-  }
-  if (lower.includes('not found')) {
-    return new LiveArenaError('session_not_found', msg);
-  }
-  return new LiveArenaError('unknown', msg);
+function mapRpcError(
+  err: unknown,
+  context: LiveArenaOperationContext
+): LiveArenaError {
+  const { code, message } = classifyLiveArenaRpcError(err, context);
+  return new LiveArenaError(code, message);
 }
 
 // ---------- Per-tab Seat & Host Persistence (sessionStorage) ----------
@@ -375,8 +345,15 @@ export async function createLiveSession(params: {
       p_settings: sanitizedSettings,
       p_questions: deck,
     });
-    if (error) throw mapRpcError(error);
-    const session = mapDbSession(data as Record<string, unknown>);
+    if (error) throw mapRpcError(error, 'create');
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || typeof row !== 'object' || !('id' in row) || !('pin' in row)) {
+      throw new LiveArenaError('create_failed', 'Missing created live session payload');
+    }
+    const session = mapDbSession(row as Record<string, unknown>);
+    if (!session.id || !session.pin) {
+      throw new LiveArenaError('create_failed', 'Incomplete live session payload');
+    }
     writeStoredHostSeat({
       sessionId: session.id,
       pin: session.pin,
@@ -465,7 +442,7 @@ export async function joinLiveSession(params: {
       p_existing_player_id: canTryRejoin?.playerId ?? null,
       p_player_token: canTryRejoin?.playerToken ?? null,
     });
-    if (error) throw mapRpcError(error);
+    if (error) throw mapRpcError(error, 'join');
     const payload = data as {
       session: Record<string, unknown>;
       player: Record<string, unknown>;
@@ -588,7 +565,7 @@ export async function hostAdvanceLiveSession(params: {
       p_action: action,
       p_expected_index: expectedIndex,
     });
-    if (error) throw mapRpcError(error);
+    if (error) throw mapRpcError(error, 'host');
     const updated = mapDbSession(data as Record<string, unknown>);
     if (updated.status === 'CLOSED') {
       writeStoredHostSeat(null);
@@ -744,7 +721,7 @@ export async function hostKickLivePlayer(params: {
       p_session_id: sessionId,
       p_player_id: playerId,
     });
-    if (error) throw mapRpcError(error);
+    if (error) throw mapRpcError(error, 'host');
     return;
   }
 
@@ -786,7 +763,7 @@ export async function submitLiveAnswer(params: {
       p_option_index: optionIndex,
       p_text: text,
     });
-    if (error) throw mapRpcError(error);
+    if (error) throw mapRpcError(error, 'answer');
     const payload = data as {
       answer: Record<string, unknown>;
       player: Record<string, unknown>;

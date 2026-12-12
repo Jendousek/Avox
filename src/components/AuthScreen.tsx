@@ -107,12 +107,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   const authCard = (
     <div
-      className={`mx-auto w-full max-w-[440px] rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-5 text-[#111815] shadow-2xl shadow-[#0e3b2c]/15 sm:p-8 ${
+      className={`mx-auto w-full max-w-[440px] rounded-[1.5rem] border border-[#0e3b2c]/16 bg-[#ffffff] p-5 text-[#111815] sm:p-8 ${
         modalMode ? 'max-h-[90dvh] overflow-y-auto' : ''
       }`}
     >
       {modalMode && (
-        <div className="mb-5 flex items-center justify-between border-b border-[#e2e6e3] pb-4">
+        <div className="mb-5 flex items-center justify-between border-b border-[#0e3b2c]/12 pb-4">
           <div className="flex items-center gap-2.5">
             <AvoxLogo variant="dark" className="h-7 w-7" />
             <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#0e3b2c]">
@@ -228,7 +228,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             transition={CONTENT_SLIDE_TRANSITION}
           >
             <div className="mb-6">
-              <h2 className="text-2xl font-bold tracking-tight text-[#111815] sm:text-3xl">
+              <h2 className="editorial-display text-2xl font-bold text-[#111815] sm:text-3xl">
                 {isCs ? 'Vstup do třídy' : 'Enter Classroom'}
               </h2>
               <p className="mt-1 text-sm text-[#5f6b65]">
@@ -415,8 +415,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </AnimatePresence>
 
       {!isRemoteSupabase && !forgotMode && (
-        <div className="mt-6 border-t border-[#e2e6e3] pt-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5f6b65]">
+        <div className="mt-6 border-t border-[#0e3b2c]/12 pt-5">
+          <p className="editorial-label text-[#5f6b65]">
             {t.auth.previewAccounts}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -446,7 +446,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   return (
     <div className="editorial-stage pb-safe-lg flex min-h-[100dvh] flex-col p-2 sm:p-3">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between border-b border-[#e2e6e3] px-4 py-4 sm:px-6">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between border-b border-[#0e3b2c]/12 px-4 py-4 sm:px-6">
         <div className="flex items-center gap-2.5">
           <AvoxLogo variant="dark" className="h-7 w-7" />
           <span className="text-sm font-bold uppercase tracking-[0.18em] text-[#0e3b2c]">
@@ -456,7 +456,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         <LayoutGroup id={authLangGroupId}>
           <div
-            className="flex items-center gap-1 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5"
+            className="flex items-center gap-1 rounded-full border border-[#0e3b2c]/12 bg-[#f5f6f4] p-0.5"
             role="group"
             aria-label={t.settings.language}
           >
@@ -503,23 +503,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-10 sm:px-6">
         <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-6">
-            <h1 className="text-4xl font-bold leading-[1.06] tracking-tight text-[#111815] sm:text-6xl">
+            <h1 className="editorial-display text-4xl font-bold text-[#111815] sm:text-6xl">
               {t.auth.heroTitle}
             </h1>
             <p className="max-w-lg text-base leading-relaxed text-[#5f6b65]">
               {t.auth.heroSubtitle}
             </p>
-            <div className="grid grid-cols-3 gap-6 border-t border-[#e2e6e3] pt-6">
+            <div className="grid grid-cols-3 gap-6 border-t border-[#0e3b2c]/12 pt-6">
               <div>
-                <p className="tabular-nums text-2xl font-bold text-[#0e3b2c]">8</p>
+                <p className="font-mono-meta text-2xl font-bold text-[#0e3b2c]">8</p>
                 <p className="mt-1 text-xs text-[#5f6b65]">{t.auth.statModes}</p>
               </div>
               <div>
-                <p className="tabular-nums text-2xl font-bold text-[#7c3aed]">3×</p>
+                <p className="font-mono-meta text-2xl font-bold text-[#7c3aed]">3×</p>
                 <p className="mt-1 text-xs text-[#5f6b65]">{t.auth.statFreeze}</p>
               </div>
               <div>
-                <p className="tabular-nums text-2xl font-bold text-[#15803d]">PWA</p>
+                <p className="font-mono-meta text-2xl font-bold text-[#15803d]">PWA</p>
                 <p className="mt-1 text-xs text-[#5f6b65]">{t.auth.statPwa}</p>
               </div>
             </div>

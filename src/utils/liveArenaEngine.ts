@@ -499,3 +499,176 @@ export function buildWordsToReview(
     .filter((w) => w.missCount > 0)
     .sort((a, b) => b.missCount - a.missCount || a.term.localeCompare(b.term));
 }
+
+export type LiveArenaErrorCode =
+  | 'pin_invalid'
+  | 'nickname_required'
+  | 'session_not_found'
+  | 'session_closed'
+  | 'late_join_locked'
+  | 'already_kicked'
+  | 'duplicate_nickname'
+  | 'unauthorized_host'
+  | 'round_closed'
+  | 'empty_set'
+  | 'package_not_found'
+  | 'service_unavailable'
+  | 'create_failed'
+  | 'unknown';
+
+export type LiveArenaOperationContext = 'create' | 'join' | 'host' | 'answer';
+
+export interface LiveArenaErrorMessages {
+  pinInvalid: string;
+  nicknameRequired: string;
+  sessionNotFound: string;
+  sessionClosed: string;
+  lateJoinLocked: string;
+  alreadyKicked: string;
+  duplicateNickname: string;
+  unauthorizedHost: string;
+  roundClosed: string;
+  createFailed: string;
+  packageNotFound: string;
+  serviceUnavailable: string;
+  joinFailed: string;
+}
+
+export function extractLiveArenaErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err && 'message' in err) {
+    return String((err as { message: unknown }).message);
+  }
+  return String(err);
+}
+
+/**
+ * Classifies RPC/service errors strictly within the operation context so room
+ * creation failures never get mislabeled as PIN lookup failures ("session_not_found").
+ */
+export function classifyLiveArenaRpcError(
+  err: unknown,
+  context: LiveArenaOperationContext = 'join'
+): { code: LiveArenaErrorCode; message: string } {
+  const msg = extractLiveArenaErrorMessage(err);
+  const lower = msg.toLowerCase();
+  const codeField =
+    typeof err === 'object' && err && 'code' in err
+      ? String((err as { code: unknown }).code).toLowerCase()
+      : '';
+
+  if (
+    lower.includes('could not find the function') ||
+    lower.includes('schema cache') ||
+    lower.includes('does not exist') ||
+    codeField === 'pgrst202' ||
+    codeField === '42883' ||
+    codeField === '42p01'
+  ) {
+    return { code: 'service_unavailable', message: msg };
+  }
+
+  if (
+    lower.includes('authentication required') ||
+    lower.includes('not authenticated') ||
+    lower.includes('forbidden') ||
+    lower.includes('only teachers') ||
+    lower.includes('only the room host')
+  ) {
+    return { code: 'unauthorized_host', message: msg };
+  }
+
+  if (lower.includes('empty vocabulary')) {
+    return { code: 'empty_set', message: msg };
+  }
+
+  if (lower.includes('vocabulary package not found')) {
+    return { code: 'package_not_found', message: msg };
+  }
+
+  if (context === 'create') {
+    return { code: 'create_failed', message: msg };
+  }
+
+  if (lower.includes('valid 6-digit pin') || lower.includes('platný 6místný pin')) {
+    return { code: 'pin_invalid', message: msg };
+  }
+  if (lower.includes('nickname') || lower.includes('přezdívk')) {
+    if (lower.includes('already taken') || lower.includes('obsazen')) {
+      return { code: 'duplicate_nickname', message: msg };
+    }
+    return { code: 'nickname_required', message: msg };
+  }
+  if (
+    lower.includes('already closed') ||
+    lower.includes('has closed') ||
+    lower.includes('ukončena')
+  ) {
+    return { code: 'session_closed', message: msg };
+  }
+  if (lower.includes('already started') || lower.includes('late join')) {
+    return { code: 'late_join_locked', message: msg };
+  }
+  if (lower.includes('removed') || lower.includes('kicked') || lower.includes('odebrán')) {
+    return { code: 'already_kicked', message: msg };
+  }
+  if (lower.includes('round') || lower.includes('expired') || lower.includes('already submitted')) {
+    return { code: 'round_closed', message: msg };
+  }
+  if (lower.includes('not found') || lower.includes('nebyla nalezena')) {
+    return { code: 'session_not_found', message: msg };
+  }
+  return { code: 'unknown', message: msg };
+}
+
+export function resolveLiveArenaJoinErrorMessage(
+  code: LiveArenaErrorCode,
+  errors: LiveArenaErrorMessages,
+  emptySetError: string
+): string {
+  switch (code) {
+    case 'pin_invalid':
+      return errors.pinInvalid;
+    case 'nickname_required':
+      return errors.nicknameRequired;
+    case 'session_not_found':
+      return errors.sessionNotFound;
+    case 'session_closed':
+      return errors.sessionClosed;
+    case 'late_join_locked':
+      return errors.lateJoinLocked;
+    case 'already_kicked':
+      return errors.alreadyKicked;
+    case 'duplicate_nickname':
+      return errors.duplicateNickname;
+    case 'unauthorized_host':
+      return errors.unauthorizedHost;
+    case 'empty_set':
+      return emptySetError;
+    case 'service_unavailable':
+      return errors.serviceUnavailable;
+    default:
+      return errors.joinFailed;
+  }
+}
+
+export function resolveLiveArenaCreateErrorMessage(
+  code: LiveArenaErrorCode,
+  errors: LiveArenaErrorMessages,
+  emptySetError: string
+): string {
+  switch (code) {
+    case 'unauthorized_host':
+      return errors.unauthorizedHost;
+    case 'empty_set':
+      return emptySetError;
+    case 'package_not_found':
+      return errors.packageNotFound;
+    case 'service_unavailable':
+      return errors.serviceUnavailable;
+    case 'create_failed':
+    default:
+      return errors.createFailed;
+  }
+}
+

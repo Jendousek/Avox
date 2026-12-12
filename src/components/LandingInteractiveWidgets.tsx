@@ -83,8 +83,8 @@ export const MagneticButton: React.FC<MagneticButtonProps> = ({
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
       animate={canMagnet ? { x: offset.x, y: offset.y } : undefined}
-      whileTap={prefersReduced ? undefined : { scale: 0.96 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 24, mass: 0.45 }}
+      whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       className={className}
       {...rest}
     >
@@ -103,6 +103,7 @@ interface MiniAudioWaveButtonProps {
   language: AppLanguage;
   uiSoundEnabled?: boolean;
   variant?: 'light' | 'dark';
+  compact?: boolean;
 }
 
 export const MiniAudioWaveButton: React.FC<MiniAudioWaveButtonProps> = ({
@@ -111,6 +112,7 @@ export const MiniAudioWaveButton: React.FC<MiniAudioWaveButtonProps> = ({
   language,
   uiSoundEnabled = false,
   variant = 'light',
+  compact = false,
 }) => {
   const prefersReduced = useReducedMotion();
   const [playing, setPlaying] = useState(false);
@@ -141,10 +143,12 @@ export const MiniAudioWaveButton: React.FC<MiniAudioWaveButtonProps> = ({
       onClick={triggerAudio}
       data-cursor-label={isCs ? 'Přehrát' : 'Listen'}
       aria-label={isCs ? `Přehrát výslovnost ${word}` : `Play pronunciation ${word}`}
-      className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+      className={`inline-flex items-center gap-2 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+        compact ? 'min-h-[34px] px-3 py-1' : 'min-h-[44px] px-3.5 py-2'
+      } ${
         variant === 'dark'
-          ? 'border border-white/25 bg-white/15 text-[#ffffff] hover:bg-[#ffffff] hover:text-[#0e3b2c]'
-          : 'border border-[#e2e6e3] bg-[#ffffff] text-[#0e3b2c] hover:border-[#15803d] hover:bg-[#dcfce7]/40'
+          ? 'border border-white/15 bg-white/10 text-[#f5f7f5] hover:border-[#b8e946] hover:bg-[#b8e946] hover:text-[#0d2b22]'
+          : 'border border-[#10352a]/14 bg-white/80 text-[#0f2e24] hover:border-[#1d5645] hover:bg-[#e6f0ec]'
       }`}
     >
       <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -171,7 +175,7 @@ export const MiniAudioWaveButton: React.FC<MiniAudioWaveButtonProps> = ({
                 : { duration: 0.16 }
             }
             className={`block h-full w-0.5 origin-bottom rounded-full ${
-              variant === 'dark' ? 'bg-[#bef264]' : 'bg-[#15803d]'
+              variant === 'dark' ? 'bg-current' : 'bg-[#1d5645]'
             }`}
           />
         ))}
@@ -265,10 +269,10 @@ export const MiniFlashcardCheck: React.FC<{
   return (
     <div
       data-testid="landing-mini-flashcard"
-      className="relative flex flex-col gap-3.5 rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-4 sm:p-5"
+      className="relative flex min-w-0 max-w-full flex-col gap-2 rounded-[1.15rem] border border-white/12 bg-[#0d2b22]/55 p-3 text-[#f5f7f5] md:gap-2.5 md:p-4"
     >
-      <div className="flex items-center justify-between gap-3">
-        <span className="tabular-nums text-xs font-semibold text-[#15803d]">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <span className="font-mono-meta text-xs font-medium text-[#7ce8a8]">
           {isCs
             ? `Checkpoint ${Math.min(100, solvedCount * 50)} %`
             : `Checkpoint ${Math.min(100, solvedCount * 50)}%`}
@@ -278,6 +282,8 @@ export const MiniFlashcardCheck: React.FC<{
           ttsLang={card.ttsLang}
           language={language}
           uiSoundEnabled={uiSoundEnabled}
+          variant="dark"
+          compact
         />
       </div>
 
@@ -289,7 +295,7 @@ export const MiniFlashcardCheck: React.FC<{
           setFlipped((f) => !f);
         }}
         data-cursor-label={isCs ? 'Otoč' : 'Flip'}
-        className="perspective-900 group relative h-28 w-full text-left"
+        className="perspective-900 group relative h-[110px] min-h-[110px] w-full min-w-0 max-w-full text-left md:h-[124px] md:min-h-[124px]"
       >
         <motion.div
           animate={{ rotateY: flipped ? 180 : 0 }}
@@ -301,33 +307,38 @@ export const MiniFlashcardCheck: React.FC<{
           className="preserve-3d relative h-full w-full"
         >
           {/* Front */}
-          <div className="flip-face-front absolute inset-0 flex items-center justify-between rounded-2xl bg-[#0e3b2c] px-5 text-[#ffffff]">
-            <div>
-              <p className="text-xs font-medium text-[#bef264]">
+          <div className="flip-face-front absolute inset-0 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-white/14 bg-[#10352a] px-4 text-[#f5f7f5] md:px-5">
+            <div className="min-w-0 flex-1">
+              <p className="font-mono-meta text-[11px] uppercase tracking-[0.08em] text-[#7ce8a8]">
                 {card.ttsLang}
               </p>
-              <p className="mt-1 text-2xl font-bold tracking-tight">{card.term}</p>
+              <p className="mt-0.5 truncate text-2xl font-bold tracking-tight md:text-3xl">
+                {card.term}
+              </p>
             </div>
-            <FlipHorizontal2 className="h-5 w-5 text-[#bef264]" aria-hidden="true" />
+            <FlipHorizontal2 className="h-5 w-5 shrink-0 text-[#7ce8a8]" aria-hidden="true" />
           </div>
 
           {/* Back */}
-          <div className="flip-face-back absolute inset-0 flex items-center justify-between rounded-2xl bg-[#4c1d95] px-5 text-[#ffffff]">
-            <div>
-              <p className="text-xs font-medium text-[#ede9fe]">
+          <div className="flip-face-back absolute inset-0 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[#7ce8a8]/35 bg-[#1d5645] px-4 text-[#f5f7f5] md:px-5">
+            <div className="min-w-0 flex-1">
+              <p className="font-mono-meta text-[11px] uppercase tracking-[0.08em] text-[#b8e946]">
                 {isCs ? 'Překlad' : 'Translation'}
               </p>
-              <p className="mt-1 text-2xl font-bold tracking-tight">
+              <p className="mt-0.5 truncate text-2xl font-bold tracking-tight md:text-3xl">
                 {expectedMeaning}
               </p>
             </div>
-            <Check className="h-5 w-5 text-[#bef264]" aria-hidden="true" />
+            <Check className="h-5 w-5 shrink-0 text-[#b8e946]" aria-hidden="true" />
           </div>
         </motion.div>
       </button>
 
       {/* Instant Typing Check */}
-      <form onSubmit={handleSubmit} className="flex flex-col gap-2 min-[420px]:flex-row min-[420px]:items-center">
+      <form
+        onSubmit={handleSubmit}
+        className="flex min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:items-center"
+      >
         <input
           type="text"
           value={typed}
@@ -341,18 +352,18 @@ export const MiniFlashcardCheck: React.FC<{
               : `Type translation (${expectedMeaning})…`
           }
           aria-label={isCs ? 'Napiš překlad slovíčka' : 'Type word translation'}
-          className="min-h-[44px] min-w-0 flex-1 rounded-full border border-[#e2e6e3] bg-[#f5f6f4] px-4 text-sm text-[#111815] placeholder:text-[#5f6b65]/70 focus:border-[#0e3b2c] focus:bg-[#ffffff]"
+          className="min-h-[38px] w-full min-w-0 flex-1 rounded-full border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-sm text-[#f5f7f5] placeholder:text-[#f5f7f5]/50 focus:border-[#b8e946]"
         />
         <button
           type="submit"
           data-cursor-label={isCs ? 'Ověřit' : 'Check'}
-          className="btn-pill-forest inline-flex min-h-[44px] shrink-0 items-center justify-center px-5 text-xs font-semibold whitespace-nowrap"
+          className="btn-pill-lime inline-flex min-h-[38px] w-full shrink-0 items-center justify-center px-4 py-1.5 text-xs font-semibold hover:bg-[#c4f052] whitespace-nowrap sm:w-auto"
         >
           {isCs ? 'Ověřit' : 'Check'}
         </button>
       </form>
 
-      <div className="flex min-h-[36px] flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex min-h-[24px] min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
         <AnimatePresence mode="wait">
           {status === 'correct' ? (
             <motion.span
@@ -360,7 +371,7 @@ export const MiniFlashcardCheck: React.FC<{
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#15803d]"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#7ce8a8]"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
@@ -375,14 +386,14 @@ export const MiniFlashcardCheck: React.FC<{
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="font-semibold text-[#7c3aed]"
+              className="font-semibold text-[#b8e946]"
             >
               {isCs
                 ? `Nápověda: ${expectedMeaning}`
                 : `Hint: ${expectedMeaning}`}
             </motion.span>
           ) : (
-            <span className="text-[#5f6b65]">
+            <span className="text-[#f5f7f5]/70">
               {isCs ? 'Klepnutím otočíš kartu' : 'Tap card to flip'}
             </span>
           )}
@@ -391,7 +402,7 @@ export const MiniFlashcardCheck: React.FC<{
         <button
           type="button"
           onClick={handleNextCard}
-          className="inline-flex min-h-[40px] items-center gap-1.5 font-semibold text-[#0e3b2c] hover:text-[#15803d] whitespace-nowrap"
+          className="inline-flex min-h-[28px] shrink-0 items-center gap-1.5 font-semibold text-[#f5f7f5]/85 transition-colors hover:text-[#b8e946] whitespace-nowrap"
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{isCs ? 'Další slovo' : 'Next word'}</span>
@@ -440,21 +451,21 @@ export const MiniSpacingVisualizer: React.FC<{
   return (
     <div
       data-testid="landing-spacing-visualizer"
-      className="rounded-[1.5rem] border border-[#e2e6e3] bg-[#ffffff] p-4 sm:p-5"
+      className="min-w-0 max-w-full rounded-[1.25rem] border border-white/12 bg-[#0d2b22]/55 p-3 text-[#f5f7f5] sm:p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <label
           htmlFor="landing-spacing-slider"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-[#111815]"
+          className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-[#f5f7f5]"
         >
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[#15803d]" aria-hidden="true" />
-          <span>
+          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[#7ce8a8]" aria-hidden="true" />
+          <span className="truncate">
             {isCs
               ? `Minimální rozestup: ${gap} kroků`
               : `Cooldown gap: ${gap} steps`}
           </span>
         </label>
-        <span className="tabular-nums text-xs font-semibold text-[#15803d]">
+        <span className="font-mono-meta shrink-0 text-xs font-medium text-[#7ce8a8]">
           {isCs ? '0× po sobě' : '0× back-to-back'}
         </span>
       </div>
@@ -469,27 +480,27 @@ export const MiniSpacingVisualizer: React.FC<{
           playTone('pop', uiSoundEnabled);
           setGap(Number(e.target.value));
         }}
-        className="mt-3 h-2 w-full cursor-pointer accent-[#0e3b2c]"
+        className="mt-2 h-2 w-full cursor-pointer accent-[#b8e946]"
       />
 
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="mt-2.5 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
         {sequence.map((node) => (
           <motion.div
             key={`${gap}-${node.step}`}
             layout
-            transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-            className={`rounded-xl border px-3 py-2.5 text-center ${
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            className={`min-w-0 rounded-xl border px-3 py-1.5 text-center ${
               node.code === 'A'
-                ? 'border-[#0e3b2c] bg-[#0e3b2c] text-[#ffffff]'
-                : 'border-[#e2e6e3] bg-[#f5f6f4] text-[#111815]'
+                ? 'border-[#b8e946] bg-[#b8e946] text-[#0d2b22]'
+                : 'border-white/12 bg-white/[0.06] text-[#f5f7f5]'
             }`}
           >
             <p
-              className={`tabular-nums text-[11px] font-bold ${
-                node.code === 'A' ? 'text-[#bef264]' : 'text-[#5f6b65]'
+              className={`font-mono-meta text-[11px] font-medium ${
+                node.code === 'A' ? 'text-[#0d2b22]/75' : 'text-[#f5f7f5]/60'
               }`}
             >
-              #{node.step}
+              0{node.step}
             </p>
             <p className="mt-0.5 truncate text-xs font-semibold">{node.term}</p>
           </motion.div>
@@ -533,14 +544,14 @@ export const MiniLiveArenaPreview: React.FC<{
   return (
     <div
       data-testid="landing-mini-live-preview"
-      className="rounded-[1.75rem] border border-white/15 bg-[#0e3b2c] p-6 text-[#ffffff] shadow-xl shadow-[#0e3b2c]/15 sm:p-7"
+      className="flex h-full min-w-0 max-w-full flex-col justify-between p-4 py-3 text-[#f5f7f5] md:p-5 md:py-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-4">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#bef264]">
-          <Radio className="h-4 w-4" aria-hidden="true" />
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-white/12 pb-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-[#7ce8a8]">
+          <Radio className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{isCs ? 'Živá ukázka kola' : 'Live Round Preview'}</span>
           <span aria-hidden="true">·</span>
-          <span className="tabular-nums text-white/80">PIN 482 910</span>
+          <span className="tabular-nums text-[#f5f7f5]/80">PIN 482 910</span>
         </div>
         <MiniAudioWaveButton
           word="el tiempo"
@@ -548,19 +559,20 @@ export const MiniLiveArenaPreview: React.FC<{
           language={language}
           uiSoundEnabled={uiSoundEnabled}
           variant="dark"
+          compact
         />
       </div>
 
-      <div className="mt-5">
-        <p className="text-xs font-medium text-white/70">
+      <div className="mt-2 min-w-0">
+        <p className="text-xs font-medium text-[#f5f7f5]/75">
           {isCs ? 'Co znamená španělské slovíčko?' : 'What does this Spanish word mean?'}
         </p>
-        <p className="mt-1 text-3xl font-bold tracking-tight text-[#ffffff]">
+        <p className="mt-0.5 truncate text-2xl font-bold tracking-tight text-[#f5f7f5] md:text-3xl">
           el tiempo
         </p>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
         {LIVE_DEMO_OPTIONS.map((opt) => {
           const votes = opt.baseVotes + (selected === opt.id ? 1 : 0);
           const pct = Math.round((votes / Math.max(1, totalVotes)) * 100);
@@ -571,20 +583,20 @@ export const MiniLiveArenaPreview: React.FC<{
               type="button"
               onClick={() => handleVote(opt.id, opt.correct)}
               data-cursor-label={isCs ? 'Klikni' : 'Select'}
-              className={`relative overflow-hidden rounded-2xl border p-3.5 text-left transition-colors ${
+              className={`relative min-w-0 overflow-hidden rounded-xl border p-2 text-left transition-colors sm:p-2.5 ${
                 selected !== null && opt.correct
-                  ? 'border-[#bef264] bg-[#15803d]/60'
+                  ? 'border-[#7ce8a8] bg-[#1d5645]/85'
                   : isPicked
-                  ? 'border-[#7c3aed] bg-[#4c1d95]/70'
-                  : 'border-white/15 bg-white/10 hover:bg-white/15'
+                  ? 'border-white/45 bg-white/16'
+                  : 'border-white/12 bg-white/[0.07] hover:bg-white/[0.12]'
               }`}
             >
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-[#ffffff]">
+              <div className="relative z-10 flex min-w-0 items-center justify-between gap-2">
+                <span className="truncate text-sm font-semibold text-[#f5f7f5]">
                   {isCs ? opt.labelCs : opt.labelEn}
                 </span>
                 {selected !== null && (
-                  <span className="tabular-nums text-xs font-bold text-[#bef264]">
+                  <span className="shrink-0 tabular-nums text-xs font-bold text-[#7ce8a8]">
                     {pct}%
                   </span>
                 )}
@@ -594,8 +606,8 @@ export const MiniLiveArenaPreview: React.FC<{
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: pct / 100 }}
                   transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                  className={`mt-2 h-1.5 w-full origin-left rounded-full ${
-                    opt.correct ? 'bg-[#bef264]' : 'bg-white/35'
+                  className={`mt-1.5 h-1.5 w-full origin-left rounded-full ${
+                    opt.correct ? 'bg-[#7ce8a8]' : 'bg-white/35'
                   }`}
                 />
               )}
@@ -604,8 +616,8 @@ export const MiniLiveArenaPreview: React.FC<{
         })}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
-        <span className="text-xs text-white/75">
+      <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-white/12 pt-2">
+        <span className="text-xs text-[#f5f7f5]/75">
           {selected === null
             ? isCs
               ? 'Klepni na odpověď a vyzkoušej živé hlasování.'
@@ -624,9 +636,9 @@ export const MiniLiveArenaPreview: React.FC<{
           onClick={onLaunchLiveModal}
           uiSoundEnabled={uiSoundEnabled}
           cursorLabel={isCs ? 'Spustit' : 'Join'}
-          className="btn-pill-lime inline-flex min-h-[42px] items-center gap-2 px-4 text-xs font-bold whitespace-nowrap"
+          className="inline-flex min-h-[38px] items-center gap-2 rounded-full bg-[#b8e946] px-4 py-1.5 text-xs font-bold text-[#0d2b22] transition-colors hover:bg-[#c4f052] whitespace-nowrap"
         >
-          <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+          <Radio className="h-3.5 w-3.5 text-[#0d2b22]" aria-hidden="true" />
           <span>{isCs ? 'Otevřít Live Arénu' : 'Open Live Arena'}</span>
         </MagneticButton>
       </div>
@@ -816,13 +828,13 @@ interface TileBody {
 }
 
 const ARCADE_SEED_WORDS = [
-  { word: 'el café', meaning: 'káva', lang: 'es-ES', bg: '#0e3b2c', text: '#bef264' },
-  { word: 'la luz', meaning: 'světlo', lang: 'es-ES', bg: '#4c1d95', text: '#ffffff' },
-  { word: 'der Wald', meaning: 'les', lang: 'de-DE', bg: '#bef264', text: '#0e3b2c' },
-  { word: 'le billet', meaning: 'jízdenka', lang: 'fr-FR', bg: '#15803d', text: '#ffffff' },
-  { word: 'il ponte', meaning: 'most', lang: 'it-IT', bg: '#ede9fe', text: '#4c1d95' },
+  { word: 'el café', meaning: 'káva', lang: 'es-ES', bg: '#0e3b2c', text: '#86efac' },
+  { word: 'la luz', meaning: 'světlo', lang: 'es-ES', bg: '#15803d', text: '#ffffff' },
+  { word: 'der Wald', meaning: 'les', lang: 'de-DE', bg: '#dcfce7', text: '#0e3b2c' },
+  { word: 'le billet', meaning: 'jízdenka', lang: 'fr-FR', bg: '#14532d', text: '#ffffff' },
+  { word: 'il ponte', meaning: 'most', lang: 'it-IT', bg: '#f5f6f4', text: '#0e3b2c' },
   { word: 'la llave', meaning: 'klíč', lang: 'es-ES', bg: '#0e3b2c', text: '#ffffff' },
-  { word: 'el ritmo', meaning: 'rytmus', lang: 'es-ES', bg: '#7c3aed', text: '#ffffff' },
+  { word: 'el ritmo', meaning: 'rytmus', lang: 'es-ES', bg: '#ffffff', text: '#15803d' },
 ];
 
 export const ArcadeTilesOverlay: React.FC<{
@@ -916,8 +928,8 @@ export const ArcadeTilesOverlay: React.FC<{
       data-testid="arcade-tiles-overlay"
       className="pointer-events-none fixed inset-0 z-[210] overflow-hidden"
     >
-      <div className="pointer-events-auto fixed right-4 top-4 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-[#bef264] bg-[#0e3b2c] px-4 py-2 text-xs font-bold text-[#bef264] shadow-xl">
-        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <div className="pointer-events-auto fixed right-4 top-4 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-[#86efac] bg-[#0e3b2c] px-4 py-2 text-xs font-bold text-[#dcfce7] shadow-xl">
+        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#86efac]" aria-hidden="true" />
         <span className="truncate">{isCs ? 'Turbo Arcade — klikni na kartičky' : 'Turbo Arcade — flick tiles'}</span>
         <button
           type="button"
@@ -946,20 +958,20 @@ export const ArcadeTilesOverlay: React.FC<{
                 body.vx += (e.movementX || 2) * 0.4;
               }
             }}
-            className={`pointer-events-auto fixed left-0 top-0 flex h-[58px] w-[152px] flex-col justify-center rounded-2xl border border-black/10 px-3.5 text-left shadow-lg will-change-transform ${
+            className={`pointer-events-auto fixed left-0 top-0 flex h-[58px] w-[152px] flex-col justify-center rounded-2xl border border-[#0e3b2c]/18 px-3.5 text-left shadow-lg will-change-transform ${
               idx === 0
-                ? 'bg-[#0e3b2c] text-[#bef264]'
+                ? 'bg-[#0e3b2c] text-[#86efac]'
                 : idx === 1
-                ? 'bg-[#4c1d95] text-[#ffffff]'
-                : idx === 2
-                ? 'bg-[#bef264] text-[#0e3b2c]'
-                : idx === 3
                 ? 'bg-[#15803d] text-[#ffffff]'
+                : idx === 2
+                ? 'bg-[#dcfce7] text-[#0e3b2c]'
+                : idx === 3
+                ? 'bg-[#14532d] text-[#ffffff]'
                 : idx === 4
-                ? 'bg-[#ede9fe] text-[#4c1d95]'
+                ? 'bg-[#f5f6f4] text-[#0e3b2c]'
                 : idx === 5
                 ? 'bg-[#0e3b2c] text-[#ffffff]'
-                : 'bg-[#7c3aed] text-[#ffffff]'
+                : 'bg-[#ffffff] text-[#15803d]'
             }`}
           >
             <span className="truncate text-sm font-bold leading-tight">{item.word}</span>
@@ -991,13 +1003,13 @@ export const DragonsDenBurst: React.FC<{
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -16, scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 320, damping: 22 }}
-          className="fixed left-1/2 top-5 z-[230] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border-2 border-[#bef264] bg-[#0e3b2c] px-4 py-2.5 text-[#ffffff] shadow-2xl sm:px-5 sm:py-3"
+          className="fixed left-1/2 top-5 z-[230] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-[#86efac]/60 bg-[#0e3b2c] px-4 py-2.5 text-[#ffffff] shadow-2xl sm:px-5 sm:py-3"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#bef264] text-[#0e3b2c]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#dcfce7] text-[#0e3b2c]">
             <Trophy className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="pr-2">
-            <p className="text-xs font-extrabold tracking-wide text-[#bef264]">
+            <p className="text-xs font-extrabold tracking-wide text-[#86efac]">
               Achievement Unlocked: Pitch Ready!
             </p>
             <p className="text-[11px] text-white/80">
@@ -1006,7 +1018,7 @@ export const DragonsDenBurst: React.FC<{
                 : 'Dragon’s Den combo triggered (5× logo click)'}
             </p>
           </div>
-          <span className="flex items-center gap-1 text-[#bef264]" aria-hidden="true">
+          <span className="flex items-center gap-1 text-[#86efac]" aria-hidden="true">
             <Award className="h-4 w-4" />
           </span>
           <button
@@ -1020,5 +1032,76 @@ export const DragonsDenBurst: React.FC<{
         </motion.div>
       )}
     </AnimatePresence>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 10. Easter Egg: Hidden Corner-Peel Note on Showcase Card                   */
+/* -------------------------------------------------------------------------- */
+
+export const CornerPeelCardNote: React.FC<{
+  language: AppLanguage;
+  uiSoundEnabled?: boolean;
+}> = ({ language, uiSoundEnabled = false }) => {
+  const isCs = language === 'cs';
+  const prefersReduced = useReducedMotion();
+  const [peeled, setPeeled] = useState(false);
+
+  const togglePeel = () => {
+    playTone('flip', uiSoundEnabled);
+    setPeeled((prev) => !prev);
+  };
+
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+      <AnimatePresence>
+        {peeled && (
+          <motion.div
+            key="corner-peel-reveal"
+            data-testid="corner-peel-reveal"
+            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
+            animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-auto absolute bottom-3 right-14 z-20 max-w-[235px] rounded-2xl border border-white/15 bg-[#0d2b22] px-3.5 py-2.5 text-left text-xs text-[#f5f7f5] shadow-xl"
+          >
+            <p className="font-mono-meta text-[10px] uppercase tracking-[0.1em] text-[#b8e946]">
+              {isCs ? 'Tajná poznámka' : 'Hidden note'}
+            </p>
+            <p className="mt-1 leading-snug text-[#f5f7f5]/90">
+              {isCs
+                ? 'Zkus napsat „avox“ na klávesnici nebo klikni 5× na logo AVOX.'
+                : 'Try typing “avox” anywhere or click the AVOX logo 5×.'}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Tactile Dog-Ear Peel Trigger */}
+      <button
+        type="button"
+        data-testid="corner-peel-trigger"
+        onClick={togglePeel}
+        aria-expanded={peeled}
+        aria-label={isCs ? 'Odlepit tajný roh karty' : 'Peel card corner note'}
+        className="pointer-events-auto group absolute bottom-0 right-0 z-30 flex h-11 w-11 items-end justify-end focus-visible:outline-2 focus-visible:outline-[#b8e946]"
+      >
+        <span
+          className={`relative block h-8 w-8 origin-bottom-right rounded-tl-xl border-l border-t transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            peeled
+              ? 'scale-110 border-[#b8e946]/70 bg-[#b8e946]'
+              : 'border-white/20 bg-[#1d5645] group-hover:scale-110 group-hover:bg-[#b8e946]'
+          }`}
+          style={{
+            boxShadow: '-3px -3px 10px rgba(4, 18, 13, 0.35)',
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-tl from-[#0d2b22]/30 via-transparent to-transparent"
+          />
+        </span>
+      </button>
+    </div>
   );
 };

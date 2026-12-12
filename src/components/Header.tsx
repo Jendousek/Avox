@@ -92,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({
     <>
       <header
         data-sticky-header="true"
-        className="sticky top-0 z-40 border-b border-[#e2e6e3] bg-[#ffffff]/95 backdrop-blur-md"
+        className="sticky top-0 z-40 border-b border-[#0e3b2c]/12 bg-[#ffffff]/88 backdrop-blur-md"
       >
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3.5 py-2.5 sm:px-8 sm:py-3">
           {/* Left: Brand Wordmark + Active Classroom Tag */}
@@ -119,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
           <LayoutGroup id={desktopNavGroupId}>
             <nav
               aria-label="Primary navigation"
-              className="hidden items-center gap-1 rounded-full bg-[#f5f6f4] p-1 md:flex"
+              className="hidden items-center gap-1 rounded-full border border-[#0e3b2c]/10 bg-[#f5f6f4] p-1 md:flex"
             >
               <button
                 type="button"
@@ -260,7 +260,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div
                 role="group"
                 aria-label={t.settings.language}
-                className="inline-flex h-9 items-center rounded-full border border-[#e2e6e3] bg-[#f5f6f4] p-0.5 text-[11px]"
+                className="inline-flex h-9 items-center rounded-full border border-[#0e3b2c]/12 bg-[#f5f6f4] p-0.5 text-[11px]"
               >
                 <button
                   type="button"
@@ -307,7 +307,7 @@ export const Header: React.FC<HeaderProps> = ({
       <LayoutGroup id={mobileNavGroupId}>
         <nav
           aria-label="Mobile navigation"
-          className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[#e2e6e3] bg-[#ffffff]/95 backdrop-blur-md md:hidden"
+          className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[#0e3b2c]/12 bg-[#ffffff]/92 backdrop-blur-md md:hidden"
         >
           <div
             className={`mx-auto grid h-14 max-w-md items-center ${

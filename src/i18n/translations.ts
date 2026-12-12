@@ -520,6 +520,32 @@ export interface Translations {
     backToHubBtn: string;
     shortcutsHint: string;
     syncMistakesNote: string;
+    showQrBtn: string;
+    hideQrBtn: string;
+    miniGames: {
+      widgetTitle: string;
+      widgetSubtitle: string;
+      showBtn: string;
+      hideBtn: string;
+      scoreLabel: string;
+      bestLabel: string;
+      comboLabel: string;
+      livesLabel: string;
+      playAgainBtn: string;
+      flappyTitle: string;
+      flappyHint: string;
+      flappyStartBtn: string;
+      flappyFlapBtn: string;
+      runnerTitle: string;
+      runnerHint: string;
+      runnerStartBtn: string;
+      runnerJumpBtn: string;
+      runnerDuckBtn: string;
+      reflexTitle: string;
+      reflexHint: string;
+      reflexStartBtn: string;
+      reflexPromptPrefix: string;
+    };
     errors: {
       pinInvalid: string;
       nicknameRequired: string;
@@ -530,6 +556,10 @@ export interface Translations {
       duplicateNickname: string;
       unauthorizedHost: string;
       roundClosed: string;
+      createFailed: string;
+      packageNotFound: string;
+      serviceUnavailable: string;
+      joinFailed: string;
     };
   };
 }
@@ -1067,6 +1097,32 @@ const cs: Translations = {
     backToHubBtn: 'Zpět do Live Arény',
     shortcutsHint: 'Klávesy: Mezerník / Šipka vpravo = další krok, M = ztlumit zvuk',
     syncMistakesNote: 'Chybné výrazy byly uloženy do „Procvičit chyby“ bez zásahu do postupu lekcí.',
+    showQrBtn: 'Zobrazit QR kód',
+    hideQrBtn: 'Skrýt QR kód',
+    miniGames: {
+      widgetTitle: 'Čekací minihry',
+      widgetSubtitle: 'Zábava než učitel spustí hru — jakmile hra začne, automaticky se přepne.',
+      showBtn: 'Otevřít minihry',
+      hideBtn: 'Skrýt minihry',
+      scoreLabel: 'Skóre',
+      bestLabel: 'Rekord',
+      comboLabel: 'Série',
+      livesLabel: 'Životy',
+      playAgainBtn: 'Hrát znovu',
+      flappyTitle: 'Flappy Avox',
+      flappyHint: 'Klepni nebo stiskni Mezerník a proleť bránami.',
+      flappyStartBtn: 'Vzlétnout',
+      flappyFlapBtn: 'Mávnout',
+      runnerTitle: 'Avox Runner',
+      runnerHint: 'Přeskakuj překážky nebo se skrč šipkou dolů.',
+      runnerStartBtn: 'Rozběhnout se',
+      runnerJumpBtn: 'Skok',
+      runnerDuckBtn: 'Skrčit',
+      reflexTitle: 'Reflex Slovíčko',
+      reflexHint: 'Chytej padající kartičku se správným překladem dřív, než dopadne.',
+      reflexStartBtn: 'Spustit reflex',
+      reflexPromptPrefix: 'Najdi překlad:',
+    },
     errors: {
       pinInvalid: 'Zadejte platný 6místný PIN kód.',
       nicknameRequired: 'Zadejte svou přezdívku (alespoň 2 znaky).',
@@ -1077,6 +1133,10 @@ const cs: Translations = {
       duplicateNickname: 'Tato přezdívka je už v místnosti obsazená — zvolte jinou.',
       unauthorizedHost: 'Pouze učitel, tvůrce balíčku nebo admin může řídit tuto místnost.',
       roundClosed: 'Kolo již bylo uzavřeno a odpověď nelze přijmout.',
+      createFailed: 'Nepodařilo se vytvořit živou místnost. Zkuste to prosím znovu.',
+      packageNotFound: 'Vybraný balíček slovíček nebyl nalezen. Zkuste stránku obnovit nebo vybrat jiný balíček.',
+      serviceUnavailable: 'Služba Live Arény není na serveru ještě aktivní (chybí databázová migrace).',
+      joinFailed: 'Nepodařilo se připojit k živé místnosti. Zkontrolujte PIN a zkuste to znovu.',
     },
   },
 };
@@ -1612,6 +1672,32 @@ const en: Translations = {
     backToHubBtn: 'Back to Live Arena',
     shortcutsHint: 'Keys: Space / Right Arrow = advance, M = mute audio',
     syncMistakesNote: 'Missed terms were queued into Practice Mistakes without changing lesson checkpoints.',
+    showQrBtn: 'Show QR Code',
+    hideQrBtn: 'Hide QR Code',
+    miniGames: {
+      widgetTitle: 'Waiting Mini-Games',
+      widgetSubtitle: 'Play while waiting — pauses automatically as soon as the host starts.',
+      showBtn: 'Open mini-games',
+      hideBtn: 'Hide mini-games',
+      scoreLabel: 'Score',
+      bestLabel: 'Best',
+      comboLabel: 'Combo',
+      livesLabel: 'Lives',
+      playAgainBtn: 'Play Again',
+      flappyTitle: 'Flappy Avox',
+      flappyHint: 'Tap or press Space to fly through the geometric gates.',
+      flappyStartBtn: 'Take Flight',
+      flappyFlapBtn: 'Flap',
+      runnerTitle: 'Avox Runner',
+      runnerHint: 'Jump over blocks or hold Down to duck under high barriers.',
+      runnerStartBtn: 'Start Run',
+      runnerJumpBtn: 'Jump',
+      runnerDuckBtn: 'Duck',
+      reflexTitle: 'Reflex Slovíčko',
+      reflexHint: 'Tap the falling tile matching the prompt before it reaches the bottom.',
+      reflexStartBtn: 'Start Reflex',
+      reflexPromptPrefix: 'Catch translation:',
+    },
     errors: {
       pinInvalid: 'Enter a valid 6-digit PIN.',
       nicknameRequired: 'Enter a nickname (at least 2 characters).',
@@ -1622,6 +1708,10 @@ const en: Translations = {
       duplicateNickname: 'That nickname is already taken in this room — pick another.',
       unauthorizedHost: 'Only teachers, package creators, or admins can control this room.',
       roundClosed: 'Round is closed and no longer accepting answers.',
+      createFailed: 'Could not create the live room. Please try again.',
+      packageNotFound: 'The selected vocabulary set could not be found. Refresh or pick another set.',
+      serviceUnavailable: 'Live Arena service is not enabled on the server yet (database migration missing).',
+      joinFailed: 'Could not join the live room. Check the PIN and try again.',
     },
   },
 };

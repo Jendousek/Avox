@@ -39,7 +39,8 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({
 
   return (
     <div
-      className={`inline-flex items-center justify-center rounded-2xl border border-[#e2e6e3] bg-[#ffffff] p-3 shadow-xs ${sizeClassName}`}
+      data-testid="live-lobby-qr"
+      className={`inline-flex shrink-0 items-center justify-center rounded-2xl border border-[#10352a]/15 bg-[#ffffff] p-3 shadow-sm ${sizeClassName}`}
     >
       <svg
         viewBox={`0 0 ${viewSize} ${viewSize}`}
@@ -56,7 +57,7 @@ export const QrCodeSvg: React.FC<QrCodeSvgProps> = ({
             y={cell.y + quiet}
             width={1}
             height={1}
-            fill="#0e3b2c"
+            fill="#0d2b22"
           />
         ))}
       </svg>

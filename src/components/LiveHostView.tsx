@@ -188,8 +188,15 @@ export const LiveHostView: React.FC<LiveHostViewProps> = ({
         onExitHost();
       }
       return true;
-    } catch {
-      setActionError(t.liveArena.errors.unauthorizedHost);
+    } catch (err) {
+      const code = err instanceof Error && 'code' in err ? (err as { code: string }).code : 'unknown';
+      setActionError(
+        code === 'session_not_found'
+          ? t.liveArena.errors.sessionNotFound
+          : code === 'round_closed'
+          ? t.liveArena.errors.roundClosed
+          : t.liveArena.errors.unauthorizedHost
+      );
       return false;
     } finally {
       busyActionRef.current = false;
@@ -420,8 +427,8 @@ export const LiveHostView: React.FC<LiveHostViewProps> = ({
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* PIN + QR Projector Hero Card */}
-          <div className="editorial-hero-gradient rounded-[2rem] p-6 text-white shadow-sm sm:p-8 lg:col-span-5">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#bef264]">
+          <div className="editorial-hero-gradient rounded-[2rem] p-6 text-[#f5f7f5] shadow-sm sm:p-8 lg:col-span-5">
+            <p className="font-mono-meta text-xs font-bold uppercase tracking-[0.16em] text-[#b8e946]">
               {t.liveArena.roomPinHeading}
             </p>
             <div
@@ -430,12 +437,16 @@ export const LiveHostView: React.FC<LiveHostViewProps> = ({
             >
               {formattedPin}
             </div>
-            <p className="mt-2 text-sm text-white/80">{t.liveArena.scanToJoin}</p>
+            <p className="mt-2 text-sm text-[#f5f7f5]/80">{t.liveArena.scanToJoin}</p>
 
             <div className="mt-6 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-              <QrCodeSvg value={joinUrl} label={`QR ${session.pin}`} />
+              <QrCodeSvg
+                value={joinUrl}
+                label={`QR ${session.pin}`}
+                sizeClassName="h-44 w-44 sm:h-48 sm:w-48"
+              />
               <div className="min-w-0 flex-1 space-y-2.5">
-                <div className="rounded-xl bg-white/10 px-3 py-2 text-xs text-white/90 break-all">
+                <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-[#f5f7f5]/90 break-all">
                   {joinUrl}
                 </div>
                 <button
@@ -453,7 +464,7 @@ export const LiveHostView: React.FC<LiveHostViewProps> = ({
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-2 border-t border-white/15 pt-4 text-xs text-white/85">
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-white/15 pt-4 text-xs text-[#f5f7f5]/85">
               <span className="rounded-full bg-white/10 px-3 py-1 tabular-nums">
                 {session.totalQuestions} {t.liveArena.questionCountLabel}
               </span>

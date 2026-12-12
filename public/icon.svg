@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#0F172A"/>
-  <rect x="24" y="24" width="464" height="464" rx="92" stroke="#334155" stroke-width="4" stroke-opacity="0.5"/>
-  <path d="M164 148C164 139.163 171.163 132 180 132H212C220.837 132 228 139.163 228 148V324H340C348.837 324 356 331.163 356 340V364C356 372.837 348.837 380 340 380H180C171.163 380 164 372.837 164 364V148Z" fill="#F8FAFC"/>
-  <path d="M268 148C268 139.163 275.163 132 284 132H340C348.837 132 356 139.163 356 148V172C356 180.837 348.837 188 340 188H304V268C304 276.837 296.837 284 288 284H284C275.163 284 268 276.837 268 268V148Z" fill="#6366F1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <rect width="48" height="48" rx="12" fill="#FFFFFF" />
+  <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="11.25" stroke="#0E3B2C" stroke-opacity="0.14" stroke-width="1.5" />
+  <circle cx="24" cy="24" r="9" stroke="#0E3B2C" stroke-width="3" />
+  <path d="M7.5 38.5L20.5 9.5L30.35 30.35" stroke="#0E3B2C" stroke-width="3.1" stroke-linecap="square" stroke-linejoin="miter" />
+  <path d="M17.65 17.65L27.5 38.5L40.5 9.5" stroke="#0E3B2C" stroke-width="3.1" stroke-linecap="square" stroke-linejoin="miter" />
 </svg>
