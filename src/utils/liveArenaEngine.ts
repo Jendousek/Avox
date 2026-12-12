@@ -528,7 +528,6 @@ export type LiveArenaErrorCode =
   | 'round_closed'
   | 'empty_set'
   | 'package_not_found'
-  | 'service_unavailable'
   | 'create_failed'
   | 'unknown';
 
@@ -546,7 +545,6 @@ export interface LiveArenaErrorMessages {
   roundClosed: string;
   createFailed: string;
   packageNotFound: string;
-  serviceUnavailable: string;
   joinFailed: string;
 }
 
@@ -556,6 +554,29 @@ export function extractLiveArenaErrorMessage(err: unknown): string {
     return String((err as { message: unknown }).message);
   }
   return String(err);
+}
+
+export function isLiveArenaSchemaOrNetworkError(err: unknown): boolean {
+  const msg = extractLiveArenaErrorMessage(err);
+  const lower = msg.toLowerCase();
+  const codeField =
+    typeof err === 'object' && err && 'code' in err
+      ? String((err as { code: unknown }).code).toLowerCase()
+      : '';
+
+  return (
+    codeField === '42p01' ||
+    codeField === 'pgrst205' ||
+    codeField === 'pgrst202' ||
+    codeField === '42883' ||
+    lower.includes('could not find the table') ||
+    lower.includes('could not find the function') ||
+    lower.includes('schema cache') ||
+    lower.includes('does not exist') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('network request failed')
+  );
 }
 
 /**
@@ -568,21 +589,6 @@ export function classifyLiveArenaRpcError(
 ): { code: LiveArenaErrorCode; message: string } {
   const msg = extractLiveArenaErrorMessage(err);
   const lower = msg.toLowerCase();
-  const codeField =
-    typeof err === 'object' && err && 'code' in err
-      ? String((err as { code: unknown }).code).toLowerCase()
-      : '';
-
-  if (
-    lower.includes('could not find the function') ||
-    lower.includes('schema cache') ||
-    lower.includes('does not exist') ||
-    codeField === 'pgrst202' ||
-    codeField === '42883' ||
-    codeField === '42p01'
-  ) {
-    return { code: 'service_unavailable', message: msg };
-  }
 
   if (
     lower.includes('authentication required') ||
@@ -661,8 +667,6 @@ export function resolveLiveArenaJoinErrorMessage(
       return errors.unauthorizedHost;
     case 'empty_set':
       return emptySetError;
-    case 'service_unavailable':
-      return errors.serviceUnavailable;
     default:
       return errors.joinFailed;
   }
@@ -680,8 +684,6 @@ export function resolveLiveArenaCreateErrorMessage(
       return emptySetError;
     case 'package_not_found':
       return errors.packageNotFound;
-    case 'service_unavailable':
-      return errors.serviceUnavailable;
     case 'create_failed':
     default:
       return errors.createFailed;

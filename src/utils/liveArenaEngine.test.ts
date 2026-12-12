@@ -10,6 +10,7 @@ import {
   DEFAULT_LIVE_SETTINGS,
   evaluateLiveAnswer,
   generateLivePin,
+  isLiveArenaSchemaOrNetworkError,
   LIVE_QUESTION_COUNT_PRESETS,
   resolveEffectiveLiveQuestionCount,
   resolveLiveArenaCreateErrorMessage,
@@ -351,21 +352,22 @@ const MOCK_ERRORS: LiveArenaErrorMessages = {
   roundClosed: 'Kolo uzavřeno.',
   createFailed: 'Nepodařilo se vytvořit živou místnost. Zkuste to prosím znovu.',
   packageNotFound: 'Vybraný balíček slovíček nebyl nalezen.',
-  serviceUnavailable: 'Služba Live Arény není na serveru ještě aktivní.',
   joinFailed: 'Nepodařilo se připojit k živé místnosti.',
 };
+
+test('isLiveArenaSchemaOrNetworkError identifies missing-table and schema cache errors for silent fallback', () => {
+  assert.equal(isLiveArenaSchemaOrNetworkError({ code: '42P01', message: 'relation "public.live_sessions" does not exist' }), true);
+  assert.equal(isLiveArenaSchemaOrNetworkError({ code: 'PGRST205', message: 'Could not find the table \'public.live_sessions\' in the schema cache' }), true);
+  assert.equal(isLiveArenaSchemaOrNetworkError({ code: 'PGRST202', message: 'Could not find the function public.create_live_session in the schema cache' }), true);
+  assert.equal(isLiveArenaSchemaOrNetworkError({ code: '42883', message: 'function does not exist' }), true);
+  assert.equal(isLiveArenaSchemaOrNetworkError(new Error('Failed to fetch')), true);
+  assert.equal(isLiveArenaSchemaOrNetworkError(new Error('Live místnost s tímto PIN kódem nebyla nalezena.')), false);
+});
 
 test('classifyLiveArenaRpcError never maps create-room errors to session_not_found or pin_invalid', () => {
   assert.equal(
     classifyLiveArenaRpcError(new Error('Vocabulary package not found.'), 'create').code,
     'package_not_found'
-  );
-  assert.equal(
-    classifyLiveArenaRpcError(
-      { code: 'PGRST202', message: 'Could not find the function public.create_live_session in the schema cache' },
-      'create'
-    ).code,
-    'service_unavailable'
   );
   assert.equal(
     classifyLiveArenaRpcError(new Error('Authentication required to host a Live Arena room.'), 'create').code,
@@ -407,7 +409,6 @@ test('resolveLiveArenaCreateErrorMessage never displays PIN sessionNotFound mess
     'unknown',
     'create_failed',
     'package_not_found',
-    'service_unavailable',
     'unauthorized_host',
     'empty_set',
   ] as const;
@@ -418,10 +419,6 @@ test('resolveLiveArenaCreateErrorMessage never displays PIN sessionNotFound mess
     assert.notEqual(msg, MOCK_ERRORS.pinInvalid);
   }
 
-  assert.equal(
-    resolveLiveArenaCreateErrorMessage('service_unavailable', MOCK_ERRORS, 'Prázdná sada'),
-    MOCK_ERRORS.serviceUnavailable
-  );
   assert.equal(
     resolveLiveArenaCreateErrorMessage('package_not_found', MOCK_ERRORS, 'Prázdná sada'),
     MOCK_ERRORS.packageNotFound

@@ -19,6 +19,7 @@ import {
   computeOptionDistribution,
   evaluateLiveAnswer,
   generateLivePin,
+  isLiveArenaSchemaOrNetworkError,
   sanitizeLiveSettings,
   sortLiveStandings,
   toPublicLiveQuestion,
@@ -189,6 +190,21 @@ function writeLocalStore(store: LocalArenaStore): void {
   }
 }
 
+function isLocalSessionId(sessionId: string): boolean {
+  if (!sessionId) return false;
+  const store = readLocalStore();
+  return Boolean(store.sessions[sessionId]);
+}
+
+function findLocalSessionByPin(cleanPin: string): LiveSession | null {
+  const store = readLocalStore();
+  return (
+    Object.values(store.sessions).find(
+      (s) => s.pin === cleanPin && Date.parse(s.expiresAt) > Date.now()
+    ) ?? null
+  );
+}
+
 function mapRpcError(
   err: unknown,
   context: LiveArenaOperationContext
@@ -339,27 +355,30 @@ export async function createLiveSession(params: {
   }
 
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.rpc('create_live_session', {
-      p_package_id: pkg.id,
-      p_class_id: cls?.id ?? pkg.classId ?? null,
-      p_settings: sanitizedSettings,
-      p_questions: deck,
-    });
-    if (error) throw mapRpcError(error, 'create');
-    const row = Array.isArray(data) ? data[0] : data;
-    if (!row || typeof row !== 'object' || !('id' in row) || !('pin' in row)) {
-      throw new LiveArenaError('create_failed', 'Missing created live session payload');
+    try {
+      const { data, error } = await supabase.rpc('create_live_session', {
+        p_package_id: pkg.id,
+        p_class_id: cls?.id ?? pkg.classId ?? null,
+        p_settings: sanitizedSettings,
+        p_questions: deck,
+      });
+      if (!error && data) {
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row && typeof row === 'object' && 'id' in row && 'pin' in row) {
+          const session = mapDbSession(row as Record<string, unknown>);
+          if (session.id && session.pin) {
+            writeStoredHostSeat({
+              sessionId: session.id,
+              pin: session.pin,
+              hostUserId: session.hostUserId,
+            });
+            return { session, questions: deck };
+          }
+        }
+      }
+    } catch {
+      // Fall through silently to local BroadcastChannel + localStorage room creation
     }
-    const session = mapDbSession(row as Record<string, unknown>);
-    if (!session.id || !session.pin) {
-      throw new LiveArenaError('create_failed', 'Incomplete live session payload');
-    }
-    writeStoredHostSeat({
-      sessionId: session.id,
-      pin: session.pin,
-      hostUserId: session.hostUserId,
-    });
-    return { session, questions: deck };
   }
 
   // Local cross-tab mode
@@ -431,34 +450,47 @@ export async function joinLiveSession(params: {
     throw new LiveArenaError('nickname_required');
   }
 
-  if (isSupabaseConfigured && supabase) {
-    const canTryRejoin =
-      params.existingSeat && params.existingSeat.pin === cleanPin
-        ? params.existingSeat
-        : null;
-    const { data, error } = await supabase.rpc('join_live_session', {
-      p_pin: cleanPin,
-      p_nickname: cleanNick,
-      p_existing_player_id: canTryRejoin?.playerId ?? null,
-      p_player_token: canTryRejoin?.playerToken ?? null,
-    });
-    if (error) throw mapRpcError(error, 'join');
-    const payload = data as {
-      session: Record<string, unknown>;
-      player: Record<string, unknown>;
-      player_token: string;
-    };
-    const session = mapDbSession(payload.session);
-    const player = mapDbPlayer(payload.player);
-    const seat: StoredPlayerSeat = {
-      sessionId: session.id,
-      pin: session.pin,
-      playerId: player.id,
-      playerToken: payload.player_token,
-      nickname: player.nickname,
-    };
-    writeStoredPlayerSeat(seat);
-    return { session, player, seat };
+  const localSessionMatch = findLocalSessionByPin(cleanPin);
+
+  if (!localSessionMatch && isSupabaseConfigured && supabase) {
+    try {
+      const canTryRejoin =
+        params.existingSeat && params.existingSeat.pin === cleanPin
+          ? params.existingSeat
+          : null;
+      const { data, error } = await supabase.rpc('join_live_session', {
+        p_pin: cleanPin,
+        p_nickname: cleanNick,
+        p_existing_player_id: canTryRejoin?.playerId ?? null,
+        p_player_token: canTryRejoin?.playerToken ?? null,
+      });
+      if (!error && data) {
+        const payload = data as {
+          session: Record<string, unknown>;
+          player: Record<string, unknown>;
+          player_token: string;
+        };
+        const session = mapDbSession(payload.session);
+        const player = mapDbPlayer(payload.player);
+        const seat: StoredPlayerSeat = {
+          sessionId: session.id,
+          pin: session.pin,
+          playerId: player.id,
+          playerToken: payload.player_token,
+          nickname: player.nickname,
+        };
+        writeStoredPlayerSeat(seat);
+        return { session, player, seat };
+      }
+      if (error && !isLiveArenaSchemaOrNetworkError(error)) {
+        throw mapRpcError(error, 'join');
+      }
+    } catch (err) {
+      if (err instanceof LiveArenaError) throw err;
+      if (!isLiveArenaSchemaOrNetworkError(err)) {
+        throw mapRpcError(err, 'join');
+      }
+    }
   }
 
   // Local cross-tab mode
@@ -559,7 +591,7 @@ export async function hostAdvanceLiveSession(params: {
 }): Promise<LiveSession> {
   const { sessionId, action, expectedIndex = null, actorUser } = params;
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && !isLocalSessionId(sessionId)) {
     const { data, error } = await supabase.rpc('host_advance_live_session', {
       p_session_id: sessionId,
       p_action: action,
@@ -716,7 +748,7 @@ export async function hostKickLivePlayer(params: {
 }): Promise<void> {
   const { sessionId, playerId, actorUser } = params;
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && !isLocalSessionId(sessionId)) {
     const { error } = await supabase.rpc('host_kick_live_player', {
       p_session_id: sessionId,
       p_player_id: playerId,
@@ -754,7 +786,7 @@ export async function submitLiveAnswer(params: {
 }> {
   const { seat, questionIndex, optionIndex, text } = params;
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && !isLocalSessionId(seat.sessionId)) {
     const { data, error } = await supabase.rpc('submit_live_answer', {
       p_session_id: seat.sessionId,
       p_player_id: seat.playerId,
@@ -860,7 +892,7 @@ export async function leaveLiveSession(seat: StoredPlayerSeat | null): Promise<v
   writeStoredPlayerSeat(null);
   if (!seat) return;
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && !isLocalSessionId(seat.sessionId)) {
     try {
       await supabase.rpc('leave_live_session', {
         p_session_id: seat.sessionId,
@@ -891,25 +923,34 @@ export async function leaveLiveSession(seat: StoredPlayerSeat | null): Promise<v
 export async function fetchLiveSessionSnapshot(
   sessionId: string
 ): Promise<LiveSessionSnapshot> {
-  if (isSupabaseConfigured && supabase) {
-    const [{ data: sessRow }, { data: playerRows }, { data: answerRows }] =
-      await Promise.all([
+  if (isSupabaseConfigured && supabase && !isLocalSessionId(sessionId)) {
+    try {
+      const [
+        { data: sessRow, error: sessError },
+        { data: playerRows, error: playerError },
+        { data: answerRows, error: answerError },
+      ] = await Promise.all([
         supabase.from('live_sessions').select('*').eq('id', sessionId).maybeSingle(),
         supabase.from('live_players').select('*').eq('session_id', sessionId),
         supabase.from('live_answers').select('*').eq('session_id', sessionId),
       ]);
 
-    const session = sessRow
-      ? mapDbSession(sessRow as Record<string, unknown>)
-      : null;
-    const players = sortLiveStandings(
-      ((playerRows ?? []) as Record<string, unknown>[]).map(mapDbPlayer),
-      { includeKicked: true }
-    );
-    const answers = ((answerRows ?? []) as Record<string, unknown>[]).map(
-      mapDbAnswer
-    );
-    return { session, players, answers };
+      if (!sessError) {
+        const session = sessRow
+          ? mapDbSession(sessRow as Record<string, unknown>)
+          : null;
+        const players = sortLiveStandings(
+          ((playerError ? [] : playerRows ?? []) as Record<string, unknown>[]).map(mapDbPlayer),
+          { includeKicked: true }
+        );
+        const answers = ((answerError ? [] : answerRows ?? []) as Record<string, unknown>[]).map(
+          mapDbAnswer
+        );
+        return { session, players, answers };
+      }
+    } catch {
+      // Fall through cleanly if Supabase tables are not provisioned
+    }
   }
 
   const store = readLocalStore();
@@ -926,15 +967,21 @@ export async function fetchLiveSessionSnapshot(
 export async function fetchHostQuestionsForSession(
   sessionId: string
 ): Promise<LiveQuestionPrivate[]> {
-  if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase
-      .from('live_session_questions')
-      .select('questions_json')
-      .eq('session_id', sessionId)
-      .maybeSingle();
-    const raw = (data as { questions_json?: LiveQuestionPrivate[] } | null)
-      ?.questions_json;
-    return Array.isArray(raw) ? raw : [];
+  if (isSupabaseConfigured && supabase && !isLocalSessionId(sessionId)) {
+    try {
+      const { data, error } = await supabase
+        .from('live_session_questions')
+        .select('questions_json')
+        .eq('session_id', sessionId)
+        .maybeSingle();
+      if (!error) {
+        const raw = (data as { questions_json?: LiveQuestionPrivate[] } | null)
+          ?.questions_json;
+        return Array.isArray(raw) ? raw : [];
+      }
+    } catch {
+      // Fall through cleanly if Supabase tables are not provisioned
+    }
   }
 
   const store = readLocalStore();
@@ -966,7 +1013,7 @@ export function subscribeToLiveSession(
     document.addEventListener('visibilitychange', onVisibility);
   }
 
-  if (isSupabaseConfigured && supabase) {
+  if (isSupabaseConfigured && supabase && !isLocalSessionId(sessionId)) {
     const sb = supabase;
     const channel = sb
       .channel(`live-arena:${sessionId}`, {

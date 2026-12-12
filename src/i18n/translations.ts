@@ -558,7 +558,6 @@ export interface Translations {
       roundClosed: string;
       createFailed: string;
       packageNotFound: string;
-      serviceUnavailable: string;
       joinFailed: string;
     };
   };
@@ -1135,7 +1134,6 @@ const cs: Translations = {
       roundClosed: 'Kolo již bylo uzavřeno a odpověď nelze přijmout.',
       createFailed: 'Nepodařilo se vytvořit živou místnost. Zkuste to prosím znovu.',
       packageNotFound: 'Vybraný balíček slovíček nebyl nalezen. Zkuste stránku obnovit nebo vybrat jiný balíček.',
-      serviceUnavailable: 'Služba Live Arény není na serveru ještě aktivní (chybí databázová migrace).',
       joinFailed: 'Nepodařilo se připojit k živé místnosti. Zkontrolujte PIN a zkuste to znovu.',
     },
   },
@@ -1710,7 +1708,6 @@ const en: Translations = {
       roundClosed: 'Round is closed and no longer accepting answers.',
       createFailed: 'Could not create the live room. Please try again.',
       packageNotFound: 'The selected vocabulary set could not be found. Refresh or pick another set.',
-      serviceUnavailable: 'Live Arena service is not enabled on the server yet (database migration missing).',
       joinFailed: 'Could not join the live room. Check the PIN and try again.',
     },
   },
